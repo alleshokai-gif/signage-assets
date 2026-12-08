@@ -109,12 +109,7 @@ GAS clock_0740
 
 No direct reason-name mismatch was found.
 
-Potential operational issue:
-
-- `signage-assets/index.html` currently has `SIGNAGE_API_TOKEN_PLACEHOLDER` as the frontend token value.
-- `signage-main-api` requires the request token to exactly match script property `SIGNAGE_API_TOKEN`.
-- If production is really serving the placeholder token and the GAS script property is not also that same placeholder, every Radio Items request returns `unauthorized`.
-- If other Radio slots are working in production, token mismatch is not the specific cause of the 07:40-only issue.
+At the time of this investigation the legacy GET API required a request token matching the `SIGNAGE_API_TOKEN` Script Property. The token value is omitted from this record. If other radio slots using the same route work, a token mismatch does not explain a failure limited to 07:40.
 
 ## Weekstart Condition Findings
 

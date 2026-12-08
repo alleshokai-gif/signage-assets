@@ -1,6 +1,6 @@
 window.APP = {
-  version: "2026.11.14.1541",
-  build: "20261114-1541"
+  version: "2026.12.08.1342",
+  build: "20261208-1342"
 };
 
 window.APP_VERSION = window.APP.version;
