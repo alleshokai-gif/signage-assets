@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Signage Portal</title>
-  <script src="assets/version.js?v=2026.10.22.1300"></script>
+  <script src="assets/version.js?v=2026.12.08.1342"></script>
   <script>
     (() => {
       const version = window.APP_VERSION || "dev";
@@ -606,6 +606,7 @@
     }
   });
 </script>
+<script src="assets/signage-config.js?v=wi53"></script>
 <script>
 /* Purpose-limited bearer key, stored only by explicit setup on this HTTPS
  * origin. No automatic save, enrollment, hardware identifier or login.
@@ -665,7 +666,7 @@
       throw failure('SIGNAGE_ENDPOINT_NOT_CONFIGURED','configuration');
     const pending=parameters.action==='setAlert'?timerOperation(parameters):null;
     const controller=new AbortController();
-    const radioRead=parameters.action==='radioTts'||parameters.action==='radioAudio'||
+    const radioRead=parameters.action==='radioAudio'||
       (!parameters.action&&typeof parameters.reason==='string'&&parameters.reason!=='alert_check');
     const timeout=setTimeout(()=>controller.abort(),radioRead?20000:10000);
     try {
@@ -704,11 +705,35 @@
     if (slot==='clock_2100') items.push({type:'wav',base:'clock',key:'NERO'});
     return items;
   }
+  const PUBLIC_GARBAGE_KINDS=['CANBINPET','CANBINPET_BULKY','PLA_BOXBOOK','BURN','MIXPAPER'];
+  async function requestPublicGarbage(endpoint,reason,fallback) {
+    if (!fallback.length) return null;
+    const prefix=fallback[0].key==='MORNING_SUMMARY'?'GARBAGE_TODAY':'GARBAGE_TOMORROW';
+    const allowed=PUBLIC_GARBAGE_KINDS.map(kind=>prefix+'_'+kind);
+    allowed.push(prefix==='GARBAGE_TODAY'?prefix:prefix+'_NIGHT');
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),5000);
+    try {
+      const url=new URL(endpoint);
+      url.searchParams.set('action','publicRadio');
+      url.searchParams.set('reason',reason);
+      const response=await root.fetch(url,{credentials:'omit',cache:'no-store',signal:controller.signal});
+      if (!response.ok) return null;
+      const data=await response.json();
+      if (data?.ok!==true||data.type!=='publicRadio'||!Array.isArray(data.items)||data.items.length!==1) return null;
+      const item=data.items[0];
+      return item?.type==='wav'&&allowed.includes(item.key)?{type:'wav',key:item.key}:null;
+    } catch (_) {
+      return null;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
   function newTimerSubmission() {
     try { root.localStorage.removeItem(PENDING); }
     catch (_) { throw failure('SIGNAGE_RETRY_STORAGE_UNAVAILABLE','storage'); }
   }
-  const api=Object.freeze({request,privateUnavailable,fixedRadioItems,saveCredential,removeCredential,newTimerSubmission,
+  const api=Object.freeze({request,privateUnavailable,fixedRadioItems,requestPublicGarbage,saveCredential,removeCredential,newTimerSubmission,
     credentialStatus:()=>{try {readCredential();return 'saved';}catch(e){return e.category==='storage'?'storage_unavailable':'not_configured';}}});
   if (typeof module==='object' && module.exports) module.exports=api;
   else root.SignageBoundary=api;
@@ -762,7 +787,7 @@
     };
     
     // ★ GAS Webアプリ（JSON API）のURL（あとで入れる）
-    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxImsH4sWBlEbYaiEl4X7mUmAsuzr3j8hRJeg7Hlq6fXSQRh79XCGB8PoX7arfbPrnbXQ/exec';
+    const GAS_API_URL = window.SIGNAGE_CONFIG?.apiUrl || '';
     const ALERT_DEVICE_STORAGE_KEY = 'SIGNAGE_ALERT_DEVICE_ID';
     const ALERT_DEVICE_OPTIONS = ['living', 'fire', 'pc', 'off'];
     function normalizeAlertDevice_(value){
@@ -941,6 +966,10 @@
     });
 
     window.addEventListener('message', (event)=>{
+      if (event?.data?.type === 'SIGNAGE_RELOAD' && event.origin === location.origin && event.source === view.contentWindow) {
+        location.reload();
+        return;
+      }
       if (event?.data?.type === 'SIGNAGE_CLOSE_IFRAME') {
         goHome({ reason:'iframe-message' });
       } else if (event?.data?.type === 'SIGNAGE_NAVIGATE_ADMIN') {
@@ -1123,10 +1152,10 @@ function radioDiagStoredEvent_(e){
 function radioDiagCleanRecord_(x){
  if(!x||typeof x!=="object"||Array.isArray(x)||typeof x.requestId!=="string"||!/^[a-z0-9-]{8,48}$/.test(x.requestId))return null;
  const n=v=>Number.isSafeInteger(v)&&v>=0&&v<=32?v:0,ms=v=>Number.isSafeInteger(v)&&v>=0&&v<=86400000?v:0,ts=v=>Number.isSafeInteger(v)&&v>0&&v<Date.now()+86400000?v:Date.now();
- const outcomes=["pending","private_success","private_empty","invalid_response","api_rejected","queue_invalid","request_failure","timeout","authorization_rejected","parse_failure","http_failure","transport_failure","client_unavailable","unknown"],errors=["none","auth","cache-reference","rate-limited","timeout","server","http","network","request","unknown"];
+ const outcomes=["pending","private_success","private_empty","public_playback","invalid_response","api_rejected","queue_invalid","request_failure","timeout","authorization_rejected","parse_failure","http_failure","transport_failure","client_unavailable","unknown"],errors=["none","auth","cache-reference","rate-limited","timeout","server","http","network","request","unknown"];
  return{requestId:x.requestId,reason:RADIO_DIAG_ALLOWED_REASONS_.includes(x.reason)?x.reason:"unknown",
   stage:["started","queue_received","playing","timeout","finished"].includes(x.stage)?x.stage:"started",startedAtMs:ts(x.startedAtMs),updatedAtMs:ts(x.updatedAtMs),observerTimedOut:x.observerTimedOut===true,
-  requestOutcome:outcomes.includes(x.requestOutcome)?x.requestOutcome:"unknown",source:["private","fixed fallback","unknown"].includes(x.source)?x.source:"unknown",
+  requestOutcome:outcomes.includes(x.requestOutcome)?x.requestOutcome:"unknown",source:["private","public","fixed fallback","unknown"].includes(x.source)?x.source:"unknown",
   slot:["morning_full","night_prep","unknown"].includes(x.slot)?x.slot:"unknown",itemCount:n(x.itemCount),ttsItemCount:n(x.ttsItemCount),fallbackItemCount:n(x.fallbackItemCount),queueRequestDurationMs:ms(x.queueRequestDurationMs),
   queueErrorCategory:errors.includes(x.queueErrorCategory)?x.queueErrorCategory:"unknown",authErrorCategory:["auth","none","unknown"].includes(x.authErrorCategory)?x.authErrorCategory:"unknown",
   responseFormat:["json","html","text","other","unknown"].includes(x.responseFormat)?x.responseFormat:"unknown",responseHost:["apps_script","content","accounts","other","unknown"].includes(x.responseHost)?x.responseHost:"unknown",responseStatus:Number.isInteger(x.responseStatus)&&x.responseStatus>=100&&x.responseStatus<=599?x.responseStatus:0,responseRedirected:x.responseRedirected===true,
@@ -1180,42 +1209,6 @@ function radioDiagEvent_(context,event){
 }
 function radioQueueErrorClass_(out){if(!out)return 'none';const error=out.error||(out.data&&out.data.ok!==true?out.data:null);return error?radioDiagErrorClass_(error):'none';}
 
-async function playTtsBase64(base64,onEvent){
-      const audio = new Audio("data:audio/mpeg;base64," + base64);
-      audio.volume = 1.0;
-
-      return new Promise(resolve=>{
-        let settled = false;
-        let started=false;
-        const notify=event=>{try{onEvent&&onEvent(event);}catch(_){}};
-        const finish = event => {
-          if (settled) return;
-          settled = true;
-          audio.onplaying=null;
-          notify(event);
-          audio.onended = null;
-          audio.onerror = null;
-          resolve(event);
-        };
-
-        // Install handlers before play() so a fast event cannot strand the queue.
-        audio.onplaying=()=>{if(!started){started=true;notify('play-start');}};
-        audio.onended = () => finish('ended');
-        audio.onerror = () => finish('error');
-
-        try{
-          const playResult = audio.play();
-          if (playResult && typeof playResult.catch === 'function') {
-            playResult.catch(() => finish('play-rejected'));
-          }
-        }catch(_){
-          finish('play-threw');
-        }
-      });
-    }
-    // Stored private MP3s arrive as base64 inside the authenticated response.
-    // Convert in bounded chunks and give the media element a short Blob URL;
-    // long data URLs are unreliable in some embedded Android browsers.
     async function playStoredMp3Base64(base64,onEvent){
       const notify=(event,errorClass)=>{try{onEvent?.(event,errorClass);}catch(_){}};
       let objectUrl;
@@ -1343,7 +1336,7 @@ async function playTtsBase64(base64,onEvent){
       await wait(180);
       continue;
     }
-    if(it.type==='missing_audio'){
+    if(it.type==='missing_audio'||it.type==='tts'){
       radioDiagEvent_(diagContext,{index,type:'mp3',event:'audio-missing'});
       if(await playRadioUnavailableCue_())radioDiagEvent_(diagContext,{index,type:'mp3',event:'fallback-cue'});
       counts.ttsFailed++;
@@ -1383,45 +1376,6 @@ async function playTtsBase64(base64,onEvent){
       }
       await wait(180);
       continue;
-    }
-    if(it.type==='tts'){
-      let j;
-      const requestStarted=radioDiagNow_();
-      radioDiagEvent_(diagContext,{index,type:'tts',event:'tts-request-start'});
-      try{
-        j=await SignageBoundary.request(GAS_API_URL,{action:'radioTts',reason:it.reason,queueId:it.queueId,index:it.index});
-      }catch(err){
-        const errorClass=radioDiagErrorClass_(err);
-        radioDiagEvent_(diagContext,{index,type:'tts',event:'tts-request-error',elapsedMs:radioDiagElapsed_(requestStarted),errorClass,cacheReferenceOutcome:radioDiagCacheOutcome_(err&&err.diagnostic,false)});
-        counts.ttsFailed++;
-        continue;
-      }
-      const d=j&&j.diagnostic;
-      let providerRecord=null;
-      if(d&&d.buildMarker==='signage-inworld-canary-diag-20261019-a'){
-        const ev=(v,a)=>a.includes(v)?v:null;
-        const sn=v=>Number.isSafeInteger(v)&&v>=0?v:null;
-        const rec={selectedProvider:ev(d.selectedProvider,['inworld','google']),provider:ev(d.provider,['inworld','google','none']),outcome:ev(d.outcome,['success','error']),resultCode:ev(d.resultCode,['inworld_success','google_fallback_success','google_failure']),fallback:ev(d.fallback,['none','stage_disabled','voice_unavailable','source_rejected','source_not_approved','config_invalid','text_tag_unsupported','request_limit','budget_limit','budget_unavailable','credential_invalid','transport_failed','http_failed','response_invalid','audio_missing','audio_invalid','provider_error']),speechCharacters:sn(d.speechCharacters),providerCharacters:sn(d.providerCharacters),inworldCharacters:sn(d.inworldCharacters),inworldMs:sn(d.inworldMs),googleMs:sn(d.googleMs),totalMs:sn(d.totalMs)};
-        const old=Array.isArray(window.__signageRadioTtsDiagnostics)?window.__signageRadioTtsDiagnostics:[];
-        providerRecord={selectedProvider:rec.selectedProvider,provider:rec.provider,totalMs:rec.totalMs};
-        window.__signageRadioTtsDiagnostics=[...old,providerRecord].slice(-8);
-      }
-      if(j&&j.ok&&j.audio){
-        const selectedProvider=radioDiagProvider_(providerRecord&&providerRecord.selectedProvider);
-        const provider=radioDiagProvider_(providerRecord&&providerRecord.provider);
-        const fallbackOutcome=selectedProvider==='inworld'&&provider==='google'?'succeeded':(selectedProvider==='unknown'||provider==='unknown')?'unknown':'not-used';
-        radioDiagEvent_(diagContext,{index,type:'tts',event:'tts-request-success',elapsedMs:radioDiagElapsed_(requestStarted),cacheReferenceOutcome:radioDiagCacheOutcome_(d,true),selectedProvider,provider,fallbackOutcome});
-        if(await playTtsBase64(j.audio,onEvent)==='ended')counts.ttsComplete++;
-        else counts.ttsFailed++;
-      }else{
-        const selectedProvider=radioDiagProvider_(providerRecord&&providerRecord.selectedProvider);
-        const provider=radioDiagProvider_(providerRecord&&providerRecord.provider);
-        const fallbackOutcome=selectedProvider==='inworld'&&provider==='google'?'failed':(selectedProvider==='unknown'||provider==='unknown')?'unknown':'not-used';
-        radioDiagEvent_(diagContext,{index,type:'tts',event:'tts-request-error',elapsedMs:radioDiagElapsed_(requestStarted),cacheReferenceOutcome:radioDiagCacheOutcome_(d,false),selectedProvider,provider,fallbackOutcome,errorClass:radioDiagErrorClass_(j)});
-        console.warn('[tts-empty]');
-        counts.ttsFailed++;
-      }
-      await wait(180);
     }
   }
   return counts;
@@ -1538,7 +1492,15 @@ async function requestRadioItems(reason,extraParams={},onPlaybackStart){
  const queueStartedAt=diagContext.startedAt;radioDiagSnapshot_(diagContext,"started");
  const observerTimeoutId=setTimeout(()=>{if(!diagContext.finished){diagContext.observerTimedOut=true;radioDiagSnapshot_(diagContext,"timeout");}},300000);
  let queueRequestDurationMs=0;
-  const pending=SignageBoundary.request(GAS_API_URL,{reason,...extraParams}).then(data=>{queueRequestDurationMs=radioDiagElapsed_(queueStartedAt);return {data};},error=>{queueRequestDurationMs=radioDiagElapsed_(queueStartedAt);return {error};});
+  const anonymousPlayback=reason!=='alert_check'&&SignageBoundary.credentialStatus()!=='saved';
+  let publicGarbage=null;
+  let pending;
+  if (anonymousPlayback) {
+    // Use the public cue only if it arrives during the opening WAV.
+    void SignageBoundary.requestPublicGarbage(GAS_API_URL,reason,fallback).then(item=>{publicGarbage=item;});
+  } else {
+    pending=SignageBoundary.request(GAS_API_URL,{reason,...extraParams}).then(data=>{queueRequestDurationMs=radioDiagElapsed_(queueStartedAt);return {data};},error=>{queueRequestDurationMs=radioDiagElapsed_(queueStartedAt);return {error};});
+  }
   const first=fallback[0];
   let firstAttempted=false;
   const fallbackCounts={wavComplete:0,wavFailed:0,ttsComplete:0,ttsFailed:0};
@@ -1548,13 +1510,17 @@ async function requestRadioItems(reason,extraParams={},onPlaybackStart){
     firstAttempted=true;
     Object.assign(fallbackCounts,await playRadioQueue([first],diagContext,onPlaybackStart));radioDiagSnapshot_(diagContext,diagContext.observerTimedOut?"timeout":"playing");
   }
-  const out=await pending;
-  const requestOutcome=radioQueueOutcome_(out);
+  const out=pending?await pending:{};
+  const requestOutcome=anonymousPlayback?'public_playback':radioQueueOutcome_(out);
   const privateQueueAvailable=requestOutcome==='private_success';
-  const source=privateQueueAvailable?'private':'fixed fallback';
+  const source=privateQueueAvailable?'private':anonymousPlayback?'public':'fixed fallback';
   const serverItems=privateQueueAvailable?out.data.items:fallback;
   const items=Array.isArray(serverItems)?serverItems.slice():[];
   if(first&&items[0]?.type==='wav'&&items[0]?.key===first.key)items.shift();
+  if(publicGarbage) {
+    const closingIndex=items.findIndex(item=>item.base==='clock');
+    items.splice(closingIndex<0?0:closingIndex,0,publicGarbage);
+  }
  const expectedItemCount=(firstAttempted?1:0)+items.length;
  diagContext.requestOutcome=requestOutcome;diagContext.privateAvailable=privateQueueAvailable;diagContext.source=source;
  diagContext.itemCount=privateQueueAvailable?out.data.items.length:0;diagContext.ttsItemCount=privateQueueAvailable?out.data.items.filter(item=>['tts','mp3','missing_audio'].includes(item.type)).length:0;
@@ -1581,7 +1547,7 @@ async function requestRadioItems(reason,extraParams={},onPlaybackStart){
   const authErrorCategory=queueErrorCategory==='auth'||diagContext.events.some(e=>e.errorClass==='auth')?'auth':'none';
 
   const result={
-    ok:privateQueueAvailable&&!playbackFailed,
+    ok:(privateQueueAvailable||anonymousPlayback&&expectedItemCount>0)&&!playbackFailed,
     played:firstAttempted||items.length>0,
     itemsLength:(firstAttempted?1:0)+items.length,
     privateAvailable:privateQueueAvailable,
