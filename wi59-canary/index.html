@@ -1048,20 +1048,31 @@
       }
     }
 
+    const WAV_CLIP_TIMEOUT_MS = 20000;
     function playWav(key, base){
-      return new Promise(resolve=>{
-        const url = base + key + '.wav';
-        console.log('[ALERT DEBUG] playWav called', { key, base, url });
-        console.log('[WAV TRY]', { key, url });
-
-        const a = new Audio(url);
-        a.onended = resolve;
-        a.onerror = ()=>{ console.log('❌ 404?', url); resolve(); };
-
-        a.play().catch(err=>{
-          console.log('❌ play fail', url, err);
-          resolve();
-        });
+      return new Promise(resolve => {
+        let audio, timer;
+        let settled = false;
+        const finish = outcome => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          if (audio) {
+            audio.onended = audio.onerror = null;
+            try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch (_) {}
+          }
+          resolve(outcome);
+        };
+        try {
+          audio = new Audio();
+          audio.onended = () => finish('ended');
+          audio.onerror = () => finish('error');
+          timer = setTimeout(() => finish('timeout'), WAV_CLIP_TIMEOUT_MS);
+          audio.src = base + key + '.wav';
+          if (!settled) audio.play()?.catch(() => finish('play-rejected'));
+        } catch (_) {
+          finish('play-threw');
+        }
       });
     }
 
