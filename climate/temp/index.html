@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>室温・湿度</title>
+  <link rel="stylesheet" href="../../assets/signage-view/base.css">
+  <link rel="stylesheet" href="./temp-board.css">
+  <script src="../../assets/signage-view/client.js" defer></script>
+  <script src="../../assets/signage-view/chart.js" defer></script>
+  <script src="./temp-board.js" defer></script>
+</head>
+<body>
+  <main class="sv-board">
+    <header class="sv-header">
+      <h1>室温・湿度</h1>
+      <span class="sv-status" id="status" role="status">読み込み中</span>
+    </header>
+    <div class="sv-content temp-content">
+      <ul id="rooms" class="sv-kpis temp-rooms" aria-label="部屋別の最新測定"></ul>
+      <div class="temp-history">
+        <div class="temp-period">
+          <h2>直近24時間 <span>・ 30分平均</span></h2>
+          <p id="period"></p>
+        </div>
+        <div class="sv-split temp-plots">
+          <section>
+            <h3>温度（℃）</h3>
+            <div id="temperature" class="temp-plot temp-temperature"></div>
+          </section>
+          <section>
+            <h3>湿度（%）</h3>
+            <div id="humidity" class="temp-plot temp-humidity"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

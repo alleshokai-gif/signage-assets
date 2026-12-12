@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>電力モニター</title>
+  <link rel="stylesheet" href="../../assets/signage-view/base.css">
+  <link rel="stylesheet" href="./energy-board.css">
+  <script src="../../assets/signage-view/client.js" defer></script>
+  <script src="../../assets/signage-view/chart.js" defer></script>
+  <script src="./energy-board.js" defer></script>
+</head>
+<body>
+  <main class="sv-board">
+    <header class="sv-header">
+      <h1>電力モニター</h1>
+      <span class="sv-status" id="status" role="status">読み込み中</span>
+    </header>
+    <div class="sv-content energy-content">
+      <section class="energy-flow">
+        <div class="energy-heading">
+          <h2>現在の電力フロー</h2>
+          <span id="flow-at" class="energy-time"></span>
+        </div>
+        <div class="energy-flow-grid">
+          <div class="energy-power energy-pv">
+            <span>発電</span><p id="pv" class="energy-watts"></p>
+          </div>
+          <span class="energy-arrow energy-pv" aria-hidden="true">→</span>
+          <div class="energy-power energy-use">
+            <span>家庭の消費</span><p id="consumption" class="energy-watts"></p>
+          </div>
+          <div class="energy-grid-flow">
+            <div class="energy-grid-branch energy-sell"><span>→ 売電</span><p id="sell" class="energy-watts"></p></div>
+            <div class="energy-grid-branch energy-buy"><span>← 買電</span><p id="buy" class="energy-watts"></p></div>
+          </div>
+        </div>
+        <p id="flow-status" class="energy-source-status"></p>
+      </section>
+      <section class="energy-hourly">
+        <div class="energy-heading">
+          <h2>直近24時間（kWh）</h2>
+          <span id="hourly-period" class="energy-time"></span>
+        </div>
+        <ul class="energy-legend" aria-label="グラフ凡例">
+          <li class="energy-pv">発電</li>
+          <li class="energy-use">消費</li>
+          <li class="energy-buy">買電</li>
+          <li class="energy-sell">売電</li>
+        </ul>
+        <div id="hourly" class="energy-chart"></div>
+      </section>
+      <section class="energy-circuits">
+        <div class="energy-heading">
+          <h2>回路カテゴリ別消費（W）</h2>
+          <span id="circuit-at" class="energy-time"></span>
+        </div>
+        <ul id="circuits" class="energy-circuit-list" aria-label="回路カテゴリ別消費（W）"></ul>
+      </section>
+      <section class="energy-daily">
+        <div class="energy-heading"><h2>直近7日（kWh）</h2></div>
+        <table class="sv-table energy-table" aria-label="日別の電力量と自家消費率">
+          <thead><tr>
+            <th scope="col">日付</th><th scope="col" class="energy-pv">発電</th>
+            <th scope="col" class="energy-use">消費</th><th scope="col" class="energy-buy">買電</th>
+            <th scope="col" class="energy-sell">売電</th><th scope="col">自家消費率</th>
+          </tr></thead>
+          <tbody id="daily"></tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

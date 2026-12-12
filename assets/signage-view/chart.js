@@ -4,6 +4,7 @@
   const NS = 'http://www.w3.org/2000/svg';
   const WIDTH = 800;
   const HEIGHT = 360;
+  const FONT_SIZE = 14;
   const INK = 'var(--sv-ink, #192941)';
   const MUTED = 'var(--sv-muted, #4c5a6b)';
   const RULE = 'var(--sv-rule, #dee4ec)';
@@ -31,7 +32,7 @@
   function chart(title, height) {
     const root = svg('svg', null, {
       class: 'sv-chart', width: '100%', height: '100%', viewBox: `0 0 ${WIDTH} ${height}`,
-      role: 'img', 'aria-label': title, fill: INK, 'font-size': 14
+      role: 'img', 'aria-label': title, fill: INK, 'font-size': FONT_SIZE
     });
     svg('title', root, {}, title);
     return root;
@@ -106,16 +107,43 @@
     });
   }
 
-  function verticalFrame(root, labels, series, domain, unit, fills) {
+  function labelWidth(label) {
+    return Array.from(String(label)).reduce((width, glyph) =>
+      width + (/^[\x20-\x7e]$/.test(glyph) ? FONT_SIZE * 0.65 : FONT_SIZE), 0);
+  }
+
+  function fitLabel(node, label, width) {
+    if (labelWidth(label) > width) {
+      node.setAttribute('textLength', width);
+      node.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+    }
+  }
+
+  function columnLabel(root, x, y, label, band) {
+    const width = Math.max(1, band - 6);
+    const glyphs = Array.from(String(label));
+    if (glyphs.length < 2 || labelWidth(label) <= width) {
+      fitLabel(text(root, x, y, label, 'middle'), label, width);
+      return;
+    }
+    const middle = Math.ceil(glyphs.length / 2);
+    const first = glyphs.slice(0, middle).join('');
+    const second = glyphs.slice(middle).join('');
+    const caption = text(root, x, y, null, 'middle');
+    fitLabel(svg('tspan', caption, {x}, first), first, width);
+    fitLabel(svg('tspan', caption, {x, dy: FONT_SIZE}, second), second, width);
+  }
+
+  function verticalFrame(root, labels, series, domain, unit, {fills, allLabels, endLabelWidth = 0} = {}) {
     const left = 65;
-    const right = WIDTH - 42;
-    const top = series.length > 4 ? 76 : 52;
-    const bottom = HEIGHT - 37;
+    const right = WIDTH - Math.max(42, endLabelWidth + 22);
+    const top = endLabelWidth ? 32 : series.length > 4 ? 76 : 52;
+    const bottom = HEIGHT - (allLabels ? 50 : 37);
     const y = scale(domain, bottom, top);
     const band = (right - left) / Math.max(1, labels.length);
     const span = (right - left) / Math.max(1, labels.length - 1);
     const x = index => fills || labels.length === 1 ? left + (index + 0.5) * band : left + index * span;
-    positionLegend(root, series, unit, fills);
+    if (!endLabelWidth) positionLegend(root, series, unit, fills);
     if (unit) text(root, left, top - 13, unit, 'end');
     for (const tick of y.ticks) {
       const at = y.position(tick);
@@ -124,11 +152,13 @@
     }
     const stride = Math.ceil(labels.length / 8);
     labels.forEach((label, index) => {
-      if (index === labels.length - 1 || (index % stride === 0 && labels.length - 1 - index >= stride)) {
+      if (allLabels) {
+        columnLabel(root, x(index), bottom + 22, label, band);
+      } else if (index === labels.length - 1 || (index % stride === 0 && labels.length - 1 - index >= stride)) {
         text(root, x(index), bottom + 22, label, 'middle');
       }
     });
-    return {x, y: y.position, band};
+    return {x, y: y.position, band, right, top, bottom};
   }
 
   function validateSeries(labels, series) {
@@ -138,17 +168,34 @@
     }
   }
 
-  function line(target, {labels, series, unit = '', title = '折れ線グラフ'}) {
+  function labelEndpoints(root, ends, {right, top, bottom}, width) {
+    const gap = 24;
+    const labelX = right + 12;
+    let previous = top - gap;
+    ends.sort((a, b) => a.y - b.y).forEach(({x, y, name, color}, index) => {
+      const labelY = Math.min(Math.max(y, previous + gap), bottom - (ends.length - index - 1) * gap);
+      previous = labelY;
+      svg('line', root, {x1: x, y1: y, x2: labelX - 3, y2: labelY, stroke: color, 'stroke-dasharray': '2 2'});
+      fitLabel(text(root, labelX, labelY + 5, name, 'start', color), name, width);
+    });
+  }
+
+  function line(target, {labels, series, unit = '', endLabels = false, title = '折れ線グラフ'}) {
     validateSeries(labels, series);
     const root = chart(title, HEIGHT);
     const domain = bounds(series.flatMap(item => item.values), false);
-    const {x, y} = verticalFrame(root, labels, series, domain, unit);
+    const endLabelWidth = endLabels ? Math.min(180, Math.max(20, ...series.map(item => labelWidth(item.name)))) : 0;
+    const frame = verticalFrame(root, labels, series, domain, unit, {endLabelWidth});
+    const {x, y} = frame;
+    const ends = [];
     series.forEach(({name, values}, index) => {
       const commands = [];
       const points = [];
+      let latest;
       values.forEach((value, i) => {
         if (!Number.isFinite(value)) return;
         const point = [x(i), y(value)];
+        latest = point;
         const continues = Number.isFinite(values[i - 1]);
         commands.push((continues ? 'L' : 'M') + point.join(','));
         if (!continues && !Number.isFinite(values[i + 1])) points.push(point);
@@ -159,7 +206,9 @@
         d: commands.join(' '), fill: 'none', 'stroke-width': 2.5, 'stroke-dasharray': DASHES[index]
       });
       for (const [cx, cy] of points) svg('circle', group, {cx, cy, r: 3.5, fill: COLORS[index]});
+      if (endLabels && latest) ends.push({x: latest[0], y: latest[1], name, color: COLORS[index]});
     });
+    if (endLabels) labelEndpoints(root, ends, frame, endLabelWidth);
     target.replaceChildren(root);
     return root;
   }
@@ -180,13 +229,13 @@
     });
   }
 
-  function columns(target, {labels, series, unit = '', stacked = false, title = '縦棒グラフ'}) {
+  function columns(target, {labels, series, unit = '', stacked = false, allLabels = false, title = '縦棒グラフ'}) {
     validateSeries(labels, series);
     const segments = columnSegments(series, labels.length, stacked);
     const domain = bounds(segments.flatMap(column => column.map(segment => segment.to)), true);
     const root = chart(title, HEIGHT);
     const fills = columnFills(root, series);
-    const {x, y, band} = verticalFrame(root, labels, series, domain, unit, fills);
+    const {x, y, band} = verticalFrame(root, labels, series, domain, unit, {fills, allLabels});
     const groupWidth = Math.min(band * 0.8, 100);
     const width = stacked ? groupWidth : groupWidth / series.length;
     segments.forEach((column, i) => {

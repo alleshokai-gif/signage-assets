@@ -1,0 +1,216 @@
+{
+  "date": "2026-12-12",
+  "board": [
+    {
+      "key": "date",
+      "icon": "📅",
+      "title": "今日",
+      "value": "12/12",
+      "sub": "（土）",
+      "person": "",
+      "start": "",
+      "end": "",
+      "allDay": 1
+    },
+    {
+      "key": "now",
+      "icon": "🕒",
+      "title": "いま",
+      "value": "図書館で本を借りる",
+      "sub": "9:30〜10:30",
+      "person": "家族",
+      "start": "09:30",
+      "end": "10:30",
+      "allDay": 0
+    },
+    {
+      "key": "next",
+      "icon": "⏭",
+      "title": "つぎ",
+      "value": "広場で読み聞かせ",
+      "sub": "10:45〜11:15",
+      "person": "家族",
+      "start": "10:45",
+      "end": "11:15",
+      "allDay": 0
+    },
+    {
+      "key": "later",
+      "icon": "🌙",
+      "title": "そのあと",
+      "value": "昼ごはん",
+      "sub": "11:30〜12:30",
+      "person": "家族",
+      "start": "11:30",
+      "end": "12:30",
+      "allDay": 0
+    },
+    {
+      "key": "rest_1",
+      "icon": "🚃",
+      "title": "残り1",
+      "value": "園芸店に寄る",
+      "sub": "13:00〜13:45",
+      "person": "",
+      "start": "13:00",
+      "end": "13:45",
+      "allDay": 0
+    },
+    {
+      "key": "rest_2",
+      "icon": "🚃",
+      "title": "残り2",
+      "value": "工作教室",
+      "sub": "14:00〜15:00",
+      "person": "子ども",
+      "start": "14:00",
+      "end": "15:00",
+      "allDay": 0
+    },
+    {
+      "key": "rest_3",
+      "icon": "🚃",
+      "title": "残り3",
+      "value": "公園を散歩",
+      "sub": "15:15〜16:00",
+      "person": "",
+      "start": "15:15",
+      "end": "16:00",
+      "allDay": 0
+    },
+    {
+      "key": "rest_4",
+      "icon": "🚃",
+      "title": "残り4",
+      "value": "本を返しに行く",
+      "sub": "16:15〜16:45",
+      "person": "",
+      "start": "16:15",
+      "end": "16:45",
+      "allDay": 0
+    },
+    {
+      "key": "rest_5",
+      "icon": "🚃",
+      "title": "残り5",
+      "value": "夕食の準備",
+      "sub": "17:30〜18:00",
+      "person": "",
+      "start": "17:30",
+      "end": "18:00",
+      "allDay": 0
+    },
+    {
+      "key": "rest_6",
+      "icon": "🚃",
+      "title": "残り6",
+      "value": "翌日の持ち物を用意",
+      "sub": "19:30〜19:45",
+      "person": "",
+      "start": "19:30",
+      "end": "19:45",
+      "allDay": 0
+    },
+    {
+      "key": "trash",
+      "icon": "🗑️",
+      "title": "ゴミ",
+      "value": "資源ごみ",
+      "sub": "〜12:00",
+      "person": "共通",
+      "start": "",
+      "end": "",
+      "allDay": 1
+    },
+    {
+      "key": "allday",
+      "icon": "📝",
+      "title": "終日",
+      "value": "読み聞かせ週間",
+      "sub": "",
+      "person": "共",
+      "start": "",
+      "end": "",
+      "allDay": 1
+    },
+    {
+      "key": "school_1",
+      "icon": "🏫",
+      "title": "学校",
+      "value": "合唱練習",
+      "sub": "みどり小",
+      "person": "",
+      "start": "",
+      "end": "",
+      "allDay": 1
+    },
+    {
+      "key": "school_2",
+      "icon": "🏫",
+      "title": "学校",
+      "value": "図書室開放",
+      "sub": "",
+      "person": "",
+      "start": "",
+      "end": "",
+      "allDay": 1
+    },
+    {
+      "key": "school_3",
+      "icon": "🏫",
+      "title": "学校",
+      "value": "作品展示",
+      "sub": "",
+      "person": "",
+      "start": "",
+      "end": "",
+      "allDay": 1
+    },
+    {
+      "key": "school_tomorrow_1",
+      "icon": "🏫",
+      "title": "明日の学校",
+      "value": "地域交流会",
+      "sub": "さくら中",
+      "person": "",
+      "start": "",
+      "end": "",
+      "allDay": 1
+    },
+    {
+      "key": "school_tomorrow_2",
+      "icon": "🏫",
+      "title": "明日の学校",
+      "value": "工作発表",
+      "sub": "",
+      "person": "",
+      "start": "",
+      "end": "",
+      "allDay": 1
+    },
+    {
+      "key": "school_tomorrow_3",
+      "icon": "🏫",
+      "title": "明日の学校",
+      "value": "校庭開放",
+      "sub": "",
+      "person": "",
+      "start": "",
+      "end": "",
+      "allDay": 1
+    }
+  ],
+  "hub": {
+    "weather_miyamae": "晴れ　最高 12℃ / 最低 5℃　降水 10%",
+    "weather_hibiya": "晴れ　最高 13℃ / 最低 6℃　降水 10%",
+    "weather_machida": "くもり　最高 11℃ / 最低 3℃　降水 20%",
+    "weather_tachikawa": "くもり　最高 10℃ / 最低 2℃　降水 20%",
+    "garbage_short": "今日の回収は資源ごみ",
+    "lunch_short": "12/14（月）麦ごはん・野菜スープ",
+    "school_short": "今日：お休み\n校内イベントは下の予定を確認",
+    "wallet_short": "💰 今日の目安：👛🟡 1,280/日｜💳🟢 2,400/日",
+    "shimai_message": "午後は冷えそう。上着を持って出かけよう。",
+    "is_school_day": 0,
+    "updated_at": "2026-12-12T01:15:00.000Z"
+  }
+}

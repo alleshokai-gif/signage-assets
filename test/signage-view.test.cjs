@@ -39,6 +39,7 @@ function environment({search = '', cached, token = credential, result = payload,
   const timers = [];
   const cleared = [];
   const intervals = [];
+  const cacheEvents = [];
   const stored = new Map([[credentialKey, token]]);
   if (cached) stored.set(cacheKey, JSON.stringify(cached));
   const board = new Element('section');
@@ -60,9 +61,13 @@ function environment({search = '', cached, token = credential, result = payload,
         },
         setItem(key, value) {
           if (storageError === 'write') throw new Error('storage unavailable');
+          cacheEvents.push(['set', key]);
           stored.set(key, value);
         },
-        removeItem: key => stored.delete(key)
+        removeItem(key) {
+          cacheEvents.push(['remove', key]);
+          stored.delete(key);
+        }
       };
     },
     setTimeout(callback, delay) { timers.push({callback, delay}); return timers.length; },
@@ -88,7 +93,7 @@ function environment({search = '', cached, token = credential, result = payload,
     validate: data => Number.isFinite(data && data.value),
     render: (data, meta) => renders.push({data, meta}), ...options
   });
-  return {window, open, board, body, renders, requests, timers, cleared, intervals, stored};
+  return {window, open, board, body, renders, requests, timers, cleared, intervals, stored, cacheEvents};
 }
 
 test('posts only to the lunch endpoints and keeps canary cache separate', async () => {
@@ -108,7 +113,7 @@ test('posts only to the lunch endpoints and keeps canary cache separate', async 
     assert.equal(options.cache, 'no-store');
     assert.ok(options.signal instanceof AbortSignal);
     assert.deepEqual(JSON.parse(options.body), {action: 'signageView', view: 'synthetic', credential});
-    assert.equal(env.timers[0].delay, 10000);
+    assert.equal(env.timers[0].delay, 30000);
     assert.deepEqual(env.cleared, [1]);
     assert.equal(env.intervals[0].delay, 300000);
     assert.equal(env.renders[0].meta.source, 'live');
@@ -164,6 +169,34 @@ test('other failures show eligible cache with its timestamp and enforce expiry a
   assert.equal(short.body.children[0].attributes.src, legacyUrl);
 });
 
+test('live refresh ignores query time and removes expired data before saving the response', async () => {
+  const cached = {...payload, generatedAt: new Date(now - week - 1).toISOString()};
+  const env = environment({search: '?now=2026-12-08', cached});
+  await env.open({validate: (_, meta) => meta.now.getTime() === now});
+  assert.equal(env.renders[0].meta.source, 'live');
+  assert.equal(env.renders[0].meta.now.getTime(), now);
+  assert.deepEqual(env.cacheEvents, [['remove', cacheKey], ['set', cacheKey]]);
+  assert.deepEqual(JSON.parse(env.stored.get(cacheKey)), payload);
+});
+
+test('a failed live refresh uses real time and purges expired data even when cache display is forbidden', async () => {
+  const expired = {...payload, generatedAt: new Date(now - week - 1).toISOString()};
+  for (const options of [{failure: new Error('offline')}, {httpStatus: 403}, {token: null},
+    {result: {ok:false, category:'configuration'}}, {storageError: 'write'}]) {
+    const env = environment({search: '?now=2026-12-08', cached: expired, ...options});
+    await env.open();
+    assert.deepEqual(env.renders, []);
+    assert.equal(env.body.children[0].attributes.src, legacyUrl);
+    assert.deepEqual(env.cacheEvents, [['remove', cacheKey]]);
+    assert.equal(env.stored.has(cacheKey), false);
+  }
+  const usable = environment({search: '?now=2027-01-01', cached: payload, httpStatus: 503});
+  await usable.open({validate: (_, meta) => meta.now.getTime() === now});
+  assert.equal(usable.renders[0].meta.source, 'cache');
+  assert.equal(usable.renders[0].meta.now.getTime(), now);
+  assert.deepEqual(usable.cacheEvents, []);
+});
+
 test('aborts at ten seconds, falls back, and recovers on the next scheduled refresh', async () => {
   let requests = 0;
   const env = environment({respond: (_, {signal}) => {
@@ -199,6 +232,7 @@ test('fixture uses a sibling JSON document and fixed JST time without storage or
   await invalid.open();
   assert.deepEqual(invalid.renders, []);
   assert.equal(invalid.body.children[0].attributes.src, legacyUrl);
+  assert.deepEqual(invalid.cacheEvents, []);
 });
 
 test('h inserts values as text nodes and omits inline handlers', () => {
@@ -223,6 +257,43 @@ test('line coordinates break at missing values and keep separate series and late
   assert.notEqual(paths[0].attributes['stroke-dasharray'], paths[1].attributes['stroke-dasharray']);
   assert.ok(svg.children.some(node => node.textContent === '室内  4 ℃'));
   assert.ok(svg.children.some(node => node.textContent === '室外  3 ℃'));
+});
+
+test('end labels point to the last finite point and separate coinciding series', () => {
+  const {window} = environment();
+  const svg = window.SignageChart.line(new Element('div'), {
+    labels: ['A', 'B', 'C', 'D'], endLabels: true,
+    series: [{name:'室内', values:[1, null, 4, 4]}, {name:'室外', values:[2, 3, 4, null]},
+      {name:'欠測', values:[null, null, null, null]}]
+  });
+  const captions = svg.children.filter(node => node.tag === 'text' && ['室内', '室外'].includes(node.textContent));
+  const leaders = svg.children.filter(node => node.tag === 'line' && node.attributes['stroke-dasharray'] === '2 2');
+  const paths = svg.children.filter(node => node.tag === 'g').slice(0, 2)
+    .map(group => group.children.find(node => node.tag === 'path'));
+  assert.deepEqual(captions.map(caption => caption.textContent), ['室内', '室外']);
+  assert.ok(Number(captions[1].attributes.y) - Number(captions[0].attributes.y) >= 24);
+  assert.equal(leaders.length, 2);
+  leaders.forEach(({attributes}, index) => {
+    assert.equal(`${attributes.x1},${attributes.y1}`, paths[index].attributes.d.split(' ').at(-1).slice(1));
+    assert.equal(attributes.stroke, captions[index].attributes.fill);
+    assert.ok(Number(captions[index].attributes.x) > Number(attributes.x2));
+  });
+  assert.ok(!svg.children.some(node => node.tag === 'text' && node.textContent === '欠測'));
+});
+
+test('allLabels renders every column caption and wraps long text into two lines', () => {
+  const {window} = environment();
+  const labels = ['期首', '生活', '投資', '財務', '未分類', '合成データの区分名', '調整', '振替', '期末'];
+  const series = [{name:'合成', values: labels.map((_, index) => index + 1)}];
+  const axis = options => window.SignageChart.columns(new Element('div'), {labels, series, ...options}).children
+    .filter(node => node.tag === 'text' && node.attributes['text-anchor'] === 'middle');
+  assert.ok(axis().length < labels.length);
+  const captions = axis({allLabels: true});
+  assert.deepEqual(captions.map(node => node.textContent ?? node.children.map(row => row.textContent).join('')), labels);
+  const wrapped = captions[5];
+  assert.deepEqual(wrapped.children.map(node => node.tag), ['tspan', 'tspan']);
+  assert.equal(wrapped.children[1].attributes.dy, '14');
+  assert.ok(wrapped.children.every(node => node.attributes.x === wrapped.attributes.x));
 });
 
 test('stacked columns accumulate positive and negative totals on the same scale', () => {

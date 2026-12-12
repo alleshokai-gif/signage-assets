@@ -9,7 +9,8 @@
   const SCHEMA = 'signage-view-v1';
   const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
   const REFRESH_INTERVAL = 5 * 60 * 1000;
-  const TIMEOUT = 10000;
+  // Apps Script cold reads of the larger derived sheets can take ~25 s.
+  const TIMEOUT = 30000;
   const clock = new Intl.DateTimeFormat('ja-JP', {
     timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric',
     hour: 'numeric', minute: '2-digit', hourCycle: 'h23'
@@ -62,13 +63,13 @@
     }
   }
 
-  function loadCache(storage, key, maxAge, view, validate, now) {
+  function loadCache(storage, key, maxAge, view, now, validate = () => true) {
     try {
       const saved = storage.getItem(key);
       if (saved === null) return null;
-      const record = readResponse(JSON.parse(saved), view, validate, now);
-      const age = now.getTime() - Date.parse(record.generatedAt);
-      if (age >= 0 && age <= maxAge) return record;
+      const record = JSON.parse(saved);
+      const age = now.getTime() - Date.parse(record && record.generatedAt);
+      if (age >= 0 && age <= maxAge) return readResponse(record, view, validate, now);
     } catch (_) {
       // An invalid or unreadable cache has no usable display data.
     }
@@ -87,8 +88,7 @@
     const canary = (query.has('target') ? query.get('target') : target) === 'canary';
     const endpoint = canary ? API_URLS.canary : API_URLS.production;
     const fixture = query.get('fixture') === '1';
-    const timestamp = fixedTime(query.get('now'));
-    const referenceNow = () => Number.isFinite(timestamp) ? new Date(timestamp) : new Date();
+    const timestamp = fixture ? fixedTime(query.get('now')) : NaN;
     const key = (cacheKey || `signage.view.${view}.cache.v1`) + (canary ? ':canary' : '');
     const board = window.document.querySelector('.sv-board');
     let frame;
@@ -130,7 +130,7 @@
           const response = await window.fetch(url.href, {cache: 'no-store', credentials: 'omit'});
           if (!response.ok) throw failure('fixture');
           const data = await response.json();
-          const now = referenceNow();
+          const now = Number.isFinite(timestamp) ? new Date(timestamp) : new Date();
           const record = {ok: true, schema: SCHEMA, view, generatedAt: now.toISOString(), data};
           show(readResponse(record, view, validate, now), 'fixture', now);
           return;
@@ -146,8 +146,9 @@
         if (!/^sg1_[A-Za-z0-9_-]{43,128}$/.test(credential || '')) throw failure('configuration');
 
         const result = await request(endpoint, view, credential);
-        const now = referenceNow();
+        const now = new Date();
         const record = readResponse(result, view, validate, now);
+        loadCache(storage, key, maxCacheAgeMs, view, now);
         try {
           storage.setItem(key, JSON.stringify(record));
         } catch (_) {
@@ -156,10 +157,11 @@
         show(record, 'live', now);
       } catch (error) {
         const category = error && error.category;
-        const now = referenceNow();
-        const cached = !fixture && storage && category !== 'auth' && category !== 'configuration'
-          ? loadCache(storage, key, maxCacheAgeMs, view, validate, now) : null;
-        if (cached) show(cached, 'cache', now);
+        const now = new Date();
+        const canShowCache = category !== 'auth' && category !== 'configuration';
+        const cached = !fixture && storage
+          ? loadCache(storage, key, maxCacheAgeMs, view, now, canShowCache ? validate : undefined) : null;
+        if (canShowCache && cached) show(cached, 'cache', now);
         else showLegacy();
       } finally {
         busy = false;

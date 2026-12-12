@@ -1,0 +1,388 @@
+{
+  "year": 2026,
+  "months": [
+    "2026-01",
+    "2026-02",
+    "2026-03",
+    "2026-04",
+    "2026-05",
+    "2026-06",
+    "2026-07",
+    "2026-08",
+    "2026-09",
+    "2026-10",
+    "2026-11",
+    "2026-12"
+  ],
+  "series": [
+    {
+      "category": "住居費",
+      "points": [
+        {
+          "amount": 169725
+        },
+        {
+          "amount": 170695
+        },
+        {
+          "amount": 173880
+        },
+        {
+          "amount": 124898
+        },
+        {
+          "amount": 135056
+        },
+        {
+          "amount": 183591
+        },
+        {
+          "amount": 166668
+        },
+        {
+          "amount": 156935
+        },
+        {
+          "amount": 112715
+        },
+        {
+          "amount": 169478
+        },
+        {
+          "amount": 178743
+        },
+        {
+          "amount": null
+        }
+      ]
+    },
+    {
+      "category": "食費",
+      "points": [
+        {
+          "amount": 133356
+        },
+        {
+          "amount": 135844
+        },
+        {
+          "amount": 97576
+        },
+        {
+          "amount": 105513
+        },
+        {
+          "amount": 143431
+        },
+        {
+          "amount": 130210
+        },
+        {
+          "amount": 122606
+        },
+        {
+          "amount": 88059
+        },
+        {
+          "amount": 132405
+        },
+        {
+          "amount": 139644
+        },
+        {
+          "amount": 0
+        },
+        {
+          "amount": null
+        }
+      ]
+    },
+    {
+      "category": "交通費",
+      "points": [
+        {
+          "amount": 111462
+        },
+        {
+          "amount": 80063
+        },
+        {
+          "amount": 86574
+        },
+        {
+          "amount": 117687
+        },
+        {
+          "amount": 106838
+        },
+        {
+          "amount": 100600
+        },
+        {
+          "amount": 72253
+        },
+        {
+          "amount": 108640
+        },
+        {
+          "amount": 114579
+        },
+        {
+          "amount": 102740
+        },
+        {
+          "amount": 85930
+        },
+        {
+          "amount": null
+        }
+      ]
+    },
+    {
+      "category": "教育費",
+      "points": [
+        {
+          "amount": 67879
+        },
+        {
+          "amount": 73400
+        },
+        {
+          "amount": 99778
+        },
+        {
+          "amount": 90580
+        },
+        {
+          "amount": 85291
+        },
+        {
+          "amount": 61258
+        },
+        {
+          "amount": 92108
+        },
+        {
+          "amount": 97143
+        },
+        {
+          "amount": 87106
+        },
+        {
+          "amount": 72854
+        },
+        {
+          "amount": 70032
+        },
+        {
+          "amount": null
+        }
+      ]
+    },
+    {
+      "category": "日用品",
+      "points": [
+        {
+          "amount": 63705
+        },
+        {
+          "amount": 86599
+        },
+        {
+          "amount": 78617
+        },
+        {
+          "amount": 74026
+        },
+        {
+          "amount": 53167
+        },
+        {
+          "amount": 79942
+        },
+        {
+          "amount": 84313
+        },
+        {
+          "amount": 75601
+        },
+        {
+          "amount": 63231
+        },
+        {
+          "amount": 60782
+        },
+        {
+          "amount": 90657
+        },
+        {
+          "amount": null
+        }
+      ]
+    },
+    {
+      "category": "光熱費",
+      "points": [
+        {
+          "amount": 76496
+        },
+        {
+          "amount": 69445
+        },
+        {
+          "amount": 65389
+        },
+        {
+          "amount": 46964
+        },
+        {
+          "amount": 70616
+        },
+        {
+          "amount": 74476
+        },
+        {
+          "amount": 66781
+        },
+        {
+          "amount": 55854
+        },
+        {
+          "amount": 53691
+        },
+        {
+          "amount": 80080
+        },
+        {
+          "amount": 67706
+        },
+        {
+          "amount": null
+        }
+      ]
+    },
+    {
+      "category": "通信費",
+      "points": [
+        {
+          "amount": 62190
+        },
+        {
+          "amount": 58558
+        },
+        {
+          "amount": 42058
+        },
+        {
+          "amount": 63238
+        },
+        {
+          "amount": 66696
+        },
+        {
+          "amount": 59804
+        },
+        {
+          "amount": 50019
+        },
+        {
+          "amount": 48082
+        },
+        {
+          "amount": 71714
+        },
+        {
+          "amount": 60632
+        },
+        {
+          "amount": 56381
+        },
+        {
+          "amount": null
+        }
+      ]
+    },
+    {
+      "category": "保険料",
+      "points": [
+        {
+          "amount": 53019
+        },
+        {
+          "amount": 38080
+        },
+        {
+          "amount": 57256
+        },
+        {
+          "amount": 60386
+        },
+        {
+          "amount": 54147
+        },
+        {
+          "amount": 45288
+        },
+        {
+          "amount": 43534
+        },
+        {
+          "amount": 64930
+        },
+        {
+          "amount": 54897
+        },
+        {
+          "amount": 51048
+        },
+        {
+          "amount": 40774
+        },
+        {
+          "amount": null
+        }
+      ]
+    },
+    {
+      "category": "その他（圏外）",
+      "points": [
+        {
+          "amount": 34789
+        },
+        {
+          "amount": 52309
+        },
+        {
+          "amount": 55168
+        },
+        {
+          "amount": 49468
+        },
+        {
+          "amount": 41374
+        },
+        {
+          "amount": 39772
+        },
+        {
+          "amount": 59319
+        },
+        {
+          "amount": 50153
+        },
+        {
+          "amount": 46637
+        },
+        {
+          "amount": 37251
+        },
+        {
+          "amount": 50452
+        },
+        {
+          "amount": null
+        }
+      ]
+    }
+  ]
+}

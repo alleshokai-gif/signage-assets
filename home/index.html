@@ -1,0 +1,42 @@
+
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ホーム</title>
+  <link rel="stylesheet" href="../assets/signage-view/base.css">
+  <link rel="stylesheet" href="home-board.css">
+  <script defer src="../assets/signage-view/client.js"></script>
+  <script defer src="home-board.js"></script>
+</head>
+<body>
+  <main class="sv-board home-board">
+    <header class="sv-header">
+      <h1>ホーム</h1>
+      <span class="sv-status" id="status" role="status">更新待ち</span>
+    </header>
+    <div class="sv-content sv-split home-content" id="content" hidden>
+      <section class="schedule" aria-label="今日の予定">
+        <div id="date-line"></div>
+        <div id="focus" class="focus"></div>
+        <section class="remaining" aria-labelledby="remaining-title">
+          <h2 id="remaining-title">残りの予定</h2>
+          <ul id="remaining"></ul>
+        </section>
+      </section>
+      <section class="life" aria-labelledby="life-title">
+        <h2 id="life-title">生活情報</h2>
+        <table class="sv-table weather" aria-label="4地点の天気"><tbody id="weather"></tbody></table>
+        <dl class="briefs" id="briefs"></dl>
+        <section class="school" aria-labelledby="school-title">
+          <h3 id="school-title">学校</h3>
+          <div class="school-summary" id="school-summary"></div>
+          <div class="school-days" id="school-days"></div>
+        </section>
+        <dl class="briefs closing" id="closing"></dl>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

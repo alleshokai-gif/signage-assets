@@ -1,0 +1,216 @@
+{
+  "months": [
+    {
+      "month": "2024-12",
+      "operating": 147000,
+      "investing": -42000,
+      "financing": 28500,
+      "net": 133500
+    },
+    {
+      "month": "2025-01",
+      "operating": 149768,
+      "investing": -40682,
+      "financing": 30147,
+      "net": 139233
+    },
+    {
+      "month": "2025-02",
+      "operating": 158851,
+      "investing": -36356,
+      "financing": 35554,
+      "net": 158049
+    },
+    {
+      "month": "2025-03",
+      "operating": 19139,
+      "investing": -102886,
+      "financing": -47608,
+      "net": -131355
+    },
+    {
+      "month": "2025-04",
+      "operating": 48113,
+      "investing": -89089,
+      "financing": -30361,
+      "net": -71337
+    },
+    {
+      "month": "2025-05",
+      "operating": 186551,
+      "investing": -23166,
+      "financing": 52042,
+      "net": 215427
+    },
+    {
+      "month": "2025-06",
+      "operating": 138280,
+      "investing": -46152,
+      "financing": 23310,
+      "net": 115438
+    },
+    {
+      "month": "2025-07",
+      "operating": 110520,
+      "investing": -59371,
+      "net": 57935
+    },
+    {
+      "month": "2025-08",
+      "operating": -15608,
+      "investing": -119433,
+      "financing": -68291,
+      "net": -203332
+    },
+    {
+      "month": "2025-09",
+      "operating": 146296,
+      "investing": -42335,
+      "financing": 28081,
+      "net": 132042
+    },
+    {
+      "month": "2025-10",
+      "operating": 172723,
+      "investing": -29751,
+      "financing": 43812,
+      "net": 186784
+    },
+    {
+      "month": "2025-11",
+      "operating": 120045,
+      "investing": -54836,
+      "financing": 12456,
+      "net": 77665
+    },
+    {
+      "month": "2025-12",
+      "operating": 45246,
+      "investing": -90454,
+      "financing": -32068,
+      "net": -77276
+    },
+    {
+      "month": "2026-01",
+      "operating": 30439,
+      "investing": -97505,
+      "financing": -40882,
+      "net": -107948
+    },
+    {
+      "month": "2026-02",
+      "operating": 211085,
+      "investing": -11483,
+      "financing": 66646,
+      "net": 266248
+    },
+    {
+      "month": "2026-03",
+      "operating": 126376,
+      "investing": -51821,
+      "financing": 16224,
+      "net": 90779
+    },
+    {
+      "month": "2026-04",
+      "operating": 93879,
+      "investing": -67296,
+      "financing": -3120,
+      "net": 23463
+    },
+    {
+      "month": "2026-05",
+      "operating": 7141,
+      "investing": -108600,
+      "financing": -54750,
+      "net": -156209
+    },
+    {
+      "month": "2026-06",
+      "operating": 129138,
+      "investing": -50506,
+      "financing": 17868,
+      "net": 96500
+    },
+    {
+      "month": "2026-07",
+      "operating": 202941,
+      "investing": -15361,
+      "financing": 61798,
+      "net": 249378
+    },
+    {
+      "month": "2026-08",
+      "operating": 81764,
+      "investing": -73065,
+      "financing": -10331,
+      "net": -1632
+    },
+    {
+      "month": "2026-09",
+      "operating": 62599,
+      "investing": -82191,
+      "financing": -21739,
+      "net": -41331
+    },
+    {
+      "month": "2026-10",
+      "operating": 30708,
+      "investing": -97377,
+      "financing": -40721,
+      "net": -107390
+    },
+    {
+      "month": "2026-11",
+      "operating": 213136,
+      "investing": -10506,
+      "financing": 67867,
+      "net": 270497
+    }
+  ],
+  "bridgeMonth": "2026-11",
+  "steps": [
+    {
+      "step": "期初資金",
+      "kind": "BalanceStart",
+      "amount": 1850000,
+      "order": 0
+    },
+    {
+      "step": "生活CF",
+      "kind": "CF",
+      "amount": 197000,
+      "order": 1
+    },
+    {
+      "step": "投資CF",
+      "kind": "CF",
+      "amount": -85000,
+      "order": 2
+    },
+    {
+      "step": "財務CF",
+      "kind": "CF",
+      "amount": -26000,
+      "order": 3
+    },
+    {
+      "step": "未分類CF",
+      "kind": "Review",
+      "amount": 44000,
+      "order": 4
+    },
+    {
+      "step": "調整差額",
+      "kind": "Adjustment",
+      "amount": -63500,
+      "order": 5
+    },
+    {
+      "step": "期末資金",
+      "kind": "BalanceEnd",
+      "amount": 1916500,
+      "order": 9
+    }
+  ]
+}
