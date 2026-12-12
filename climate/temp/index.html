@@ -18,27 +18,33 @@
     </header>
     <div class="sv-content temp-content">
       <ul id="rooms" class="sv-kpis temp-rooms" aria-label="部屋別の最新測定"></ul>
-      <section class="temp-aircon" aria-label="エアコンの記録">
-        <h2>エアコン <span>制御記録</span></h2>
-        <ul id="aircon"></ul>
-      </section>
       <div class="temp-history">
         <div class="temp-period">
-          <h2>直近24時間 <span>・ 30分平均</span></h2>
+          <h2>直近24時間 <span>実測・30分平均</span></h2>
+          <ul id="legend" class="temp-legend" aria-label="温度・湿度グラフの凡例"></ul>
           <p id="period"></p>
         </div>
-        <div class="sv-split temp-plots">
-          <section>
-            <h3>温度（℃）</h3>
+        <div class="temp-plots">
+          <section class="temp-primary">
+            <div class="temp-plot-heading">
+              <h3>温度（℃）</h3>
+              <p id="temperature-missing" hidden></p>
+            </div>
             <div id="temperature" class="temp-plot temp-temperature"></div>
           </section>
           <section>
-            <h3>湿度（%）</h3>
+            <div class="temp-plot-heading">
+              <h3>湿度（%）</h3>
+              <p id="humidity-missing" hidden></p>
+            </div>
             <div id="humidity" class="temp-plot temp-humidity"></div>
           </section>
         </div>
       </div>
-      <section id="context" class="temp-context" aria-label="生活情報"></section>
+      <section class="temp-aircon" aria-label="エアコンの制御記録">
+        <h2>エアコン制御記録</h2>
+        <ul id="aircon"></ul>
+      </section>
     </div>
   </main>
 </body>

@@ -14,13 +14,13 @@ body {
   --home-menu-space: 150px;
   color-scheme: dark;
   background: var(--sv-background);
-  font-size: clamp(20px, 2.5vh, 36px);
-  line-height: 1.2;
+  font-size: clamp(22px, 2.75vh, 36px);
+  line-height: 1.14;
 }
 
 .home-board {
-  --home-gap: clamp(12px, 1.75vh, 22px);
-  --home-pad: clamp(12px, 1.75vh, 22px);
+  --home-gap: clamp(10px, 1.5vh, 18px);
+  --home-pad: clamp(10px, 1.4vh, 18px);
   padding: var(--home-clock-space) 0 var(--home-menu-space);
 }
 
@@ -32,8 +32,8 @@ body {
 
 .home-content {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, .95fr) minmax(0, 1.08fr);
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+  grid-template-rows: clamp(72px, 9.5vh, 120px) minmax(0, 1fr);
   gap: var(--home-gap);
   padding: 0 var(--sv-gutter);
 }
@@ -65,7 +65,7 @@ body {
 .home-content ul { list-style: none; padding: 0; }
 
 .home-panel h2 {
-  margin-bottom: .33em;
+  margin-bottom: .24em;
   color: var(--home-accent);
   font-size: 1.2em;
 }
@@ -80,7 +80,7 @@ body {
   grid-template-columns: 4.25em minmax(0, 1fr);
   align-items: baseline;
   gap: .35em;
-  padding: .18em 0;
+  padding: .12em 0;
   border-top: 1px solid var(--sv-rule);
 }
 
@@ -98,7 +98,7 @@ body {
 
 .remaining {
   display: flex;
-  flex: 1 1 0;
+  flex: 0 1 auto;
   flex-direction: column;
   min-height: 0;
 }
@@ -109,7 +109,7 @@ body {
 }
 
 #remaining-page { color: var(--sv-muted); white-space: nowrap; }
-#remaining { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+#remaining { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 
 .remaining-row {
   padding: .16em 0;
@@ -117,8 +117,8 @@ body {
 }
 
 .school-events {
+  flex-shrink: 0;
   min-height: 0;
-  margin-top: auto;
   padding: .35em 0 .15em;
   border-top: 1px solid var(--sv-rule);
   overflow-y: auto;
@@ -135,25 +135,26 @@ body {
 .school-days h4 { margin-bottom: .18em; }
 .school-days li + li { margin-top: .13em; }
 .school-detail { display: block; }
+.has-scheduled-events .school-events {
+  display: grid;
+  grid-template-columns: 3.5em minmax(0, 1fr);
+  align-items: start;
+}
+.has-scheduled-events .school-detail { display: inline; margin-inline-start: .35em; }
 
 .schedule:not(.has-scheduled-events) .school-events {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
   margin-top: .4em;
 }
 
 .schedule:not(.has-scheduled-events) .school-days {
-  flex: 1;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: repeat(2, minmax(min-content, 1fr));
   gap: 0;
 }
 
 .schedule:not(.has-scheduled-events) .school-days section {
   display: grid;
   grid-template-columns: 3em minmax(0, 1fr);
-  align-content: center;
+  align-items: baseline;
   gap: .45em;
   padding: .4em 0;
 }
@@ -162,56 +163,94 @@ body {
   border-top: 1px solid var(--sv-rule);
 }
 
-.weather, .briefs {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  flex-direction: column;
-  overflow-y: auto;
+.weather-panel {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  padding-block: .22em;
 }
 
-.weather li, .brief {
+.weather {
+  display: grid;
   flex: 1;
-  border-top: 1px solid var(--sv-rule);
+  min-width: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .weather li {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: .25em;
-  padding: .27em 0;
+  gap: .12em;
+  min-width: 0;
+  padding: 0 .45em;
+  border-inline-end: 1px solid var(--sv-rule);
 }
 
-.weather strong { font-size: 1.2em; }
-.weather-text, .brief dd { white-space: pre-wrap; }
-.weather-reading {
-  display: grid;
-  grid-template-columns: 2.9em minmax(0, 1fr) max-content;
-  align-items: baseline;
-  gap: .42em;
+.weather strong { color: var(--home-accent); }
+.weather-reading { white-space: nowrap; }
+.weather-update {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-end;
+  padding-inline-start: .7em;
+  color: var(--sv-muted);
+  font-size: .75em;
+  line-height: 1.02;
 }
-.weather-reading time { color: var(--sv-muted); }
+.weather-times { display: grid; grid-template-columns: repeat(2, auto); gap: .12em .3em; }
+.weather-times :only-child { grid-column: 1 / -1; }
+
+.briefs {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
 
 .brief {
   display: grid;
-  grid-template-columns: 4.15em minmax(0, 1fr);
+  flex: 1 0 auto;
+  grid-template-columns: 4.2em minmax(0, 1fr);
   align-items: baseline;
   align-content: center;
-  gap: .35em;
-  padding: .19em 0;
+  gap: .3em;
+  padding: .05em 0;
+  border-top: 1px solid var(--sv-rule);
 }
 
-.brief dt { font-weight: 700; }
+.brief dt {
+  display: flex;
+  align-items: center;
+  gap: .2em;
+  font-weight: 700;
+}
+.brief dd { white-space: pre-wrap; }
+.brief-message {
+  grid-template-columns: minmax(5em, max-content) minmax(0, 1fr);
+  padding-bottom: .24em;
+}
+.life-panel.is-compact { padding-block: .18em; }
+.life-panel.is-compact h2 { margin-bottom: .08em; }
+.life-panel.is-compact .brief:not(.brief-message) { padding-block: 0; }
+.life-panel.is-compact .home-updates { padding-top: .14em; }
+.message-title-line { display: block; }
 .brief-secondary { display: block; }
+.brief-detail, .message-date { color: var(--sv-muted); }
+.brief-qualifier { margin-inline-start: .3em; color: var(--sv-muted); font-size: .72em; }
+.message-date { font-size: .72em; white-space: nowrap; }
+.brief-portrait { flex: 0 0 1.5em; }
+.brief-portrait img { display: block; width: 100%; height: auto; }
 .wallet-signal { font-size: .78em; vertical-align: .08em; }
+.wallet-segment { display: inline-block; max-width: 100%; }
+.wallet-amount { display: inline-block; white-space: nowrap; }
 
 .home-updates {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: .15em .6em;
-  padding-top: .5em;
+  padding-top: .3em;
   border-top: 1px solid var(--sv-rule);
   color: var(--sv-muted);
   font-size: .72em;
@@ -219,11 +258,14 @@ body {
 
 .home-updates .sv-status { font-size: inherit; white-space: normal; }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .home-content {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: none;
+    grid-template-rows: auto;
     grid-auto-rows: minmax(22em, auto);
     overflow-y: auto;
   }
+  .weather { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .weather li { padding: .25em; }
+  .weather-reading { white-space: normal; }
 }

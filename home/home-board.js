@@ -7,6 +7,7 @@
   const BOARD_SOURCE_LIMIT = 100;
   const PAGE_INTERVAL_MS = 20_000;
   const TOUCH_PAUSE_MS = 60_000;
+  const MIN_MESSAGE_FONT_PX = 18;
   const tokyoDay = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit'
   });
@@ -41,6 +42,10 @@
     if (!data || data.date !== dateKey(now) || !Array.isArray(data.board) ||
         !data.board.length || data.board.length > BOARD_SOURCE_LIMIT || !data.hub) return false;
     const {board, hub} = data;
+    const {message} = data;
+    if (message != null && (typeof message.text !== 'string' || !message.text.trim() ||
+        typeof message.dateKey !== 'string' || !/^D\d{8}$/.test(message.dateKey) ||
+        message.today !== (message.dateKey === 'D' + data.date.replace(/-/g, '')))) return false;
     if (!board.every(row => row && row.key && boardText.every(key => typeof row[key] === 'string') &&
         [row.start, row.end].every(time => /^(?:(?:[01]\d|2[0-3]):[0-5]\d)?$/.test(time)) &&
         [false, true, 0, 1].includes(row.allDay))) return false;
@@ -62,8 +67,34 @@
 
   function walletParts(value) {
     // The short morning format stores the amount as “1,234/日”.
-    return value.replace(/([\d,]+)\/日/g, '$1円/日').split(/(🔴|🟡|🟢)/u)
-      .map(text => Object.prototype.hasOwnProperty.call(signals, text) ? {signal: signals[text]} : {text});
+    const amount = /[+−-]?\d[\d,]*(?:円(?:\/日)?|\/日)/;
+    return value.replace(/([\d,]+)\/日/g, '$1円/日')
+      .split(new RegExp(`(🔴|🟡|🟢|${amount.source})`, 'u'))
+      .map(text => Object.prototype.hasOwnProperty.call(signals, text) ? {signal: signals[text]}
+        : amount.test(text) ? {amount: text} : {text});
+  }
+
+  function fitMessage(briefs, message) {
+    const panel = briefs.parentElement;
+    message.style.fontSize = '';
+    panel.classList.remove('is-compact');
+    if (briefs.scrollHeight <= briefs.clientHeight) return;
+    panel.classList.add('is-compact');
+    if (briefs.scrollHeight <= briefs.clientHeight) return;
+    const normalSize = parseFloat(window.getComputedStyle(message).fontSize);
+    for (let size = Math.ceil(normalSize) - 1; size >= MIN_MESSAGE_FONT_PX; size--) {
+      message.style.fontSize = `${size}px`;
+      if (briefs.scrollHeight <= briefs.clientHeight) break;
+    }
+  }
+
+  function characterPortrait(h, filename, onChange) {
+    const image = h('img', {alt: ''});
+    const frame = h('span', {class: 'brief-portrait', hidden: ''}, image);
+    image.addEventListener('error', () => { frame.hidden = true; onChange(); });
+    image.addEventListener('load', () => { frame.hidden = false; onChange(); });
+    image.src = '../assets/characters/' + filename;
+    return frame;
   }
 
   function createRemainingPager(board, list, indicator, section, focus) {
@@ -146,7 +177,7 @@
   function render(data, meta) {
     const {h} = window.SignageView;
     const el = id => window.document.getElementById(id);
-    const {board, hub} = data;
+    const {board, hub, message} = data;
     const slots = new Map(board.map(row => [row.key, row]));
     const missing = () => h('span', {class: 'sv-missing'}, '—');
     const short = value => hasText(value) ? value : missing();
@@ -196,29 +227,40 @@
         ' ', h('span', {class: 'event-value'}, row.value),
         row.person && h('span', {class: 'person'}, ' ', row.person)));
 
+    const weatherTimes = new Set();
     el('weather').replaceChildren(...places.map(([key, label]) => {
       const value = hub[key];
       const body = hasText(value) ? value.trim() : '';
       const afterLabel = body.slice(label.length);
       const weather = body.startsWith(label) && (!afterLabel || /^[\s：:]/.test(afterLabel))
         ? afterLabel.replace(/^[\s：:]+/, '') : body;
-      const embeddedLabel = weather.indexOf(label);
-      if (embeddedLabel !== -1) {
-        return h('li', {}, h('span', {class: 'weather-text'}, weather.slice(0, embeddedLabel),
-          h('strong', {}, label), weather.slice(embeddedLabel + label.length)));
-      }
+      const summary = weather.replace(`（${label}）`, '').replace(`(${label})`, '').trim();
       // HUB's timed summary includes a condition, observation time, range and precipitation.
-      const timed = weather.match(/^(.+?)\s+((?:[01]?\d|2[0-3]):[0-5]\d)\s+(.+?℃)\s+((?:☔\uFE0F?|降水\s*)\d{1,3}[%％])$/u);
-      if (!timed) return h('li', {}, h('strong', {}, label), h('span', {class: 'weather-text'}, ' ', short(weather)));
-
-      const [, condition, time, temperature, precipitation] = timed;
-      return h('li', {}, h('div', {}, h('strong', {}, label), ' ', condition),
-        h('div', {class: 'weather-reading'},
-          h('time', {datetime: time.padStart(5, '0')}, time), ' ',
-          h('span', {}, temperature), ' ', h('span', {}, precipitation)));
+      const timed = summary.match(/^(.+?)\s+((?:[01]?\d|2[0-3]):[0-5]\d)\s+(\S+?℃)\s*\/\s*(.+?℃)\s+((?:☔\uFE0F?|降水\s*)\d{1,3}[%％])$/u);
+      if (!timed) {
+        const embedded = summary.indexOf(label);
+        const text = embedded < 0 ? [h('strong', {}, label), ' ', short(summary)]
+          : [summary.slice(0, embedded), h('strong', {}, label), summary.slice(embedded + label.length)];
+        return h('li', {}, h('div', {class: 'weather-text'}, text));
+      }
+      const [, condition, time, temperature, range, precipitation] = timed;
+      const clock = time.padStart(5, '0');
+      weatherTimes.add(clock);
+      return h('li', {'aria-describedby': 'weather-at-' + clock},
+        h('div', {class: 'weather-reading'}, h('strong', {}, label), ' ', condition, ' ', temperature),
+        h('div', {class: 'weather-reading'}, range, ' ', precipitation));
     }));
+    el('weather-update').replaceChildren(h('span', {}, '取得'), h('div', {class: 'weather-times'},
+      weatherTimes.size ? [...weatherTimes].map(time => h('time', {datetime: time, id: 'weather-at-' + time}, time)) : missing()));
 
-    const brief = (label, value) => h('div', {class: 'brief'}, h('dt', {}, label), h('dd', {}, value));
+    const briefs = el('briefs');
+    const refitMessage = () => {
+      const body = el('home-message');
+      if (body) fitMessage(briefs, body);
+    };
+    const brief = (label, value, portrait, className = 'brief', bodyAttrs = {}) => h('div', {class: className},
+      h('dt', {}, portrait && characterPortrait(h, portrait, refitMessage), h('span', {}, label)),
+      h('dd', bodyAttrs, value));
     const trash = slots.get('trash');
     const trashDetails = eventDetails(trash, false);
     const calendarTrash = hasValue(trash) && h('span', {class: 'brief-secondary'}, '回収 ', trash.value,
@@ -237,16 +279,25 @@
         : h('li', {}, missing())));
     }));
 
-    const wallet = hasText(hub.wallet_short) ? walletParts(hub.wallet_short).map(part =>
-      part.signal ? h('span', {class: 'wallet-signal ' + part.signal[0], role: 'img',
-        'aria-label': part.signal[1] + '信号'}, '●') : part.text) : short(hub.wallet_short);
+    const wallet = hasText(hub.wallet_short) ? hub.wallet_short.match(/[^｜|]+[｜|]?|[｜|]/g).map(segment =>
+      h('span', {class: 'wallet-segment'}, walletParts(segment).map(part => {
+        if (part.signal) return h('span', {class: 'wallet-signal ' + part.signal[0], role: 'img',
+          'aria-label': part.signal[1] + '信号'}, '●');
+        return part.amount ? h('span', {class: 'wallet-amount'}, part.amount) : part.text;
+      }))) : short(hub.wallet_short);
     const modeLabel = hub.mode === 'morning' ? '朝' : hub.mode === 'night' ? '夜' : hub.mode;
-    el('briefs').replaceChildren(
-      brief('学校日', [short(schoolDay), h('span', {class: 'brief-secondary'}, short(hub.school_short))]),
+    const messageDate = message && !message.today && h('small', {class: 'message-date'},
+      `${Number(message.dateKey.slice(5, 7))}/${Number(message.dateKey.slice(7, 9))} のメッセージ`);
+    briefs.replaceChildren(
+      brief('学校日', [short(schoolDay), ' ', h('span', {class: 'brief-detail'}, short(hub.school_short))]),
       brief('ゴミ', [short(hub.garbage_short), calendarTrash]),
-      brief('給食', short(hub.lunch_short)),
+      brief(['給食', h('small', {class: 'brief-qualifier'}, '次回')], short(hub.lunch_short)),
       brief('家計', wallet),
-      brief('ひとこと', short(hub.shimai_message))
+      brief('ひとこと', short(hub.shimai_message), 'peno.png'),
+      brief(['今日の', h('span', {class: 'message-title-line'}, 'メッセージ')],
+        message ? [message.text.replace(/[ \t]*[\r\n][ \t\r\n]*/g, ' '), messageDate && ' ', messageDate]
+          : missing(), 'shimao.png', 'brief brief-message',
+        {id: 'home-message'})
     );
     el('hub-update').replaceChildren('HUB 更新 ',
       h('time', {datetime: hub.updated_at}, tokyoUpdate.format(new Date(hub.updated_at))), ' · ', short(modeLabel));
@@ -254,8 +305,12 @@
     el('status').textContent = meta.statusText;
     el('status').classList.toggle('sv-warning', meta.warning);
     el('content').hidden = false;
-    if (!remainingPager) remainingPager = createRemainingPager(window.document.querySelector('.sv-board'),
-      el('remaining'), el('remaining-page'), el('remaining-section'), focus);
+    refitMessage();
+    if (!remainingPager) {
+      remainingPager = createRemainingPager(window.document.querySelector('.sv-board'),
+        el('remaining'), el('remaining-page'), el('remaining-section'), focus);
+      window.addEventListener('resize', refitMessage);
+    }
     remainingPager(remainingItems, hasFocus);
   }
 

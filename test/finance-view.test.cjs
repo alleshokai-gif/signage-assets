@@ -119,15 +119,108 @@ for (const page of pages) {
       assert.equal(content.find('td').length,(fixture.months.length + 2) * fixture.series.length);
     }
     if (page === 'dashboard') {
-      assert.equal(content.find('svg').length,3);
-      assert.match(content.textContent,/年間着地見込み.*支出カテゴリ順位.*収入カテゴリ順位.*累計収支 最終/);
-      assert.equal(content.find('tr').length,fixture.expenseRank.length + fixture.incomeRank.length + 18);
+      assert.equal(content.find('svg').length,2);
+      assert.match(content.textContent,/年間着地見込み.*月別収支.*累計収支.*家族のおさいふ.*カード利用料の予算達成度.*直近利用3件/);
+      assert.doesNotMatch(content.textContent,/支出カテゴリ順位|収入カテゴリ順位/);
+      assert.equal(content.find('li').length,3);
+      assert.equal(content.find('tr').length,16);
     }
     if (page === 'utility') assert.equal(content.find('svg').length,3);
     if (page === 'spend-rank') assert.equal(content.find('tr').length,fixture.items.length + 1);
     if (page === 'pickup') assert.equal(content.find('tr').length,11);
   });
 }
+
+test('dashboard uses a common zero and month axis with a dashed continuation and explicit gaps', () => {
+  const {options,fixture,content} = harness('dashboard');
+  const gap = fixture.months[1];
+  Object.assign(gap,{income:null,expense:null,balance:null,incomeForecast:null,expenseForecast:null});
+  options.render(fixture,{source:'fixture',statusText:'確認用'});
+  const [monthly] = content.find('svg');
+  assert.deepEqual(monthly.find('text').filter(label => /^\d+月$/.test(label.textContent))
+    .map(label => label.textContent),Array.from({length:12},(_,i) => i + 1 + '月'));
+  const zero = monthly.find('line').find(line => line.attributes.stroke === 'var(--sv-muted)' &&
+    line.attributes.y1 === line.attributes.y2);
+  const bars = monthly.find('rect');
+  const income = bars.find(bar => bar.textContent.includes('2026-01 / 収入 実績'));
+  const expense = bars.find(bar => bar.textContent.includes('2026-01 / 支出 実績'));
+  assert.ok(+income.attributes.y < +zero.attributes.y1);
+  assert.equal(expense.attributes.y,zero.attributes.y1);
+  assert.equal(bars.filter(bar => bar.attributes['fill-opacity'] === '0.38').length,2);
+  assert.ok(!bars.some(bar => bar.textContent.includes('2026-02')));
+  assert.ok(monthly.find('title').some(label => label.textContent === '2026-02 / 欠測'));
+  assert.ok(monthly.find('path').some(line => line.attributes['stroke-dasharray'] && line.attributes.d.includes('L')));
+});
+
+test('dashboard accepts older cached data and displays uncollected ledger values explicitly', () => {
+  const {options,fixture,content} = harness('dashboard');
+  const {wallet,cardBudget,recentCardUses,...cached} = fixture;
+  assert.equal(options.validate(cached,{now}),true);
+  assert.equal(options.validate({...fixture,wallet:{...wallet,AccountKey:'private'}},{now}),false);
+  assert.equal(options.validate({...fixture,cardBudget:{...cardBudget,rate:-1}},{now}),false);
+  assert.equal(options.validate({...fixture,recentCardUses:recentCardUses.map(item => ({...item,MsgId:'private'}))},{now}),false);
+  assert.equal(options.validate({...fixture,recentCardUses:recentCardUses.map(({user,...item}) => item)},{now}),true);
+  assert.equal(options.validate({...fixture,recentCardUses:[{...recentCardUses[0],user:42}]},{now}),false);
+  options.render(cached,{source:'cache',statusText:'確認用'});
+  assert.match(content.textContent,/家族のおさいふ未取得.*カード利用料の予算達成度未取得.*直近利用3件未取得/);
+});
+
+test('dashboard keeps monthly charts when ledgers are unavailable or have no records', () => {
+  const {options,fixture,content} = harness('dashboard');
+  for (const data of [
+    {...fixture,wallet:null,cardBudget:null,recentCardUses:null},
+    {...fixture,wallet:{balance:null,asOf:null},cardBudget:{...fixture.cardBudget,spent:0,rate:0},recentCardUses:[]}
+  ]) {
+    assert.equal(options.validate(data,{now}),true);
+    options.render(data,{source:'live',statusText:'確認用',now});
+    assert.equal(content.find('svg').length,2);
+    assert.match(content.textContent,/家族のおさいふ未取得/);
+    if (data.cardBudget) {
+      assert.match(content.textContent,/当月利用 0円.*直近利用3件利用記録なし/);
+    } else {
+      assert.match(content.textContent,/当月利用 未取得.*直近利用3件未取得/);
+    }
+  }
+});
+
+test('cached budget is displayed only for the device current Tokyo month', () => {
+  const {options,fixture,content} = harness('dashboard');
+  const render = (data, time) => {
+    const now = new Date(time);
+    assert.equal(options.validate(data,{now}),true);
+    options.render(data,{source:'cache',statusText:'確認用',now});
+    assert.equal(content.find('svg').length,2);
+    assert.equal(content.querySelector('.finance-dashboard-recent').find('li').length,3);
+  };
+  render(fixture,'2026-12-31T14:59:59Z');
+  assert.match(content.textContent,/63%.*2026年12月.*当月利用 157,500円.*月予算 250,000円/);
+  assert.ok(content.querySelector('.finance-dashboard-budget-track'));
+  render(fixture,'2026-12-31T15:00:00Z');
+  assert.match(content.textContent,/カード利用料の予算達成度未取得.*当月利用 未取得.*月予算 未取得/);
+  assert.equal(content.querySelector('.finance-dashboard-budget-track'),undefined);
+  const {month,...oldBudget} = fixture.cardBudget;
+  render({...fixture,cardBudget:oldBudget},'2026-12-31T14:59:59Z');
+  assert.match(content.textContent,/カード利用料の予算達成度未取得/);
+  assert.equal(options.validate({...fixture,cardBudget:{...oldBudget,month:'2026-13'}},{now}),false);
+});
+
+test('dashboard uses the cardholder for a blank merchant and hides Tokyo midnight', () => {
+  const {options,fixture,content} = harness('dashboard');
+  assert.equal(options.validate(fixture,{now}),true);
+  options.render(fixture,{source:'fixture',statusText:'確認用'});
+  const items = content.querySelector('.finance-dashboard-recent').find('li');
+  const labels = items.map(item => [item.querySelector('.finance-dashboard-merchant').textContent,
+    item.querySelector('.finance-dashboard-meta').textContent]);
+  assert.deepEqual(labels,[
+    ['サンプルストア','2026/12/12 10:42 · 楽天 · 架空利用者A'],
+    ['架空利用者B','2026/12/11 · 楽天'],
+    ['テスト商店','2026/12/10 12:30 · オリコ']
+  ]);
+  delete fixture.recentCardUses[1].user;
+  options.render(fixture,{source:'cache',statusText:'確認用'});
+  assert.equal(content.querySelector('.finance-dashboard-recent').find('li')[1]
+    .querySelector('.finance-dashboard-merchant').textContent,'—');
+});
 
 test('formats yen, signed changes and missing values separately', () => {
   const {window:{SignageFinance:{amount,delta}}} = harness('dashboard');

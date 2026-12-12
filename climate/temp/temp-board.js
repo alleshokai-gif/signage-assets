@@ -7,13 +7,10 @@
   const STALE_AFTER = 2 * HOUR;
   const MAX_SNAPSHOT_AGE = 24 * HOUR;
   const FIXTURE_NOW = '2026-12-12T08:00:00+09:00';
+  const COMPARISON_ROOMS = ['リビング', '外気'];
   const AIRCON_ROOMS = ['リビング', '寝室', '子供部屋'];
   const AIRCON_MODES = {heat: '暖房', cool: '冷房', dry: '除湿', fan: '送風', auto: '自動'};
   const AIRCON_FANS = {auto: '自動', low: '弱', medium: '中', high: '強'};
-  const WEATHER = {
-    weather_miyamae: '宮前', weather_hibiya: '日比谷', weather_machida: '町田', weather_tachikawa: '立川'
-  };
-  const CONTEXT_FIELDS = ['date_str', 'weekday', 'time_str', ...Object.keys(WEATHER), 'garbage_today', 'garbage_next'];
   const clock = new Intl.DateTimeFormat('ja-JP', {
     timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
   });
@@ -41,9 +38,6 @@
         !data.aircon.every(item => AIRCON_ROOMS.includes(item?.room) && stamp(item.at) <= asOf &&
           ['on', 'off'].includes(item.power) && enumOrNull(AIRCON_MODES, item.mode) &&
           enumOrNull(AIRCON_FANS, item.fan) && between(item.setTemp, 10, 40)))) return false;
-    if (data.context != null && (!(stamp(data.context.at) <= asOf) ||
-        !CONTEXT_FIELDS.every(key => data.context[key] === null ||
-          (typeof data.context[key] === 'string' && data.context[key].length <= 100)))) return false;
     const firstEnd = asOf - (POINTS - 1) * HALF_HOUR;
     return data.rooms.every((item, index) => {
       const history = data.history[index];
@@ -78,14 +72,25 @@
   }
 
   function chartInput(data, field) {
-    return {
-      labels: data.history[0].points.map(point => clock.format(stamp(point.t))),
-      series: data.history.map(item => ({name: item.room, values: item.points.map(point => point[field])}))
-    };
+    const labels = data.history[0].points.map(point => clock.format(stamp(point.t)));
+    const series = COMPARISON_ROOMS.map(name => {
+      const history = data.history.find(item => item.room === name);
+      return {name, values: history ? history.points.map(point => point[field]) : labels.map(() => null)};
+    });
+    return {labels, series};
   }
 
-  function renderSupplement(id, h, {aircon = [], context}) {
-    id('aircon').replaceChildren(...AIRCON_ROOMS.map(room => {
+  function missingText(series) {
+    const empty = series.filter(({values}) => values.every(value => value === null));
+    const partial = series.some(({values}) => values.includes(null) && values.some(Number.isFinite));
+    return [
+      empty.length ? `${empty.map(({name}) => name).join('・')} —（欠測）` : '',
+      partial ? '線の途切れは欠測' : ''
+    ].filter(Boolean).join(' ／ ');
+  }
+
+  function renderAircon(host, h, aircon = []) {
+    host.replaceChildren(...AIRCON_ROOMS.map(room => {
       const state = aircon.find(item => item.room === room);
       const detail = !state ? '—' : state.power === 'off' ? '停止' : [
         AIRCON_MODES[state.mode] || '運転',
@@ -95,70 +100,54 @@
       return h('li', {}, h('strong', {}, room), ' ', detail,
         state ? h('small', {}, dateTime.format(stamp(state.at))) : '');
     }));
-    const cells = (fields, values) => Object.entries(fields).map(([key, label]) =>
-      h('div', {}, h('dt', {}, label), h('dd', {}, values?.[key] || '—')));
-    id('context').replaceChildren(
-      h('div', {class: 'temp-context-heading'}, h('h2', {}, '天気・ごみ'),
-        h('p', {}, context ? [context.date_str || '—', context.weekday || '—', context.time_str || '—'].join(' ') : '—'),
-        h('small', {}, context ? `表更新 ${dateTime.format(stamp(context.at))}` : '表更新 —')),
-      h('dl', {class: 'temp-weather'}, cells(WEATHER, context)),
-      h('dl', {class: 'temp-garbage'}, cells({garbage_today: '今日のごみ', garbage_next: '次の収集'}, context)));
   }
 
   function fitChart(host) {
     const svg = host.firstElementChild;
     if (!svg || !host.clientWidth || !host.clientHeight) return;
-    const {width, height} = svg.viewBox.baseVal;
-    const xScale = host.clientWidth / width;
-    const yScale = host.clientHeight / height;
+    const valueTicks = [...svg.querySelectorAll('.temp-value-tick')];
+    const bottom = Number(valueTicks[0].getAttribute('y'));
+    const top = Number(valueTicks[valueTicks.length - 1].getAttribute('y'));
     const fontSize = parseFloat(getComputedStyle(host).fontSize);
-    // The axes stretch with the panel. Compensate so the text keeps its proportions.
+    const topInset = fontSize;
+    const bottomInset = 2 * fontSize;
+    const plotHeight = host.clientHeight - topInset - bottomInset;
+    if (plotHeight <= 0) return;
+    const visibleWidth = 786;
+    const xScale = host.clientWidth / visibleWidth;
+    const yScale = plotHeight / (bottom - top);
+    svg.setAttribute('viewBox', `12 ${top - topInset / yScale} ${visibleWidth} ${host.clientHeight / yScale}`);
     svg.style.fontSize = `${fontSize / xScale}px`;
     svg.style.setProperty('--temp-text-scale', xScale / yScale);
+    const timeY = bottom + 1.25 * fontSize / yScale;
+    svg.querySelectorAll('.temp-time-tick').forEach(tick => tick.setAttribute('y', timeY));
 
-    // Use the series endpoints, not the label positions in the chart's original aspect ratio.
-    const leaders = [...svg.querySelectorAll('line[stroke-dasharray="2 2"]')]
-      .sort((a, b) => Number(a.getAttribute('y1')) - Number(b.getAttribute('y1')));
-    if (!leaders.length) return;
-    const labelHeight = Math.max(...leaders.map(leader => {
-      const label = leader.nextElementSibling;
-      label.setAttribute('dominant-baseline', 'central');
-      return label.getBoundingClientRect().height;
-    }));
-    const top = svg.viewBox.baseVal.y + (labelHeight / 2 + 3) / yScale;
-    const bottom = svg.viewBox.baseVal.y + height - (labelHeight / 2 + fontSize) / yScale;
-    const gap = Math.max(0, Math.min((labelHeight + 4) / yScale, (bottom - top) / Math.max(1, leaders.length - 1)));
-    let previous = top - gap;
-    leaders.forEach((leader, index) => {
-      const label = leader.nextElementSibling;
-      const y = Number(leader.getAttribute('y1'));
-      const labelY = Math.min(Math.max(y, previous + gap), bottom - (leaders.length - 1 - index) * gap);
-      leader.setAttribute('y2', labelY);
-      label.setAttribute('y', labelY);
-      previous = labelY;
+    // Keep the grid and thin its labels when the shorter plot cannot fit every label.
+    const lastTick = valueTicks.length - 1;
+    const stride = Math.ceil(1.4 * fontSize / (plotHeight / lastTick));
+    valueTicks.forEach((tick, index) => {
+      tick.style.display = index === lastTick || (index % stride === 0 && lastTick - index >= stride) ? '' : 'none';
     });
   }
 
-  function lineChart(host, input, isTemperature) {
-    const svg = SignageChart.line(host, {
-      ...input, endLabels: true, title: isTemperature ? '部屋別の温度推移（℃）' : '部屋別の湿度推移（%）'
+  function lineChart(host, note, input, title) {
+    const svg = SignageChart.line(host, {...input, title});
+    const children = [...svg.children];
+    // Both plots use the same HTML legend above the chart panels.
+    children.filter(node => node.matches('text[text-anchor="start"], line[stroke-dasharray]'))
+      .forEach(node => node.classList.add('temp-native-legend'));
+    children.filter(node => node.matches('text[text-anchor="end"], text[text-anchor="middle"]')).forEach(tick => {
+      const valueTick = tick.getAttribute('text-anchor') === 'end';
+      tick.classList.add(valueTick ? 'temp-value-tick' : 'temp-time-tick');
+      tick.setAttribute('dominant-baseline', 'central');
+      if (valueTick) tick.setAttribute('y', Number(tick.getAttribute('y')) - 5);
     });
-    const ticks = [...svg.querySelectorAll('text[text-anchor="middle"]')];
-    ticks.forEach((tick, index) => {
-      if (!isTemperature && index % 2 && index !== ticks.length - 1) tick.remove();
-      else {
-        tick.classList.add('temp-time-tick');
-        tick.setAttribute('y', Number(tick.getAttribute('y')) + 16);
-      }
-    });
-    // Right-align the last times to leave room for the endpoint names.
-    [...svg.querySelectorAll('.temp-time-tick')].slice(isTemperature ? -1 : -2)
-      .forEach(tick => tick.setAttribute('text-anchor', 'end'));
-    // The narrower humidity panel uses extra horizontal room for the same endpoint names.
-    svg.setAttribute('viewBox', isTemperature ? '-12 10 880 367' : '-26 10 1000 367');
     svg.setAttribute('preserveAspectRatio', 'none');
     fitChart(host);
-    return [...svg.querySelectorAll(':scope > g[stroke]')].map(group => group.getAttribute('stroke'));
+    note.textContent = missingText(input.series);
+    note.hidden = !note.textContent;
+    if (!note.hidden) svg.setAttribute('aria-describedby', note.id);
+    return children.filter(node => node.matches('g[stroke]')).map(group => group.getAttribute('stroke'));
   }
 
   function start() {
@@ -178,17 +167,23 @@
       validate: (data, meta) => validate(data, fixtureClock ? {now: fixtureClock} : meta),
       render(data, meta) {
         const now = fixtureClock || meta.now;
-        renderSupplement(id, h, data);
-        const colors = lineChart(temperature, chartInput(data, 'tempC'), true);
-        lineChart(humidity, chartInput(data, 'humidityPct'), false);
+        renderAircon(id('aircon'), h, data.aircon);
+        const colors = lineChart(temperature, id('temperature-missing'), chartInput(data, 'tempC'),
+          'リビングと外気の温度推移（℃）');
+        lineChart(humidity, id('humidity-missing'), chartInput(data, 'humidityPct'),
+          'リビングと外気の湿度推移（%）');
+        id('legend').replaceChildren(...COMPARISON_ROOMS.map((room, index) =>
+          h('li', {style: `--temp-series-color:${colors[index]}`}, h('span', {class: 'temp-swatch'}), room)));
         const first = stamp(data.history[0].points[0].t) - HALF_HOUR;
         id('period').textContent = `${dateTime.format(first)} 〜 ${dateTime.format(stamp(data.asOf))} JST`;
         id('rooms').style.setProperty('--sv-kpi-count', data.rooms.length);
         const displays = data.rooms.map((item, index) => roomDisplay(item, data.range[index], now));
         id('rooms').replaceChildren(...data.rooms.map((item, index) => {
           const display = displays[index];
-          return h('li', {class: `temp-room ${display.stale ? 'temp-stale' : ''}`},
-            h('h2', {}, h('span', {class: 'temp-swatch', style: `background:${colors[index]}`}), item.room),
+          const color = colors[COMPARISON_ROOMS.indexOf(item.room)];
+          const classes = ['temp-room', color && 'temp-room-focus', display.stale && 'temp-stale'];
+          return h('li', {class: classes.filter(Boolean).join(' '), style: color ? `--temp-series-color:${color}` : ''},
+            h('h2', {}, item.room),
             h('p', {class: 'temp-value'}, h('span', {class: display.tone ? `temp-badge ${display.tone}` : ''},
               h('strong', {}, display.temperature), item.tempC === null ? '' : h('small', {}, '℃'))),
             h('p', {class: 'temp-stats'}, display.humidity, ' · ', display.absolute),
@@ -205,6 +200,6 @@
     });
   }
 
-  if (typeof module === 'object' && module.exports) module.exports = {validate, roomDisplay, chartInput};
+  if (typeof module === 'object' && module.exports) module.exports = {validate, roomDisplay, chartInput, missingText};
   else start();
 })();

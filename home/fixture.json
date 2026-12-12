@@ -138,7 +138,7 @@
       "icon": "🏫",
       "title": "学校",
       "value": "合唱練習",
-      "sub": "みどり小",
+      "sub": "架空小学校",
       "person": "",
       "start": "",
       "end": "",
@@ -171,7 +171,7 @@
       "icon": "🏫",
       "title": "明日の学校",
       "value": "地域交流会",
-      "sub": "さくら中",
+      "sub": "架空中学校",
       "person": "",
       "start": "",
       "end": "",
@@ -202,10 +202,10 @@
   ],
   "hub": {
     "mode": "morning",
-    "weather_miyamae": "晴れ　最高 12℃ / 最低 5℃　降水 10%",
-    "weather_hibiya": "晴れ　最高 13℃ / 最低 6℃　降水 10%",
-    "weather_machida": "くもり　最高 11℃ / 最低 3℃　降水 20%",
-    "weather_tachikawa": "くもり　最高 10℃ / 最低 2℃　降水 20%",
+    "weather_miyamae": "☀️ 10:30 9℃ / 5–12℃ ☔10%",
+    "weather_hibiya": "☀️ 10:30 10℃ / 6–13℃ ☔10%",
+    "weather_machida": "☁️ 10:30 8℃ / 3–11℃ ☔20%",
+    "weather_tachikawa": "☁️ 10:30 7℃ / 2–10℃ ☔20%",
     "garbage_short": "今日の回収は資源ごみ",
     "lunch_short": "12/14（月）麦ごはん・野菜スープ",
     "school_short": "今日：お休み\n校内イベントは下の予定を確認",
@@ -213,5 +213,10 @@
     "shimai_message": "午後は冷えそう。上着を持って出かけよう。",
     "is_school_day": 0,
     "updated_at": "2026-12-12T01:15:00.000Z"
+  },
+  "message": {
+    "text": "あたたかい飲みものを用意して、ひと休みしよう。",
+    "dateKey": "D20261211",
+    "today": false
   }
 }
