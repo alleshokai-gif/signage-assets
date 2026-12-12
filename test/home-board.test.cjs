@@ -18,6 +18,8 @@ test('accepts complete same-day data and rejects stale, future and malformed dat
     copy => { delete copy.hub.weather_hibiya; },
     copy => { delete copy.hub.mode; },
     copy => { copy.hub.is_school_day = 'true'; },
+    copy => { copy.message.dateKey = '2026-12-11'; },
+    copy => { copy.message.today = true; },
     copy => { copy.board[0].start = '29:00'; },
     copy => { copy.board.shift(); },
     copy => { copy.board.push(copy.board[0]); },
@@ -27,6 +29,9 @@ test('accepts complete same-day data and rejects stale, future and malformed dat
     mutate(copy);
     assert.equal(validate(copy, {now}), false);
   }
+  const {message, ...legacy} = fixture;
+  assert.equal(validate(legacy, {now}), true);
+  assert.equal(validate({...legacy, message: null}, {now}), true);
 });
 
 test('requires the fixed date, focus, school and garbage slots, even when they have no events', () => {
@@ -59,24 +64,40 @@ test('orders remaining events by time, ignores empty slots, and formats both wal
   assert.deepEqual(remainingRows([...rest.slice().reverse(), {...rest[0], value: '-'}]), rest);
   const parts = walletParts(fixture.hub.wallet_short);
   assert.deepEqual(parts.filter(part => part.signal).map(part => part.signal[0]), ['sv-caution', 'sv-positive']);
-  assert.match(parts.map(part => part.text || '').join(''), /1,280円\/日.*2,400円\/日/);
+  assert.deepEqual(parts.flatMap(part => part.amount || []), ['1,280円/日', '2,400円/日']);
+  assert.deepEqual(walletParts('0円/日 · 3,208円/日 · 10,000円').flatMap(part => part.amount || []),
+    ['0円/日', '3,208円/日', '10,000円']);
   assert.deepEqual(walletParts('🔴 目安/日 500円')[1].signal, ['sv-negative', '赤']);
 });
 
 test('renders empty slots, holiday, school groups, and the common warning timestamp', () => {
   const nodes = new Map();
+  const lifeClasses = new Set();
   const listeners = new Map();
+  const portraits = [];
+  const amounts = [];
+  const walletSegments = [];
   const board = {hidden: false};
+  let availableBriefHeight = 500;
   let pending;
   let render;
   let data;
   function h(tag, attrs, ...children) {
-    return {tag, attrs, getBoundingClientRect: () => ({height: 30}), get textContent() {
+    const events = new Map();
+    const node = {tag, attrs, hidden: 'hidden' in attrs, events, style: {},
+      addEventListener: (type, callback) => { events.set(type, callback); },
+      getBoundingClientRect: () => ({height: 30}), get textContent() {
       return children.flat(Infinity).map(item => item?.textContent ?? (item || '')).join('');
     }};
+    if (attrs.class === 'brief-portrait') portraits.push({frame: node, image: children[0]});
+    if (attrs.class === 'wallet-amount') amounts.push(node.textContent);
+    if (attrs.class === 'wallet-segment') walletSegments.push(node.textContent);
+    if (attrs.id) nodes.set(attrs.id, node);
+    return node;
   }
   const window = {
-    addEventListener(name, callback) { listeners.set(name, callback); },
+    addEventListener(name, callback) { listeners.set(name, [...(listeners.get(name) || []), callback]); },
+    getComputedStyle() { return {fontSize: '22px'}; },
     setTimeout(callback, delay) { pending = {callback, delay}; return pending; },
     clearTimeout(timer) { if (pending === timer) pending = undefined; },
     SignageView: {
@@ -94,8 +115,10 @@ test('renders empty slots, holiday, school groups, and the common warning timest
         data.hub.weather_miyamae = '宮前 ' + fixture.hub.weather_miyamae;
         data.hub.weather_machida = fixture.hub.weather_machida + '（町田）';
         data.hub.weather_tachikawa = ' 立川：☁️ 10:30 14℃ / 12–15℃ ☔20%';
+        data.hub.shimai_message = '🐧 ' + data.hub.shimai_message;
         data.hub.garbage_short = null;
         data.hub.is_school_day = false;
+        data.message.text = '架空のメッセージ本文を最後まで表示します。\r\n \t\n'.repeat(6) + '末尾';
         options.render(data, {warning: true, statusText: '12月12日 10:15 時点のデータ / 更新失敗'});
       }
     },
@@ -108,6 +131,9 @@ test('renders empty slots, holiday, school groups, and the common warning timest
       getElementById(id) {
         if (!nodes.has(id)) nodes.set(id, {
           replaceChildren(...children) { this.children = children.filter(Boolean); },
+          parentElement: {classList: {add: name => lifeClasses.add(name), remove: name => lifeClasses.delete(name)}},
+          get clientHeight() { return availableBriefHeight + (lifeClasses.has('is-compact') ? 20 : 0); },
+          get scrollHeight() { return (parseInt(nodes.get('home-message').style.fontSize, 10) || 22) * 20; },
           getBoundingClientRect: () => ({height: 65}),
           classList: {toggle: (name, enabled) => { nodes.get(id).warning = [name, enabled]; }}
         });
@@ -124,19 +150,48 @@ test('renders empty slots, holiday, school groups, and the common warning timest
   assert.equal(nodes.has('date-line'), false);
   assert.match(visible('weather'), /日比谷 —/);
   assert.equal(visible('weather').split('宮前').length, 2);
-  assert.ok(visible('weather').includes('宮前 ' + fixture.hub.weather_miyamae));
-  for (const key of ['weather_miyamae', 'weather_machida']) {
-    assert.ok(visible('weather').includes(fixture.hub[key]));
-  }
   assert.equal(visible('weather').split('立川').length, 2);
   assert.equal(visible('weather').split('町田').length, 2);
-  assert.ok(visible('weather').includes(data.hub.weather_machida));
-  assert.match(visible('weather'), /立川.*10:30 14℃ \/ 12–15℃ ☔20%/);
+  assert.match(visible('weather'), /宮前 ☀️ 9℃5–12℃ ☔10%/);
+  assert.match(visible('weather'), /町田 ☁️ 8℃3–11℃ ☔20%/);
+  assert.match(visible('weather'), /立川 ☁️ 14℃12–15℃ ☔20%/);
+  assert.doesNotMatch(visible('weather'), /10:30/);
+  assert.equal(visible('weather-update'), '取得10:30');
   assert.match(visible('briefs'), /ゴミ—/);
   assert.match(visible('school-days'), /今日.*合唱練習.*明日.*地域交流会/);
-  assert.match(visible('briefs'), /学校日登校日なし今日：お休み.*校内イベント/s);
+  assert.match(visible('briefs'), /学校日登校日なし 今日：お休み.*校内イベント/s);
+  assert.match(visible('briefs'), /ひとこと🐧 /);
+  const foldedMessage = '架空のメッセージ本文を最後まで表示します。 '.repeat(6) + '末尾';
+  assert.ok(visible('briefs').includes('今日のメッセージ' + foldedMessage + ' 12/11 のメッセージ'));
+  const message = nodes.get('home-message');
+  assert.equal(message.style.fontSize, '');
+  assert.equal(lifeClasses.has('is-compact'), false);
+  availableBriefHeight = 420;
+  listeners.get('resize').forEach(callback => callback());
+  assert.equal(lifeClasses.has('is-compact'), true);
+  assert.equal(message.style.fontSize, '');
+  availableBriefHeight = 380;
+  listeners.get('resize').forEach(callback => callback());
+  assert.equal(message.style.fontSize, '20px');
+  availableBriefHeight = 340;
+  listeners.get('resize').forEach(callback => callback());
+  assert.equal(message.style.fontSize, '18px');
+  availableBriefHeight = 500;
+  listeners.get('resize').forEach(callback => callback());
+  assert.equal(message.style.fontSize, '');
+  assert.equal(lifeClasses.has('is-compact'), false);
+  assert.deepEqual(portraits.map(({image}) => image.src), ['peno.png', 'shimao.png'].map(name => '../assets/characters/' + name));
+  for (const {frame, image} of portraits) {
+    assert.equal(frame.hidden, true);
+    image.events.get('load')();
+    assert.equal(frame.hidden, false);
+    image.events.get('error')();
+    assert.equal(frame.hidden, true);
+  }
   assert.match(visible('hub-update'), /HUB 更新.*10:\d{2}:\d{2} · 朝/);
   assert.match(visible('briefs'), /●.*1,280円\/日.*●.*2,400円\/日/);
+  assert.deepEqual(amounts, ['1,280円/日', '2,400円/日']);
+  assert.deepEqual(walletSegments, ['💰 今日の目安：👛● 1,280円/日｜', '💳● 2,400円/日']);
   assert.match(nodes.get('status').textContent, /10:15.*更新失敗/);
   assert.deepEqual(nodes.get('status').warning, ['sv-warning', true]);
   assert.equal(nodes.get('content').hidden, false);
@@ -148,7 +203,7 @@ test('renders empty slots, holiday, school groups, and the common warning timest
   assert.equal(pending.delay, 20_000);
   board.hidden = true;
   pending.callback();
-  listeners.get('resize')();
+  listeners.get('resize').forEach(callback => callback());
   listeners.get('touchstart')();
   assert.equal(visible('remaining'), remainingText);
   assert.equal(nodes.get('remaining-page').textContent, '1 / 3');
@@ -159,7 +214,11 @@ test('renders empty slots, holiday, school groups, and the common warning timest
   assert.equal(nodes.get('remaining-page').textContent, '2 / 3');
   listeners.get('touchstart')();
   assert.equal(pending.delay, 60_000);
+  data.message = {text: '今日の文', today: true, dateKey: 'D20261212'};
+  data.hub.weather_tachikawa = 'くもり　最高 15℃ / 最低 12℃　降水 20%';
   render(data, {warning: false, statusText: '更新'});
+  assert.match(visible('weather'), /立川 くもり　最高 15℃ \/ 最低 12℃　降水 20%/);
+  assert.match(visible('briefs'), /今日のメッセージ今日の文$/);
   assert.equal(pending.delay, 60_000);
   pending.callback();
   assert.ok(titles.slice(4).every(title => visible('remaining').includes(title)));
@@ -171,10 +230,21 @@ test('renders empty slots, holiday, school groups, and the common warning timest
   render(data, {warning: false, statusText: '更新'});
   assert.equal(nodes.get('schedule-empty').hidden, true);
   data.board.find(row => row.key === 'allday').value = '-';
+  data.message = null;
   render(data, {warning: false, statusText: '更新'});
+  assert.match(visible('briefs'), /今日のメッセージ—$/);
   assert.equal(nodes.get('schedule-empty').hidden, false);
   assert.equal(nodes.get('focus').hidden, true);
   assert.equal(nodes.get('remaining-section').hidden, true);
   assert.equal(nodes.get('remaining-page').hidden, true);
   assert.equal(pending, undefined);
+});
+
+test('lets schedule and school rows take natural heights and keeps money units together', () => {
+  const css = fs.readFileSync(path.join(__dirname, '../home/home-board.css'), 'utf8');
+  assert.match(css, /\.remaining\s*\{[^}]*flex:\s*0 1 auto/);
+  assert.doesNotMatch(css, /\.school-events\s*\{[^}]*margin-top:\s*auto/);
+  assert.doesNotMatch(css, /\.schedule:not\(\.has-scheduled-events\) \.school-days\s*\{[^}]*grid-template-rows/);
+  assert.doesNotMatch(css, /\.briefs\s*\{[^}]*overflow-y:\s*(auto|scroll)/);
+  assert.match(css, /\.wallet-amount\s*\{[^}]*white-space:\s*nowrap/);
 });

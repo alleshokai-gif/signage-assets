@@ -352,5 +352,39 @@
     "expense": 3640000,
     "income": 4200000,
     "balance": 560000
-  }
+  },
+  "wallet": {
+    "balance": 18750,
+    "asOf": "2026-12-12T00:15:00.000Z"
+  },
+  "cardBudget": {
+    "month": "2026-12",
+    "monthlyBudget": 250000,
+    "spent": 157500,
+    "rate": 0.63,
+    "daysLeft": 20
+  },
+  "recentCardUses": [
+    {
+      "at": "2026-12-12T01:42:00.000Z",
+      "merchant": "サンプルストア",
+      "user": "架空利用者A",
+      "amount": 3280,
+      "cardType": "楽天"
+    },
+    {
+      "at": "2026-12-10T15:00:00.000Z",
+      "merchant": "",
+      "user": "架空利用者B",
+      "amount": 1460,
+      "cardType": "楽天"
+    },
+    {
+      "at": "2026-12-10T03:30:00.000Z",
+      "merchant": "テスト商店",
+      "user": "",
+      "amount": 5610,
+      "cardType": "オリコ"
+    }
+  ]
 }

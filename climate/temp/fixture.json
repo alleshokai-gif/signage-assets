@@ -1,17 +1,17 @@
 {
   "asOf": "2026-12-12T08:00:00+09:00",
   "rooms": [
-    {"room":"サンプルA","at":"2026-12-12T07:56:00+09:00","tempC":23.1,"humidityPct":38,"absHumidity":7,"stale":false},
+    {"room":"リビング","at":"2026-12-12T07:56:00+09:00","tempC":23.1,"humidityPct":38,"absHumidity":7,"stale":false},
     {"room":"サンプルB","at":"2026-12-12T07:55:00+09:00","tempC":20.4,"humidityPct":44,"absHumidity":7.5,"stale":false},
     {"room":"サンプルC","at":"2026-12-12T07:54:00+09:00","tempC":18.4,"humidityPct":null,"absHumidity":null,"stale":false},
     {"room":"サンプルD","at":"2026-12-12T07:53:00+09:00","tempC":22,"humidityPct":56,"absHumidity":8.5,"stale":false},
     {"room":"サンプルE","at":"2026-12-12T07:52:00+09:00","tempC":28.7,"humidityPct":61,"absHumidity":9,"stale":false},
     {"room":"サンプルF","at":"2026-12-12T07:51:00+09:00","tempC":25,"humidityPct":65,"absHumidity":9.5,"stale":false},
     {"room":"サンプルG","at":"2026-12-12T07:50:00+09:00","tempC":16.2,"humidityPct":67,"absHumidity":10,"stale":false},
-    {"room":"サンプルH","at":"2026-12-12T05:25:00+09:00","tempC":13.5,"humidityPct":72,"absHumidity":10.5,"stale":true}
+    {"room":"外気","at":"2026-12-12T05:25:00+09:00","tempC":13.5,"humidityPct":72,"absHumidity":10.5,"stale":true}
   ],
   "history": [
-    {"room": "サンプルA", "points": [
+    {"room": "リビング", "points": [
       {"t":"2026-12-11T08:30:00+09:00","tempC":23.4,"humidityPct":40},
       {"t":"2026-12-11T09:00:00+09:00","tempC":23.6,"humidityPct":40.6},
       {"t":"2026-12-11T09:30:00+09:00","tempC":23.8,"humidityPct":41.2},
@@ -24,7 +24,7 @@
       {"t":"2026-12-11T13:00:00+09:00","tempC":24.4,"humidityPct":44.5},
       {"t":"2026-12-11T13:30:00+09:00","tempC":24.3,"humidityPct":44.7},
       {"t":"2026-12-11T14:00:00+09:00","tempC":24.2,"humidityPct":44.9},
-      {"t":"2026-12-11T14:30:00+09:00","tempC":24.1,"humidityPct":45},
+      {"t":"2026-12-11T14:30:00+09:00","tempC":null,"humidityPct":null},
       {"t":"2026-12-11T15:00:00+09:00","tempC":24,"humidityPct":45},
       {"t":"2026-12-11T15:30:00+09:00","tempC":23.9,"humidityPct":44.9},
       {"t":"2026-12-11T16:00:00+09:00","tempC":23.8,"humidityPct":44.8},
@@ -361,7 +361,7 @@
       {"t":"2026-12-12T07:30:00+09:00","tempC":15.9,"humidityPct":67.1},
       {"t":"2026-12-12T08:00:00+09:00","tempC":16.2,"humidityPct":67}
     ]},
-    {"room": "サンプルH", "points": [
+    {"room": "外気", "points": [
       {"t":"2026-12-11T08:30:00+09:00","tempC":13.7,"humidityPct":66.2},
       {"t":"2026-12-11T09:00:00+09:00","tempC":13.7,"humidityPct":65.7},
       {"t":"2026-12-11T09:30:00+09:00","tempC":13.8,"humidityPct":65.1},
@@ -413,14 +413,14 @@
     ]}
   ],
   "range": [
-    {"room":"サンプルA","minC":21.8,"maxC":24.4},
+    {"room":"リビング","minC":21.8,"maxC":24.4},
     {"room":"サンプルB","minC":19.1,"maxC":21.6},
     {"room":"サンプルC","minC":17,"maxC":19.5},
     {"room":"サンプルD","minC":20.6,"maxC":22.9},
     {"room":"サンプルE","minC":27.4,"maxC":29.6},
     {"room":"サンプルF","minC":23.8,"maxC":26.1},
     {"room":"サンプルG","minC":15.1,"maxC":17.4},
-    {"room":"サンプルH","minC":12.5,"maxC":14.8}
+    {"room":"外気","minC":12.5,"maxC":14.8}
   ],
   "aircon": [
     {
