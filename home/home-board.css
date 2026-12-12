@@ -1,185 +1,202 @@
-.home-board .sv-header h1,
-.home-board .sv-status { font-size: 1em; }
-
+﻿body {
+  --sv-ink: #f1f6fa;
+  --sv-muted: #bdcedb;
+  --sv-background: #101b28;
+  --sv-surface: #192b3a;
+  --sv-rule: #3a5263;
+  --sv-positive: #65dda7;
+  --sv-negative: #ffa5a6;
+  --sv-warning: var(--sv-negative);
+  --sv-holiday: var(--sv-negative);
+  --sv-caution: #ffd17a;
+  --sv-missing: #abbfcd;
+  --sv-saturday: #9edaff;
+  --home-accent: #9be4de;
+  color-scheme: dark;
+  background: var(--sv-background);
+  font-size: clamp(18px, 1.6vw, 31px);
+  line-height: 1.22;
+}
 
 .home-board {
-  padding-bottom: 12vh;
+  --home-clock-space: 140px;
+  --home-menu-space: 160px;
+  --home-gap: clamp(10px, 1.05vw, 22px);
+  --home-pad: clamp(10px, .95vw, 21px);
+  padding: var(--home-clock-space) 0 var(--home-menu-space);
 }
+
+.home-board .sv-header {
+  flex: 0 0 auto;
+  align-items: baseline;
+  padding: 0 var(--sv-gutter) .37em;
+  border: 0;
+  background: transparent;
+}
+
+.home-board .sv-header h1 { font-size: 1.1em; }
+.home-board .sv-status { font-size: 1em; white-space: normal; text-align: end; }
+
 
 .home-content {
-  --sv-left: 55fr;
-  --sv-right: 45fr;
-  --sv-gap: clamp(18px, 2.1vw, 40px);
-  padding: clamp(10px, 1.6vh, 18px) var(--sv-gutter) 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 1.1fr) minmax(0, .96fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--home-gap);
+  padding: 0 var(--sv-gutter);
 }
 
-.home-content :is(h2, h3, h4, dl, dd, ul) {
-  margin: 0;
-}
-
-.home-content ul {
-  list-style: none;
-  padding: 0;
-}
-
-.schedule, .life {
-  display: flex;
-  flex-direction: column;
+.home-panel {
   min-width: 0;
-}
-
-.schedule {
-  gap: clamp(10px, 1.5vh, 16px);
-  padding-right: var(--sv-gap);
-  border-right: 1px solid var(--sv-rule);
-}
-
-#date-line {
-  display: flex;
-  align-items: center;
-  gap: 1em;
-  min-height: clamp(48px, 7.5vh, 88px);
-}
-
-.home-content .date {
-  font-size: clamp(38px, 4.1vw, 74px);
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.date small { font-size: .58em; }
-
-.date-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .3em .55em;
-  min-width: 0;
-}
-
-.date-tag {
-  padding: .16em .48em;
+  padding: var(--home-pad);
   border: 1px solid var(--sv-rule);
-  border-radius: .28em;
+  border-radius: .55em;
   background: var(--sv-surface);
   overflow-wrap: anywhere;
 }
 
-.focus {
-  border-top: 1px solid var(--sv-rule);
-  background: var(--sv-surface);
+.home-content h2,
+.home-content h3,
+.home-content dl,
+.home-content dd,
+.home-content ul { margin: 0; }
+
+.home-content ul { list-style: none; padding: 0; }
+
+.home-panel h2 {
+  margin-bottom: .25em;
+  color: var(--home-accent);
+  font-size: 1.23em;
 }
+
+.schedule {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+}
+
+.schedule.has-remaining { align-self: stretch; }
+.schedule-empty { margin: .2em 0 0; color: var(--sv-muted); }
+.schedule-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .4em; }
+
+#date-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .2em .55em;
+  margin-bottom: .35em;
+}
+
+.date {
+  color: var(--sv-ink);
+  font-size: 1.52em;
+  line-height: 1.1;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.date.sv-holiday { color: var(--sv-negative); }
+.date.sv-saturday { color: var(--sv-saturday); }
+.date small { font-size: .75em; }
+.date-tag + .date-tag { margin-inline-start: .45em; }
+.date-tag small { color: var(--sv-muted); font-size: 1em; }
 
 .focus-row {
   display: grid;
-  grid-template-columns: 5.1em minmax(0, 1fr);
-  align-items: center;
-  min-height: clamp(60px, 8.6vh, 100px);
-  gap: .65em;
-  border-bottom: 1px solid var(--sv-rule);
-  padding: .34em .65em;
+  grid-template-columns: 4.4em minmax(0, 1fr);
+  align-items: baseline;
+  gap: .4em;
+  padding: .22em 0;
+  border-top: 1px solid var(--sv-rule);
 }
 
 .focus-row h3,
-.remaining h2,
-.life h2 {
+.remaining h3,
+.school-days h3 { font-size: 1em; }
+
+.focus-row h3,
+.school-days h3 { color: var(--sv-muted); }
+
+.focus-value {
   font-size: 1.16em;
   font-weight: 700;
 }
 
-.focus-event {
-  display: grid;
-  min-width: 0;
-}
-
-.focus-value {
-  font-size: clamp(24px, 2.65vw, 48px);
-  font-weight: 700;
-  line-height: 1.16;
-  overflow-wrap: anywhere;
-}
-
-.event-meta {
-  display: flex;
-  gap: .65em;
+.event-meta, .event-time, .person, .school-detail, .brief-secondary {
   color: var(--sv-muted);
 }
 
-.event-meta:empty { display: none; }
-.event-time, .person { color: var(--sv-muted); }
-
-.remaining h2 {
-  padding-bottom: .22em;
-  border-bottom: 1px solid var(--sv-rule);
+.remaining {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
 }
+
+.home-content .remaining h3 {
+  padding: .22em 0 .12em;
+  border-top: 1px solid var(--sv-rule);
+}
+
+#remaining-page { color: var(--sv-muted); white-space: nowrap; }
+#remaining { flex: 1 1 0; min-height: 0; overflow: hidden; }
 
 .remaining-row {
-  display: grid;
-  grid-template-columns: 6.6em minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: .64em;
-  padding: .22em .16em;
-  border-bottom: 1px solid var(--sv-rule);
+  padding: .17em 0;
+  border-top: 1px solid var(--sv-rule);
 }
-
-.remaining-row .event-time { text-align: right; white-space: nowrap; }
-.remaining-row .event-value { overflow-wrap: anywhere; }
-.remaining-empty { padding: .35em 0; }
-
-.life h2 { padding-bottom: .23em; }
 
 .weather { border-top: 1px solid var(--sv-rule); }
-.weather th, .weather td { padding: .20em 0; }
-.weather th { width: 4.2em; color: var(--sv-ink); }
-.weather td {
-  text-align: right;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+.weather li { padding: .22em 0; border-bottom: 1px solid var(--sv-rule); }
+.weather strong { color: var(--sv-muted); }
+.weather span, .brief dd, #school-summary { white-space: pre-wrap; }
 
 .brief {
   display: grid;
-  grid-template-columns: 4.2em minmax(0, 1fr);
+  grid-template-columns: 4.25em minmax(0, 1fr);
   align-items: baseline;
-  gap: .22em;
-  padding: .25em 0;
+  gap: .28em;
+  padding: .23em 0;
   border-bottom: 1px solid var(--sv-rule);
 }
 
-.brief dt, .school h3 { font-weight: 700; }
-.brief dd, .school { overflow-wrap: anywhere; }
-.brief-secondary {
-  display: block;
-  color: var(--sv-muted);
+.brief dt { font-weight: 700; }
+.brief-secondary, .school-detail { display: block; }
+
+.school-summary .brief {
+  padding-top: 0;
+  border: 0;
 }
 
-.school {
-  display: grid;
-  grid-template-columns: 4.2em minmax(0, 1fr);
-  align-items: baseline;
-  gap: .12em .22em;
-  padding: .22em 0 .25em;
-  border-bottom: 1px solid var(--sv-rule);
-}
-
-.school h3 { font-size: 1em; }
-.school-summary { white-space: pre-line; }
 .school-days {
-  grid-column: 2;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: .6em;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65em;
+  margin: .35em 0 .15em;
+  padding: .32em 0;
+  border-top: 1px solid var(--sv-rule);
+  border-bottom: 1px solid var(--sv-rule);
 }
 
-.school-days h4, .school-detail { color: var(--sv-muted); }
-.school-days h4 { font-size: 1em; }
-.school-detail { display: block; }
+.school-days li + li { margin-top: .14em; }
 .wallet-signal { font-size: .78em; vertical-align: .08em; }
 
-@media (max-width: 600px) {
-  .home-board { height: auto; min-height: 100vh; overflow: visible; }
-  html, body { overflow-y: auto; }
-  .home-content { display: block; overflow: visible; }
-  .home-content > * { overflow: visible; }
-  .schedule { border: 0; padding-right: 0; margin-bottom: 1.4em; }
+.home-summary {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, .94fr) minmax(0, 1fr);
+  gap: var(--home-gap);
+}
+
+.home-summary .brief { padding: 0; border: 0; }
+.home-summary .brief:last-child dd { color: var(--sv-muted); }
+
+@media (min-height: 1000px) and (min-width: 1000px) {
+  .home-board { --home-clock-space: 180px; }
+  .focus-row, .weather li { padding-top: .32em; padding-bottom: .32em; }
+}
+
+@media (max-width: 760px) {
+  .home-content, .home-summary { grid-template-columns: minmax(0, 1fr); }
 }

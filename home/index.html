@@ -16,26 +16,34 @@
       <h1>ホーム</h1>
       <span class="sv-status" id="status" role="status">更新待ち</span>
     </header>
-    <div class="sv-content sv-split home-content" id="content" hidden>
-      <section class="schedule" aria-label="今日の予定">
+    <div class="sv-content home-content" id="content" hidden>
+      <section id="schedule" class="home-panel schedule" aria-labelledby="schedule-title">
+        <div class="schedule-heading">
+          <h2 id="schedule-title">今日の予定</h2>
+          <span id="remaining-page" hidden></span>
+        </div>
         <div id="date-line"></div>
+        <p id="schedule-empty" class="schedule-empty" hidden>予定なし</p>
         <div id="focus" class="focus"></div>
-        <section class="remaining" aria-labelledby="remaining-title">
-          <h2 id="remaining-title">残りの予定</h2>
+        <section id="remaining-section" class="remaining" aria-labelledby="remaining-title" hidden>
+          <h3 id="remaining-title">残りの予定</h3>
           <ul id="remaining"></ul>
         </section>
       </section>
-      <section class="life" aria-labelledby="life-title">
-        <h2 id="life-title">生活情報</h2>
-        <table class="sv-table weather" aria-label="4地点の天気"><tbody id="weather"></tbody></table>
+      <section class="home-panel weather-panel" aria-labelledby="weather-title">
+        <h2 id="weather-title">天気</h2>
+        <ul class="weather" id="weather" aria-label="4地点の天気"></ul>
         <dl class="briefs" id="briefs"></dl>
-        <section class="school" aria-labelledby="school-title">
-          <h3 id="school-title">学校</h3>
-          <div class="school-summary" id="school-summary"></div>
-          <div class="school-days" id="school-days"></div>
-        </section>
-        <dl class="briefs closing" id="closing"></dl>
       </section>
+      <section class="home-panel school" aria-labelledby="school-title">
+        <h2 id="school-title">学校</h2>
+        <div class="school-summary">
+          <dl id="school-day"></dl>
+          <div id="school-summary"></div>
+        </div>
+        <div class="school-days" id="school-days"></div>
+      </section>
+      <dl class="home-panel home-summary" id="closing" aria-label="家計・ひとこと・更新情報"></dl>
     </div>
   </main>
 </body>

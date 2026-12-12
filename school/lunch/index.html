@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>給食・学校予定</title>
+  <link rel="stylesheet" href="../../assets/signage-view/base.css">
   <link rel="stylesheet" href="school-board.css">
   <script src="school-board.js" defer></script>
 </head>
@@ -11,14 +12,20 @@
   <main id="board" class="board">
     <header class="board-header">
       <h1>給食・学校予定</h1>
-      <p id="status" role="status">読み込み中…</p>
+      <div class="board-status">
+        <p id="status" role="status">読み込み中…</p>
+        <p id="page-number" hidden></p>
+      </div>
     </header>
     <div id="content" class="content" hidden>
       <section class="today" aria-labelledby="today-title">
         <div class="today-heading">
           <h2 id="today-title">今日</h2>
           <p id="today-date"></p>
-          <span id="today-label" class="badge"></span>
+          <div class="today-kind">
+            <span id="today-label" class="badge"></span>
+            <span id="today-season" class="season" hidden></span>
+          </div>
         </div>
         <p id="today-lunch" class="today-lunch"></p>
         <p id="today-event" class="today-event"></p>
@@ -26,7 +33,11 @@
         <blockquote id="today-message" class="today-message"></blockquote>
         <div id="next-school" class="next-school" hidden>
           <h3>次の登校日 <span id="next-date"></span></h3>
+          <p id="next-kind"></p>
           <p id="next-lunch"></p>
+          <p id="next-event"></p>
+          <p id="next-hours"></p>
+          <p id="next-message" class="school-message"></p>
         </div>
       </section>
       <section class="upcoming" role="table" aria-label="明日以降の学校予定">
@@ -34,16 +45,23 @@
           <span role="columnheader">日付・曜日</span>
           <span role="columnheader">区分</span>
           <span role="columnheader">献立</span>
-          <span role="columnheader">行事</span>
-          <span role="columnheader">時間・下校</span>
+          <span role="columnheader">行事・連絡</span>
+          <span role="columnheader">授業・下校</span>
         </div>
         <div id="table-body" class="table-body" role="rowgroup">
           <div id="rows"></div>
-          <p id="more" class="more" hidden></p>
         </div>
       </section>
     </div>
   </main>
-  <iframe id="legacy" title="給食・学校予定（Looker）" hidden></iframe>
+  <div id="error-screen" class="sv-error-screen" role="status" hidden>
+    <div class="sv-error-card">
+      <h1>サイネージを表示できません</h1>
+      <p id="error-message"></p>
+      <a id="registration" href="../../wi59-canary/setup/" target="_top" hidden>端末の登録画面を開く</a>
+      <p id="error-retry" hidden>次回の再試行 <time id="retry-time"></time></p>
+      <p id="error-code" class="sv-error-code"></p>
+    </div>
+  </div>
 </body>
 </html>

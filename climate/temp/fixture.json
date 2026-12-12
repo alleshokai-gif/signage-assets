@@ -421,5 +421,35 @@
     {"room":"サンプルF","minC":23.8,"maxC":26.1},
     {"room":"サンプルG","minC":15.1,"maxC":17.4},
     {"room":"サンプルH","minC":12.5,"maxC":14.8}
-  ]
+  ],
+  "aircon": [
+    {
+      "room": "リビング",
+      "at": "2026-12-12T07:45:00+09:00",
+      "power": "on",
+      "mode": "heat",
+      "setTemp": 21,
+      "fan": "low"
+    },
+    {
+      "room": "寝室",
+      "at": "2026-12-12T07:15:00+09:00",
+      "power": "off",
+      "mode": null,
+      "setTemp": null,
+      "fan": null
+    }
+  ],
+  "context": {
+    "at": "2026-12-12T07:58:00+09:00",
+    "date_str": "12/12",
+    "weekday": "土",
+    "time_str": "07:58",
+    "weather_miyamae": "晴れ",
+    "weather_hibiya": "曇り",
+    "weather_machida": "晴れ",
+    "weather_tachikawa": "曇り",
+    "garbage_today": null,
+    "garbage_next": "次の収集日：月曜日"
+  }
 }

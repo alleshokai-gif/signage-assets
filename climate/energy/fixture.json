@@ -1,6 +1,10 @@
 {
   "asOf": "2026-12-12T08:00:00+09:00",
   "current": {
+    "pvDisplayW": 578,
+    "pv1W": 290,
+    "pv2W": 288,
+    "circuitTotalW": 618,
     "pvW": 1420,
     "consumptionW": 2310,
     "buyW": 890,
@@ -48,12 +52,12 @@
     {"hour":"2026-12-12T08:00:00+09:00","pvKWh":1.11,"consumptionKWh":0.65,"buyKWh":0,"sellKWh":0.46}
   ],
   "daily": [
-    {"date":"2026-12-06","pvKWh":11.42,"consumptionKWh":20.53,"buyKWh":14.14,"sellKWh":5.03},
-    {"date":"2026-12-07","pvKWh":9.61,"consumptionKWh":22.14,"buyKWh":16.65,"sellKWh":4.12},
-    {"date":"2026-12-08","pvKWh":14.19,"consumptionKWh":19.44,"buyKWh":12.54,"sellKWh":7.29},
-    {"date":"2026-12-09","pvKWh":null,"consumptionKWh":null,"buyKWh":null,"sellKWh":null},
-    {"date":"2026-12-10","pvKWh":7.83,"consumptionKWh":23.55,"buyKWh":19.34,"sellKWh":3.62},
-    {"date":"2026-12-11","pvKWh":12.24,"consumptionKWh":24.08,"buyKWh":18.22,"sellKWh":6.38},
-    {"date":"2026-12-12","pvKWh":0.91,"consumptionKWh":6.42,"buyKWh":5.51,"sellKWh":0}
+    {"date": "2026-12-06", "pvKWh": 11.42, "consumptionKWh": 20.53, "buyKWh": 14.14, "sellKWh": 5.03, "middaySellKWh": null, "nightBuyKWh": null, "buyCostYen": null, "sellRevenueYen": null, "netEnergyCostYen": null, "zeroEnergyCostCoverageRate": null, "airconKWh": null, "ecocuteKWh": null, "ecocuteDayKWh": null, "ecocuteNightKWh": null, "estimatedShiftableKWh": null, "ecoCuteShiftNetSavingYen": null},
+    {"date": "2026-12-07", "pvKWh": 9.61, "consumptionKWh": 22.14, "buyKWh": 16.65, "sellKWh": 4.12, "middaySellKWh": null, "nightBuyKWh": null, "buyCostYen": null, "sellRevenueYen": null, "netEnergyCostYen": null, "zeroEnergyCostCoverageRate": null, "airconKWh": null, "ecocuteKWh": null, "ecocuteDayKWh": null, "ecocuteNightKWh": null, "estimatedShiftableKWh": null, "ecoCuteShiftNetSavingYen": null},
+    {"date": "2026-12-08", "pvKWh": 14.19, "consumptionKWh": 19.44, "buyKWh": 12.54, "sellKWh": 7.29, "middaySellKWh": null, "nightBuyKWh": null, "buyCostYen": null, "sellRevenueYen": null, "netEnergyCostYen": null, "zeroEnergyCostCoverageRate": null, "airconKWh": null, "ecocuteKWh": null, "ecocuteDayKWh": null, "ecocuteNightKWh": null, "estimatedShiftableKWh": null, "ecoCuteShiftNetSavingYen": null},
+    {"date": "2026-12-09", "pvKWh": null, "consumptionKWh": null, "buyKWh": null, "sellKWh": null, "middaySellKWh": null, "nightBuyKWh": null, "buyCostYen": null, "sellRevenueYen": null, "netEnergyCostYen": null, "zeroEnergyCostCoverageRate": null, "airconKWh": null, "ecocuteKWh": null, "ecocuteDayKWh": null, "ecocuteNightKWh": null, "estimatedShiftableKWh": null, "ecoCuteShiftNetSavingYen": null},
+    {"date": "2026-12-10", "pvKWh": 7.83, "consumptionKWh": 23.55, "buyKWh": 19.34, "sellKWh": 3.62, "middaySellKWh": null, "nightBuyKWh": null, "buyCostYen": null, "sellRevenueYen": null, "netEnergyCostYen": null, "zeroEnergyCostCoverageRate": null, "airconKWh": null, "ecocuteKWh": null, "ecocuteDayKWh": null, "ecocuteNightKWh": null, "estimatedShiftableKWh": null, "ecoCuteShiftNetSavingYen": null},
+    {"date": "2026-12-11", "pvKWh": 12.24, "consumptionKWh": 24.08, "buyKWh": 18.22, "sellKWh": 6.38, "middaySellKWh": 2.1, "nightBuyKWh": 1.6, "buyCostYen": 220, "sellRevenueYen": 62, "netEnergyCostYen": 158, "zeroEnergyCostCoverageRate": 0.28, "airconKWh": 1.5, "ecocuteKWh": 2.2, "ecocuteDayKWh": 0.8, "ecocuteNightKWh": 1.4, "estimatedShiftableKWh": 1.4, "ecoCuteShiftNetSavingYen": 24},
+    {"date": "2026-12-12", "pvKWh": 0.91, "consumptionKWh": 6.42, "buyKWh": 5.51, "sellKWh": 0, "middaySellKWh": null, "nightBuyKWh": null, "buyCostYen": null, "sellRevenueYen": null, "netEnergyCostYen": null, "zeroEnergyCostCoverageRate": null, "airconKWh": null, "ecocuteKWh": null, "ecocuteDayKWh": null, "ecocuteNightKWh": null, "estimatedShiftableKWh": null, "ecoCuteShiftNetSavingYen": null}
   ]
 }

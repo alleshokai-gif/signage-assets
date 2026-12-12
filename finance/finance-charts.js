@@ -71,32 +71,65 @@
       const cx = x(index);
       const cy = y(value);
       points.push((Number.isFinite(values[index - 1]) ? 'L' : 'M') + cx + ',' + cy);
-      const point = svg(parent, 'circle', {cx,cy,r:3,fill:series.color});
+      const point = svg(parent, 'circle', {cx,cy,r:series.radius || 3,fill:series.color});
       svg(point, 'title', {}, labels[index] + ' / ' + series.label + ' / ' + format(value));
     });
     if (points.length) svg(parent, 'path', {d:points.join(' '),stroke:series.color,
-      'stroke-width':2.7,'stroke-dasharray':series.dash || '',fill:'none'});
+      'stroke-width':series.strokeWidth || 2.7,'stroke-dasharray':series.dash || '',fill:'none'});
+  }
+
+  function sparkline(name, labels, actual, prior, format) {
+    const width = 264;
+    const height = 27;
+    const root = svg(window.document.createElement('div'),'svg',{
+      class:'finance-sparkline',viewBox:'0 0 ' + width + ' ' + height,role:'img','aria-label':name + 'の月別支出'
+    });
+    const values = [...actual.values,...prior.values].filter(Number.isFinite);
+    if (!values.length) {
+      svg(root,'text',{x:width / 2,y:19,'text-anchor':'middle',fill:muted},'—');
+      return root;
+    }
+    const min = Math.min(0,...values);
+    const max = Math.max(0,...values);
+    const x = i => (i + 0.5) * width / labels.length;
+    const y = value => min === max ? height / 2 : height - 3 - (value - min) * (height - 6) / (max - min);
+    for (let i = 0; i < labels.length; i += 3) {
+      svg(root,'line',{x1:x(i),x2:x(i),y1:2,y2:height - 2,stroke:rule});
+    }
+    svg(root,'line',{x1:x(0),x2:x(labels.length - 1),y1:y(0),y2:y(0),stroke:rule});
+    for (const line of [prior,actual]) {
+      linePoints(root,line.values,x,y,{...line,radius:1.7,strokeWidth:2},labels,format);
+    }
+    return root;
   }
 
   function plot(host, options) {
     const {
       title, labels, bars = [], lines = [], steps, stacked = false, unit = '', rightUnit,
-      short = labels, compact = false, format = axisFormat.format, scaleBy = 1, allLabels = false
+      short = labels, compact = false, format = axisFormat.format, scaleBy = 1, allLabels = false,
+      axisSize, tight = false, maxBarSlot = 116, overview = false, highlight, gapSlots = []
     } = options;
     const n = labels.length;
     const width = host.clientWidth;
     const height = host.clientHeight;
     if (!width || !height || !n) return;
     host.replaceChildren();
-    const root = svg(host, 'svg', {viewBox:'0 0 ' + width + ' ' + height, class:'finance-svg sv-chart',
-      role:'img','aria-label':title});
-    const fontSize = Math.max(17, Math.min(24, (window.innerWidth || 1280) * 0.0126));
+    const fontSize = axisSize || Math.max(17, Math.min(24, (window.innerWidth || 1280) * 0.0126));
+    const attributes = {viewBox:'0 0 ' + width + ' ' + height, class:'finance-svg sv-chart',role:'img','aria-label':title};
+    if (axisSize) attributes.style = 'font-size:' + fontSize + 'px';
+    const root = svg(host, 'svg', attributes);
     const textWidth = label => Array.from(label).reduce((total, ch) =>
       total + (/^[\x20-\x7e]$/.test(ch) ? 0.62 : 1) * fontSize, 0);
     const left = Math.ceil(fontSize * (compact ? 2.35 : 2.8) + 11);
-    const right = width - (rightUnit ? Math.max(45, Math.ceil(textWidth(rightUnit) + 12)) : compact ? 17 : 28);
-    const top = Math.ceil(fontSize * 2.35 + 10);
-    const bottom = height - Math.ceil(fontSize * 2.15 + 8);
+    const top = overview ? Math.ceil(fontSize * 2.35 + 7) : Math.ceil(fontSize * (tight ? 2.1 : 2.35) + (tight ? 12 : 10));
+    const bottom = height - (overview ? fontSize + 21 : Math.ceil(fontSize * (tight ? 1.55 : 2.15) + 8));
+    const secondary = rightUnit ? scale(lines.filter(line => line.secondary).flatMap(line => line.values),
+      bottom - top, bottom, compact ? 2 : 4) : null;
+    const rightLabels = secondary ? [rightUnit,...secondary.ticks.map(axisFormat.format)] : [];
+    const lastLabel = tight && allLabels && short[n - 1] ? Math.ceil(textWidth(short[n - 1]) / 2) + 4 : 0;
+    const rightPadding = secondary ? Math.ceil(Math.max(...rightLabels.map(textWidth)) + 12) :
+      Math.max(lastLabel, compact ? 17 : 28);
+    const right = width - rightPadding;
     const band = (right - left) / n;
     if (band <= 0 || bottom <= top) return;
     const x = i => left + (i + 0.5) * band;
@@ -104,18 +137,24 @@
     const primaryLines = lines.filter(line => !line.secondary);
     const limits = segments.flatMap(month => month.flatMap(({from,to}) => [from,to]))
       .concat(primaryLines.flatMap(line => line.values));
-    const axis = scale(limits.map(value => value / scaleBy), bottom - top, bottom, compact ? 2 : 4);
+    const scaledValues = limits.filter(Number.isFinite).map(value => value / scaleBy);
+    const axis = tight && scaledValues.length && scaledValues.every(value => value === 0)
+      ? {ticks:[0], y:() => (top + bottom) / 2}
+      : scale(scaledValues, bottom - top, bottom, compact ? 2 : 4);
     const y = value => axis.y(value / scaleBy);
+    for (const gap of gapSlots) {
+      const edge = x(gap) - band / 2;
+      svg(root,'rect',{x:edge,y:top,width:band,height:bottom-top,fill:rule});
+      svg(root,'line',{x1:edge,x2:edge+band,y1:bottom,y2:top,stroke:muted,
+        'stroke-opacity':0.45,'stroke-dasharray':'4 3'});
+    }
     svg(root,'text',{x:left - 7,y:fontSize + 7,'text-anchor':'end'},unit);
     for (const tick of axis.ticks) {
       const at = axis.y(tick);
       svg(root,'line',{x1:left,x2:right,y1:at,y2:at,stroke:tick === 0 ? muted : rule});
       svg(root,'text',{x:left - 7,y:at + 5,'text-anchor':'end'},axisFormat.format(tick));
     }
-    let secondary;
-    if (rightUnit) {
-      secondary = scale(lines.filter(line => line.secondary).flatMap(line => line.values),
-        bottom - top, bottom, compact ? 2 : 4);
+    if (secondary) {
       svg(root,'text',{x:right + 7,y:fontSize + 7},rightUnit);
       for (const tick of secondary.ticks) {
         const at = secondary.y(tick);
@@ -123,7 +162,7 @@
         svg(root,'text',{x:right + 7,y:at + 5},axisFormat.format(tick));
       }
     }
-    const slot = Math.min(band * 0.8, 116);
+    const slot = Math.min(band * 0.8, maxBarSlot);
     const barWidth = slot / Math.max(1, stacked ? 1 : bars.length);
     segments.forEach((month, i) => {
       for (const bar of month) {
@@ -139,15 +178,26 @@
     for (const line of lines) {
       linePoints(root,line.values,x,line.secondary ? secondary.y : y,line,labels,line.format || format);
     }
+    if (highlight) {
+      const {index,value,text} = highlight;
+      const at = x(index);
+      const labelX = Math.max(left,Math.min(right - textWidth(text),at + 9));
+      svg(root,'line',{x1:at,x2:at,y1:fontSize + 10,y2:y(value),stroke:ink});
+      svg(root,'circle',{cx:at,cy:y(value),r:3,fill:ink});
+      svg(root,'text',{x:labelX,y:fontSize + 6,fill:ink,'font-weight':650},text);
+    }
     const stride = Math.max(1, Math.ceil((Math.max(...short.map(textWidth)) + (compact ? 9 : 14)) / band));
     short.forEach((label,i) => {
-      if (allLabels || i === n - 1 || (i % stride === 0 && n - 1 - i >= stride)) {
-        svg(root,'text',{x:x(i),y:height - Math.ceil(fontSize * 0.43 + 5),'text-anchor':'middle'},label);
+      if (label && (allLabels || i === n - 1 || (i % stride === 0 && n - 1 - i >= stride))) {
+        const alignStart = tight && allLabels && i === 0 && textWidth(label) > band;
+        svg(root,'text',{x:alignStart ? left : x(i),y:height - Math.ceil(fontSize * 0.43 + 5),
+          'text-anchor':alignStart ? 'start' : 'middle'},label);
       }
     });
   }
 
   SignageChart.financePlot = plot;
+  SignageChart.financeSparkline = sparkline;
   SignageChart.financeColors = {positive, negative, blue, ink, muted};
   window.SignageFinanceChartMath = {columnSegments, waterfallSegments, scale};
 })(window);

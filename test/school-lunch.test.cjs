@@ -145,17 +145,29 @@ test('sends only the scoped POST payload and clears the ten-second timeout', asy
   assert.equal(timeoutCleared, true);
 });
 
-async function openBoard({data = fixture, cached = board, credential = key, search = '', failure, unreadable = false} = {}) {
+async function openBoard({data = fixture, cached = board, credential = key, search = '', failure,
+  unreadable = false, tableHeight = 800} = {}) {
   const previous = cached && JSON.stringify({...cached, generatedAt: '2026-12-10T14:50:00Z'});
   const values = new Map([[cacheKey, previous], ['signage.scoped-key.v1', credential]]);
   const elements = new Map();
+  const timers = new Map();
+  const listeners = new Map();
+  let timerId = 0;
   const makeElement = () => ({
-    append() {}, clientHeight: 0, classList: {toggle() {}},
-    hasAttribute(name) { return name in this; }, removeAttribute(name) { delete this[name]; }
+    children: [], append(...items) { this.children.push(...items); },
+    replaceChildren(...items) { this.children = items; },
+    setAttribute() {}, classList: {toggle() {}, add() {}, remove() {}},
+    getBoundingClientRect() { return {height: this.height ?? 38}; }
   });
   const requests = [];
   const context = vm.createContext({
-    Date: FixedDate, URLSearchParams, AbortController, setTimeout, clearTimeout, setInterval() {},
+    Date: FixedDate, URLSearchParams, AbortController,
+    setTimeout(callback, delay) {
+      timers.set(++timerId, {callback, delay});
+      return timerId;
+    },
+    clearTimeout(id) { timers.delete(id); },
+    setInterval() {},
     ResizeObserver: class { observe() {} },
     location: {search, hostname: 'localhost'},
     get localStorage() {
@@ -164,8 +176,10 @@ async function openBoard({data = fixture, cached = board, credential = key, sear
     },
     document: {
       createElement: makeElement,
+      addEventListener: (name, callback) => listeners.set(name, callback),
       getElementById(id) {
         if (!elements.has(id)) elements.set(id, makeElement());
+        if (id === 'table-body') elements.get(id).height = tableHeight;
         return elements.get(id);
       }
     },
@@ -177,9 +191,37 @@ async function openBoard({data = fixture, cached = board, credential = key, sear
   });
   vm.runInContext(source, context);
   await new Promise(resolve => setImmediate(resolve));
-  return {legacy: elements.get('legacy'), status: elements.get('status').textContent,
-    requests, values, previous};
+  return {errorScreen: elements.get('error-screen'), status: elements.get('status').textContent,
+    requests, values, previous, elements, timers, listeners};
 }
+
+test('renders all thirteen upcoming rows and their notes when the view loads', async () => {
+  const data = structuredClone(fixture);
+  data.days[13].okanMsg = '架空の連絡';
+  const {elements} = await openBoard({data});
+  assert.equal(elements.get('rows').children.length, 13);
+  assert.equal(elements.get('page-number').hidden, true);
+  assert.ok(elements.get('rows').children[12].children[3].children.some(child => child.textContent === '架空の連絡'));
+});
+
+test('advances by 20 seconds and resumes 60 seconds after a touch when rows do not fit', async () => {
+  const {elements, timers, listeners} = await openBoard({tableHeight: 380});
+  const rows = elements.get('rows');
+  const page = elements.get('page-number');
+  const nextTimer = () => [...timers.values()][0];
+  assert.equal(rows.children.length, 10);
+  assert.equal(page.textContent, '1 / 2 ページ');
+  assert.equal(nextTimer().delay, 20000);
+
+  listeners.get('pointerdown')();
+  assert.equal(timers.size, 1);
+  assert.equal(nextTimer().delay, 60000);
+  assert.equal(page.textContent, '1 / 2 ページ');
+  nextTimer().callback();
+  assert.equal(rows.children.length, 3);
+  assert.equal(rows.children[2].children[0].children[0].textContent, '12/24（木）');
+  assert.equal(page.textContent, '2 / 2 ページ');
+});
 
 test('posts only to the selected allowlisted endpoint and ignores the api parameter', async () => {
   const external = 'https://script.google.com/macros/s/unknown/exec';
@@ -189,20 +231,21 @@ test('posts only to the selected allowlisted endpoint and ignores the api parame
   for (const [target, expected] of [['canary', canary], ['CANARY', production], ['__proto__', production], ['', production]]) {
     const result = await openBoard({search: `?target=${target}${query}`});
     assert.deepEqual(result.requests, [expected]);
-    assert.equal(result.legacy.hidden, true);
+    assert.equal(result.errorScreen.hidden, true);
   }
 });
 
-test('rejects a response without JST today, preserving the cache or showing Looker', async () => {
+test('rejects a response without JST today, preserving the cache or showing the reason', async () => {
   for (const days of [[], fixture.days.slice(1)]) {
     const data = {...fixture, days};
     const withCache = await openBoard({data, search: '?now=2026-12-12'});
-    assert.equal(withCache.legacy.hidden, true);
+    assert.equal(withCache.errorScreen.hidden, true);
     assert.equal(withCache.status, '12月10日 23:50 時点のデータ / 本日分が未作成（元データ更新待ち）');
     assert.equal(withCache.values.get(cacheKey), withCache.previous);
     const withoutCache = await openBoard({data, cached: null});
-    assert.equal(withoutCache.legacy.hidden, false);
-    assert.match(withoutCache.legacy.src, /^https:\/\/datastudio\.google\.com\/embed\//);
+    assert.equal(withoutCache.errorScreen.hidden, false);
+    assert.equal(withoutCache.elements.get('error-code').textContent, '理由コード missing-today');
+    assert.equal(withoutCache.elements.get('error-message').textContent, '本日分が未作成（元データ更新待ち）');
     assert.equal(withoutCache.values.get(cacheKey), null);
   }
 });
@@ -211,30 +254,34 @@ test('filters dates outside the JST window before saving and displaying', async 
   const outside = ['2026-12-10', '2026-12-25'].map(date => ({...fixture.days[0], date}));
   const data = {...fixture, days: [...outside, ...fixture.days]};
   const result = await openBoard({data});
-  assert.equal(result.legacy.hidden, true);
+  assert.equal(result.errorScreen.hidden, true);
   assert.deepEqual(JSON.parse(result.values.get(cacheKey)).days, board.days);
   const {rows, next} = buildView({days: outside}, '2026-12-11', 20);
   assert.deepEqual(rows, []);
   assert.equal(next, null);
 });
 
-test('uses Looker for auth and configuration failures even with a valid cache', async () => {
-  for (const options of [{credential: null}, {unreadable: true},
-    {data: {ok: false, category: 'auth'}}, {data: {ok: false, category: 'configuration'}}]) {
+test('shows registration or configuration guidance even with a valid cache', async () => {
+  for (const [options, reason] of [[{credential: null}, 'device_key'], [{unreadable: true}, 'configuration'],
+    [{data: {ok: false, category: 'auth'}}, 'auth'], [{data: {ok: false, category: 'configuration'}}, 'configuration']]) {
     const result = await openBoard(options);
-    assert.equal(result.legacy.hidden, false);
+    assert.equal(result.errorScreen.hidden, false);
+    assert.equal(result.elements.get('error-code').textContent, `理由コード ${reason}`);
+    assert.equal(result.elements.get('registration').hidden, reason === 'configuration');
     assert.equal(result.values.get(cacheKey), result.previous);
   }
 });
 
-test('shows valid cached data for other failures and Looker when no cache is usable', async () => {
-  for (const options of [{data: {ok: false, category: 'source'}},
-    {failure: new TypeError('offline')}, {failure: new DOMException('timed out', 'AbortError')}]) {
+test('shows cache freshness or the specific reason when no cache is usable', async () => {
+  for (const [options, reason] of [[{data: {ok: false, category: 'source'}}, 'source'],
+    [{failure: new TypeError('offline')}, 'transport'], [{failure: new DOMException('timed out', 'AbortError')}, 'timeout']]) {
     const result = await openBoard(options);
-    assert.equal(result.legacy.hidden, true);
+    assert.equal(result.errorScreen.hidden, true);
     assert.match(result.status, /時点のデータ \/ 更新失敗$/);
     for (const cached of [null, {...board, days: [{...board.days[0], date: '2026-12-10'}]}]) {
-      assert.equal((await openBoard({...options, cached})).legacy.hidden, false);
+      const noCache = await openBoard({...options, cached});
+      assert.equal(noCache.errorScreen.hidden, false);
+      assert.equal(noCache.elements.get('error-code').textContent, `理由コード ${reason}`);
     }
   }
 });
