@@ -83,15 +83,42 @@ body {
 .sv-saturday { color: var(--sv-saturday); }
 .sv-holiday { color: var(--sv-holiday); }
 .sv-chart { display: block; width: 100%; height: 100%; }
-.sv-legacy {
-  position: fixed;
-  z-index: 1;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
-  border: 0;
-  background: var(--sv-background);
+.sv-error-screen {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  padding: 16px;
+  overflow: auto;
+  background: #192941;
+  color: #192941;
+  font-family: var(--sv-font);
+  font-size: 18px;
+  font-size: clamp(18px, 1.3vw, 25px);
+  line-height: 1.5;
 }
+.sv-error-card {
+  width: 100%;
+  max-width: 36em;
+  margin: auto;
+  padding: 1.25em;
+  border-radius: 8px;
+  background: #f7f9fc;
+  overflow-wrap: break-word;
+}
+.sv-error-card h1 { margin: 0 0 .5em; font-size: 1.4em; }
+.sv-error-card p { margin: 0 0 .65em; }
+.sv-error-card a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  margin-bottom: .65em;
+  color: #245589;
+  text-decoration: underline;
+}
+.sv-error-card .sv-error-code { margin: 0; color: #4c5a6b; font-size: .8em; }
 
 @media (max-width: 600px) {
   .sv-split {

@@ -1,7 +1,7 @@
 .temp-content {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: clamp(20px, 3vh, 36px);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: clamp(9px, 1.55vh, 20px);
   padding: clamp(14px, 2vh, 28px) var(--sv-gutter);
 }
 
@@ -16,7 +16,7 @@
 
 .temp-room {
   min-width: 0;
-  padding: .75em .6em;
+  padding: .52em .5em;
 }
 
 .temp-room + .temp-room { border-inline-start: 1px solid var(--sv-rule); }
@@ -58,11 +58,38 @@
 .temp-plot { position: relative; min-height: 0; }
 .temp-plot .sv-chart { position: absolute; inset: 0; }
 .temp-plot .sv-chart text {
-  scale: 1 var(--temp-text-scale, 1);
+  transform: scaleY(var(--temp-text-scale, 1));
   transform-box: fill-box;
   transform-origin: center bottom;
 }
-.temp-plot .sv-chart text[text-anchor="start"] { font-weight: 700; }
+.temp-plot .sv-chart text[text-anchor="start"] { font-weight: 700; transform-origin: center; }
 .temp-plot .sv-chart g path { vector-effect: non-scaling-stroke; }
+.temp-plot .sv-chart line[stroke-dasharray="2 2"] { vector-effect: non-scaling-stroke; stroke-width: 1.2px; }
 .temp-room .temp-swatch { width: .68em; height: .38em; display: inline-block; margin-right: .35em; vertical-align: .14em; }
 .sv-header h1, .sv-status { font-size: clamp(17px, 1.15vw, 22px); }
+
+.temp-aircon, .temp-context {
+  display: grid;
+  align-items: center;
+  gap: .65em;
+  padding: .45em .6em;
+  background: var(--sv-surface);
+  font-size: clamp(16px, 1.15vw, 22px);
+}
+.temp-aircon { grid-template-columns: auto minmax(0, 1fr); }
+.temp-aircon ul, .temp-weather {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .85em;
+}
+.temp-aircon ul { margin: 0; padding: 0; list-style: none; }
+.temp-aircon li { padding-left: .65em; border-left: 1px solid var(--sv-rule); }
+.temp-aircon h2, .temp-context h2, .temp-context p, .temp-context dl, .temp-context dd { margin: 0; }
+.temp-aircon h2, .temp-context h2 { font-size: 1em; }
+.temp-aircon h2 span, .temp-aircon small, .temp-context small { display: block; color: var(--sv-muted); font-size: .95em; }
+.temp-context { grid-template-columns: auto minmax(0, 4fr) minmax(0, 1.32fr); align-items: start; }
+.temp-context dl { padding-left: .65em; border-left: 1px solid var(--sv-rule); }
+.temp-context dt { font-weight: 700; }
+.temp-context dd { overflow-wrap: anywhere; }
+.temp-weather { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.temp-garbage > div + div { margin-top: .18em; }

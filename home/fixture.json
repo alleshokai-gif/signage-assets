@@ -201,6 +201,7 @@
     }
   ],
   "hub": {
+    "mode": "morning",
     "weather_miyamae": "晴れ　最高 12℃ / 最低 5℃　降水 10%",
     "weather_hibiya": "晴れ　最高 13℃ / 最低 6℃　降水 10%",
     "weather_machida": "くもり　最高 11℃ / 最低 3℃　降水 20%",

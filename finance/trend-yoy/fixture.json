@@ -20,423 +20,700 @@
       "points": [
         {
           "actual": 171275,
-          "prior": 161712
+          "prior": 161712,
+          "change": 9563
         },
         {
           "actual": 172348,
-          "prior": 164986
+          "prior": 164986,
+          "change": 7362
         },
         {
           "actual": 175867,
-          "prior": 107941
+          "prior": 107941,
+          "change": 67926
         },
         {
           "actual": 121729,
-          "prior": 104116
+          "prior": 104116,
+          "change": 17613
         },
         {
           "actual": 132956,
-          "prior": 176858
+          "prior": 176858,
+          "change": -43902
         },
         {
           "actual": 186601,
-          "prior": 155520
+          "prior": 155520,
+          "change": 31081
         },
         {
           "actual": 167896,
-          "prior": 147048
+          "prior": 147048,
+          "change": 20848
         },
         {
           "actual": 157139,
-          "prior": 84964
+          "prior": 84964,
+          "change": 72175
         },
         {
           "actual": 108264,
-          "prior": 149070
+          "prior": 149070,
+          "change": -40806
         },
         {
           "actual": 171002,
-          "prior": 175212
+          "prior": 175212,
+          "change": -4210
         },
         {
           "actual": 181243,
-          "prior": 146546
+          "prior": 146546,
+          "change": 34697
         },
         {
           "prior": 118521,
-          "actual": null
+          "actual": null,
+          "change": null
         }
-      ]
+      ],
+      "total": {
+        "actual": 1746320,
+        "prior": 1692494,
+        "change": 53826
+      }
     },
     {
       "category": "食費 / 食料品",
       "points": [
         {
           "actual": 134647,
-          "prior": 128896
+          "prior": 128896,
+          "change": 5751
         },
         {
           "actual": 137397,
-          "prior": 84329
+          "prior": 84329,
+          "change": 53068
         },
         {
           "actual": 95101,
-          "prior": 81341
+          "prior": 81341,
+          "change": 13760
         },
         {
           "actual": 103872,
-          "prior": 138171
+          "prior": 138171,
+          "change": -34299
         },
         {
           "actual": 145782,
-          "prior": 121501
+          "prior": 121501,
+          "change": 24281
         },
         {
           "actual": 131169,
-          "prior": 114882
+          "prior": 114882,
+          "change": 16287
         },
         {
           "actual": 122765,
-          "prior": 66378
+          "prior": 66378,
+          "change": 56387
         },
         {
           "actual": 84582,
-          "prior": 116461
+          "prior": 116461,
+          "change": -31879
         },
         {
           "actual": 133596,
-          "prior": 136885
+          "prior": 136885,
+          "change": -3289
         },
         {
           "actual": 141596,
-          "prior": 114489
+          "prior": 114489,
+          "change": 27107
         },
         {
           "actual": 125649,
-          "prior": 92595
+          "prior": 92595,
+          "change": 33054
         },
         {
           "prior": 76477,
-          "actual": null
+          "actual": null,
+          "change": null
         }
-      ]
+      ],
+      "total": {
+        "actual": 1356156,
+        "prior": 1272405,
+        "change": 83751
+      }
     },
     {
       "category": "交通費 / 鉄道",
       "points": [
         {
           "actual": 112736,
-          "prior": 69193
+          "prior": 69193,
+          "change": 43543
         },
         {
           "actual": 78031,
-          "prior": 66741
+          "prior": 66741,
+          "change": 11290
         },
         {
           "actual": 85229,
-          "prior": 113371
+          "prior": 113371,
+          "change": -28142
         },
         {
           "actual": 119616,
-          "prior": 99693
+          "prior": 99693,
+          "change": 19923
         },
         {
           "actual": 107626,
-          "prior": 94262
+          "prior": 94262,
+          "change": 13364
         },
         {
           "actual": 100730,
-          "prior": 54464
+          "prior": 54464,
+          "change": 46266
         },
         {
           "actual": 69400,
-          "prior": 95558
+          "prior": 95558,
+          "change": -26158
         },
         {
           "actual": 109617,
-          "prior": 112315
+          "prior": 112315,
+          "change": -2698
         },
         {
           "actual": 116181,
-          "prior": 93940
+          "prior": 93940,
+          "change": 22241
         },
         {
           "actual": 103096,
-          "prior": 75975
+          "prior": 75975,
+          "change": 27121
         },
         {
           "actual": 84516,
-          "prior": 62750
+          "prior": 62750,
+          "change": 21766
         },
         {
           "prior": 118759,
-          "actual": null
+          "actual": null,
+          "change": null
         }
-      ]
+      ],
+      "total": {
+        "actual": 1086778,
+        "prior": 1057021,
+        "change": 29757
+      }
     },
     {
       "category": "教育費 / 学習",
       "points": [
         {
           "actual": 66157,
-          "prior": 56585
+          "prior": 56585,
+          "change": 9572
         },
         {
           "actual": 72259,
-          "prior": 96118
+          "prior": 96118,
+          "change": -23859
         },
         {
           "actual": 101413,
-          "prior": 84522
+          "prior": 84522,
+          "change": 16891
         },
         {
           "actual": 91248,
-          "prior": 79917
+          "prior": 79917,
+          "change": 11331
         },
         {
           "actual": 85402,
-          "prior": 46176
+          "prior": 46176,
+          "change": 39226
         },
         {
           "actual": 58839,
-          "prior": 81016
+          "prior": 81016,
+          "change": -22177
         },
         {
           "actual": 92936,
-          "prior": 95224
+          "prior": 95224,
+          "change": -2288
         },
         {
           "actual": 98501,
-          "prior": 79644
+          "prior": 79644,
+          "change": 18857
         },
         {
           "actual": 87408,
-          "prior": 64413
+          "prior": 64413,
+          "change": 22995
         },
         {
           "actual": 71655,
-          "prior": 53201
+          "prior": 53201,
+          "change": 18454
         },
         {
           "actual": 68537,
-          "prior": 100687
+          "prior": 100687,
+          "change": -32150
         },
         {
           "prior": 83903,
-          "actual": null
+          "actual": null,
+          "change": null
         }
-      ]
+      ],
+      "total": {
+        "actual": 894355,
+        "prior": 921406,
+        "change": -27051
+      }
     },
     {
       "category": "日用品 / 消耗品",
       "points": [
         {
           "actual": 62715,
-          "prior": 83423
+          "prior": 83423,
+          "change": -20708
         },
         {
           "actual": 88019,
-          "prior": 73358
+          "prior": 73358,
+          "change": 14661
         },
         {
           "actual": 79196,
-          "prior": 69362
+          "prior": 69362,
+          "change": 9834
         },
         {
           "actual": 74122,
-          "prior": 40077
+          "prior": 40077,
+          "change": 34045
         },
         {
           "actual": 51068,
-          "prior": 70316
+          "prior": 70316,
+          "change": -19248
         },
         {
           "actual": 80661,
-          "prior": 82647
+          "prior": 82647,
+          "change": -1986
         },
         {
           "actual": 85492,
-          "prior": 69125
+          "prior": 69125,
+          "change": 16367
         },
         {
           "actual": 75863,
-          "prior": 55906
+          "prior": 55906,
+          "change": 19957
         },
         {
           "actual": 62191,
-          "prior": 46175
+          "prior": 46175,
+          "change": 16016
         },
         {
           "actual": 59485,
-          "prior": 87388
+          "prior": 87388,
+          "change": -27903
         },
         {
           "actual": 92503,
-          "prior": 72821
+          "prior": 72821,
+          "change": 19682
         },
         {
           "prior": 63947,
-          "actual": null
+          "actual": null,
+          "change": null
         }
-      ]
+      ],
+      "total": {
+        "actual": 811315,
+        "prior": 814545,
+        "change": -3230
+      }
     },
     {
       "category": "光熱費 / 電気",
       "points": [
         {
           "actual": 77750,
-          "prior": 64800
+          "prior": 64800,
+          "change": 12950
         },
         {
           "actual": 69956,
-          "prior": 61270
+          "prior": 61270,
+          "change": 8686
         },
         {
           "actual": 65474,
-          "prior": 35402
+          "prior": 35402,
+          "change": 30072
         },
         {
           "actual": 45110,
-          "prior": 62112
+          "prior": 62112,
+          "change": -17002
         },
         {
-          "prior": 73005
+          "prior": 73005,
+          "change": null
         },
         {
           "actual": 75517,
-          "prior": 61060
+          "prior": 61060,
+          "change": 14457
         },
         {
           "actual": 67012,
-          "prior": 49383
+          "prior": 49383,
+          "change": 17629
         },
         {
           "actual": 54935,
-          "prior": 40787
+          "prior": 40787,
+          "change": 14148
         },
         {
           "actual": 52545,
-          "prior": 77193
+          "prior": 77193,
+          "change": -24648
         },
         {
           "actual": 81711,
-          "prior": 64325
+          "prior": 64325,
+          "change": 17386
         },
         {
           "actual": 68034,
-          "prior": 56486
+          "prior": 56486,
+          "change": 11548
         },
         {
           "prior": 40586,
-          "actual": null
+          "actual": null,
+          "change": null
         }
-      ]
+      ],
+      "total": {
+        "actual": 658044,
+        "prior": 686409,
+        "change": -28365
+      }
     },
     {
       "category": "通信費 / 回線",
       "points": [
         {
           "actual": 62648,
-          "prior": 54869
+          "prior": 54869,
+          "change": 7779
         },
         {
           "actual": 58634,
-          "prior": 31703
+          "prior": 31703,
+          "change": 26931
         },
         {
           "actual": 40397,
-          "prior": 55623
+          "prior": 55623,
+          "change": -15226
         },
         {
           "actual": 63807,
-          "prior": 65378
+          "prior": 65378,
+          "change": -1571
         },
         {
           "actual": 67628,
-          "prior": 54681
+          "prior": 54681,
+          "change": 12947
         },
         {
           "actual": 60011,
-          "prior": 44224
+          "prior": 44224,
+          "change": 15787
         },
         {
           "actual": 49196,
-          "prior": 36526
+          "prior": 36526,
+          "change": 12670
         },
         {
           "actual": 47055,
-          "prior": 69129
+          "prior": 69129,
+          "change": -22074
         },
         {
           "actual": 73175,
-          "prior": 57605
+          "prior": 57605,
+          "change": 15570
         },
         {
           "actual": 60927,
-          "prior": 50585
+          "prior": 50585,
+          "change": 10342
         },
         {
           "actual": 56228,
-          "prior": 36346
+          "prior": 36346,
+          "change": 19882
         },
         {
           "prior": 52251,
-          "actual": null
+          "actual": null,
+          "change": null
         }
-      ]
+      ],
+      "total": {
+        "actual": 639706,
+        "prior": 608920,
+        "change": 30786
+      }
     },
     {
       "category": "娯楽費 / レジャー",
       "points": [
         {
           "actual": 53088,
-          "prior": 28704
+          "prior": 28704,
+          "change": 24384
         },
         {
           "actual": 36576,
-          "prior": 50362
+          "prior": 50362,
+          "change": -13786
         },
         {
           "actual": 57771,
-          "prior": 59193
+          "prior": 59193,
+          "change": -1422
         },
         {
           "actual": 61231,
-          "prior": 49509
+          "prior": 49509,
+          "change": 11722
         },
         {
           "actual": 54335,
-          "prior": 40041
+          "prior": 40041,
+          "change": 14294
         },
         {
           "actual": 44543,
-          "prior": 33071
+          "prior": 33071,
+          "change": 11472
         },
         {
           "actual": 42604,
-          "prior": 62589
+          "prior": 62589,
+          "change": -19985
         },
         {
           "actual": 66253,
-          "prior": 52156
+          "prior": 52156,
+          "change": 14097
         },
         {
           "actual": 55163,
-          "prior": 45800
+          "prior": 45800,
+          "change": 9363
         },
         {
           "actual": 50909,
-          "prior": 32908
+          "prior": 32908,
+          "change": 18001
         },
         {
           "actual": 39554,
-          "prior": 47308
+          "prior": 47308,
+          "change": -7754
         },
         {
           "prior": 63989,
-          "actual": null
+          "actual": null,
+          "change": null
         }
-      ]
+      ],
+      "total": {
+        "actual": 562027,
+        "prior": 565630,
+        "change": -3603
+      }
+    },
+    {
+      "category": "架空分類 / 中分類9",
+      "points": [
+        {
+          "actual": 9000,
+          "prior": 7380,
+          "change": 1620
+        },
+        {
+          "actual": 9175,
+          "prior": 7630,
+          "change": 1545
+        },
+        {
+          "actual": 9350,
+          "prior": 7880,
+          "change": 1470
+        },
+        {
+          "actual": 9525,
+          "prior": 8130,
+          "change": 1395
+        },
+        {
+          "actual": 9700,
+          "prior": 8380,
+          "change": 1320
+        },
+        {
+          "actual": 9875,
+          "prior": 8630,
+          "change": 1245
+        },
+        {
+          "actual": 10050,
+          "prior": 8880,
+          "change": 1170
+        },
+        {
+          "actual": 10225,
+          "prior": 9130,
+          "change": 1095
+        },
+        {
+          "actual": 10400,
+          "prior": 9380,
+          "change": 1020
+        },
+        {
+          "actual": 10575,
+          "prior": 9630,
+          "change": 945
+        },
+        {
+          "actual": 10750,
+          "prior": 9880,
+          "change": 870
+        },
+        {
+          "actual": null,
+          "prior": 10130,
+          "change": null
+        }
+      ],
+      "total": {
+        "actual": 108625,
+        "prior": 105060,
+        "change": 3565
+      }
+    },
+    {
+      "category": "架空分類 / 中分類10",
+      "points": [
+        {
+          "actual": 10000,
+          "prior": 8200,
+          "change": 1800
+        },
+        {
+          "actual": 10175,
+          "prior": 8450,
+          "change": 1725
+        },
+        {
+          "actual": 10350,
+          "prior": 8700,
+          "change": 1650
+        },
+        {
+          "actual": 10525,
+          "prior": 8950,
+          "change": 1575
+        },
+        {
+          "actual": 10700,
+          "prior": 9200,
+          "change": 1500
+        },
+        {
+          "actual": 10875,
+          "prior": 9450,
+          "change": 1425
+        },
+        {
+          "actual": 11050,
+          "prior": 9700,
+          "change": 1350
+        },
+        {
+          "actual": 11225,
+          "prior": 9950,
+          "change": 1275
+        },
+        {
+          "actual": 11400,
+          "prior": 10200,
+          "change": 1200
+        },
+        {
+          "actual": 11575,
+          "prior": 10450,
+          "change": 1125
+        },
+        {
+          "actual": 11750,
+          "prior": 10700,
+          "change": 1050
+        },
+        {
+          "actual": null,
+          "prior": 10950,
+          "change": null
+        }
+      ],
+      "total": {
+        "actual": 119625,
+        "prior": 114900,
+        "change": 4725
+      }
     }
-  ]
+  ],
+  "closedMonth": "2026-11"
 }

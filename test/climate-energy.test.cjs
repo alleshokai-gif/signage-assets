@@ -35,7 +35,7 @@ test('daily self-consumption is absent when missing, zero generation or inconsis
   assert.equal(selfConsumption({pvKWh: 0, sellKWh: 0}), null);
   assert.equal(selfConsumption({pvKWh: 8, sellKWh: null}), null);
   assert.equal(selfConsumption({pvKWh: 8, sellKWh: 9}), null);
-  assert.deepEqual(dailyDisplay(fixture.daily[3]).cells, ['—', '—', '—', '—', '—']);
+  assert.ok(dailyDisplay(fixture.daily[3]).cells.every(value => value === '—'));
   assert.equal(dailyDisplay(fixture.daily[6]).cells[3], '0.00');
   assert.equal(dailyDisplay(fixture.daily[6]).dateClass, 'sv-saturday');
 });

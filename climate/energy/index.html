@@ -36,6 +36,7 @@
           </div>
         </div>
         <p id="flow-status" class="energy-source-status"></p>
+        <div id="extra-power" class="energy-extra-power"></div>
       </section>
       <section class="energy-hourly">
         <div class="energy-heading">
@@ -58,13 +59,12 @@
         <ul id="circuits" class="energy-circuit-list" aria-label="回路カテゴリ別消費（W）"></ul>
       </section>
       <section class="energy-daily">
-        <div class="energy-heading"><h2>直近7日（kWh）</h2></div>
-        <table class="sv-table energy-table" aria-label="日別の電力量と自家消費率">
-          <thead><tr>
-            <th scope="col">日付</th><th scope="col" class="energy-pv">発電</th>
-            <th scope="col" class="energy-use">消費</th><th scope="col" class="energy-buy">買電</th>
-            <th scope="col" class="energy-sell">売電</th><th scope="col">自家消費率</th>
-          </tr></thead>
+        <div class="energy-heading"><h2>直近7日</h2></div>
+        <table class="sv-table energy-table" aria-label="日別の電力収支、エコキュート、料金">
+          <colgroup><col class="energy-day"></colgroup>
+          <colgroup span="5"></colgroup><colgroup span="4"></colgroup>
+          <colgroup span="4"></colgroup><colgroup span="4"></colgroup>
+          <thead id="daily-head"></thead>
           <tbody id="daily"></tbody>
         </table>
       </section>

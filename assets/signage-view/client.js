@@ -6,6 +6,7 @@
     canary: 'https://script.google.com/macros/s/AKfycbxw8cwcexxphsNzWWEwGpaJfwFe7yAD_ACri5EDhGpDLrEYqmDjhgUYkU2Xki5toyUt_Q/exec'
   };
   const CREDENTIAL_KEY = 'signage.scoped-key.v1';
+  const SETUP_URL = 'https://alleshokai-gif.github.io/signage-assets/wi59-canary/setup/';
   const SCHEMA = 'signage-view-v1';
   const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
   const REFRESH_INTERVAL = 5 * 60 * 1000;
@@ -15,6 +16,22 @@
     timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric',
     hour: 'numeric', minute: '2-digit', hourCycle: 'h23'
   });
+  const retryClock = new Intl.DateTimeFormat('ja-JP', {
+    timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric',
+    hour: 'numeric', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+  });
+  const UNREGISTERED = 'この端末はサイネージ表示用に登録されていません';
+  const ERROR_MESSAGES = {
+    device_key: UNREGISTERED,
+    auth: UNREGISTERED,
+    configuration: '端末の保存領域またはサイネージの設定を利用できません。',
+    transport: 'サイネージのデータを取得する通信に失敗しました。',
+    timeout: 'サイネージのデータ取得がタイムアウトしました。',
+    source: 'データ元から情報を取得できませんでした。',
+    application: 'サイネージのデータ要求を処理できませんでした。',
+    invalid_data: '受け取ったデータを表示できませんでした。',
+    fixture: '表示確認用のデータを読み込めませんでした。'
+  };
 
   function failure(category) {
     return Object.assign(new Error('signage_view_failed'), {category});
@@ -56,8 +73,15 @@
         throw failure(response.status === 401 || response.status === 403 ? 'auth' : 'transport');
       }
       const result = await response.json();
-      if (result && result.ok === false) throw failure(result.category);
+      if (result && result.ok === false) {
+        const category = result.category;
+        throw failure(['auth', 'configuration', 'source'].includes(category) ? category : 'application');
+      }
       return result;
+    } catch (error) {
+      if (controller.signal.aborted) throw failure('timeout');
+      if (error && error.category) throw error;
+      throw failure(error && error.name === 'SyntaxError' ? 'invalid_data' : 'transport');
     } finally {
       window.clearTimeout(timer);
     }
@@ -77,10 +101,10 @@
     return null;
   }
 
-  function load({view, legacyUrl, cacheKey, maxCacheAgeMs = CACHE_MAX_AGE, validate, render,
+  function load({view, cacheKey, maxCacheAgeMs = CACHE_MAX_AGE, validate, render,
     target, refreshMs = REFRESH_INTERVAL}) {
     if (typeof view !== 'string' || !/^[a-z][a-z0-9_]{1,40}$/.test(view) ||
-        !legacyUrl || cacheKey === CREDENTIAL_KEY ||
+        cacheKey === CREDENTIAL_KEY ||
         typeof validate !== 'function' || typeof render !== 'function') {
       throw new TypeError('invalid_signage_view_options');
     }
@@ -91,14 +115,11 @@
     const timestamp = fixture ? fixedTime(query.get('now')) : NaN;
     const key = (cacheKey || `signage.view.${view}.cache.v1`) + (canary ? ':canary' : '');
     const board = window.document.querySelector('.sv-board');
-    let frame;
+    let errorScreen;
     let busy = false;
+    let nextRefreshAt;
 
     function show(record, source, now) {
-      if (frame) {
-        frame.hidden = true;
-        frame.removeAttribute('src');
-      }
       if (board) board.hidden = false;
       const parts = {};
       for (const part of clock.formatToParts(new Date(record.generatedAt))) parts[part.type] = part.value;
@@ -108,16 +129,27 @@
         ? `${parts.month}月${parts.day}日 ${time} 時点のデータ / 更新失敗`
         : `更新 ${time}`;
       render(record.data, {source, now, generatedAt: record.generatedAt, warning, statusText});
+      if (errorScreen) errorScreen.hidden = true;
     }
 
-    function showLegacy() {
+    function showError(category) {
       if (board) board.hidden = true;
-      if (!frame) {
-        frame = h('iframe', {class: 'sv-legacy', title: '従来の表示'});
-        window.document.body.appendChild(frame);
+      if (!errorScreen) {
+        errorScreen = h('div', {class: 'sv-error-screen', role: 'status'});
+        window.document.body.appendChild(errorScreen);
       }
-      if (!frame.hasAttribute('src')) frame.setAttribute('src', legacyUrl);
-      frame.hidden = false;
+      const needsRegistration = category === 'device_key' || category === 'auth';
+      const retryTime = nextRefreshAt === undefined ? null : new Date(nextRefreshAt);
+      errorScreen.textContent = '';
+      errorScreen.appendChild(h('div', {class: 'sv-error-card'},
+        h('h1', {}, 'サイネージを表示できません'),
+        h('p', {}, ERROR_MESSAGES[category]),
+        needsRegistration ? h('a', {href: SETUP_URL + (category === 'auth' ? '?replace=1' : ''), target: '_top'},
+          '端末の登録画面を開く') :
+          retryTime && h('p', {}, '次回の再試行 ', h('time', {datetime: retryTime.toISOString()},
+            retryClock.format(retryTime) + '（日本時間）')),
+        h('p', {class: 'sv-error-code'}, `理由コード ${category}`)));
+      errorScreen.hidden = false;
     }
 
     async function refresh() {
@@ -127,7 +159,8 @@
       try {
         if (fixture) {
           const url = new URL('./fixture.json', window.location.href);
-          const response = await window.fetch(url.href, {cache: 'no-store', credentials: 'omit'});
+          const response = await window.fetch(url.href, {cache: 'no-store', credentials: 'omit'})
+            .catch(() => { throw failure('fixture'); });
           if (!response.ok) throw failure('fixture');
           const data = await response.json();
           const now = Number.isFinite(timestamp) ? new Date(timestamp) : new Date();
@@ -143,7 +176,7 @@
         } catch (_) {
           throw failure('configuration');
         }
-        if (!/^sg1_[A-Za-z0-9_-]{43,128}$/.test(credential || '')) throw failure('configuration');
+        if (!/^sg1_[A-Za-z0-9_-]{43,128}$/.test(credential || '')) throw failure('device_key');
 
         const result = await request(endpoint, view, credential);
         const now = new Date();
@@ -156,19 +189,37 @@
         }
         show(record, 'live', now);
       } catch (error) {
-        const category = error && error.category;
+        const reason = error && error.category;
+        const category = typeof reason === 'string' && Object.prototype.hasOwnProperty.call(ERROR_MESSAGES, reason)
+          ? reason : 'invalid_data';
         const now = new Date();
-        const canShowCache = category !== 'auth' && category !== 'configuration';
+        const canShowCache = !['auth', 'configuration', 'device_key'].includes(category);
         const cached = !fixture && storage
           ? loadCache(storage, key, maxCacheAgeMs, view, now, canShowCache ? validate : undefined) : null;
-        if (canShowCache && cached) show(cached, 'cache', now);
-        else showLegacy();
+        if (canShowCache && cached) {
+          try {
+            show(cached, 'cache', now);
+            return;
+          } catch (_) {
+            showError('invalid_data');
+            return;
+          }
+        }
+        showError(category);
       } finally {
         busy = false;
       }
     }
 
-    if (!fixture) window.setInterval(refresh, refreshMs);
+    if (!fixture) {
+      // Browser timer delays are converted to signed 32-bit milliseconds.
+      const interval = Math.max(1, refreshMs | 0);
+      nextRefreshAt = new Date().getTime() + interval;
+      window.setInterval(() => {
+        nextRefreshAt = new Date().getTime() + interval;
+        return refresh();
+      }, interval);
+    }
     return refresh();
   }
 

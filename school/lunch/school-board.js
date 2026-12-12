@@ -4,15 +4,29 @@ const API_URLS = Object.freeze({
   production: 'https://script.google.com/macros/s/AKfycbxImsH4sWBlEbYaiEl4X7mUmAsuzr3j8hRJeg7Hlq6fXSQRh79XCGB8PoX7arfbPrnbXQ/exec',
   canary: 'https://script.google.com/macros/s/AKfycbxw8cwcexxphsNzWWEwGpaJfwFe7yAD_ACri5EDhGpDLrEYqmDjhgUYkU2Xki5toyUt_Q/exec'
 });
-const LEGACY_LOOKER_URL = 'https://datastudio.google.com/embed/reporting/e56ad71b-8c4c-4a59-88fa-99e773c8809a/page/p_20w8aknpyd';
 const CREDENTIAL_KEY = 'signage.scoped-key.v1';
 const CACHE_KEY = 'signage.school-board.cache.v1';
 const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 const REFRESH_INTERVAL = 5 * 60 * 1000;
+const PAGE_INTERVAL = 20 * 1000;
+const TOUCH_PAUSE = 60 * 1000;
 const TIMEOUT = 10000;
 const TIMEZONE = 'Asia/Tokyo';
 const MAX_DAYS = 14;
 const MISSING_TODAY = '本日分が未作成（元データ更新待ち）';
+const UNREGISTERED = 'この端末はサイネージ表示用に登録されていません';
+const ERROR_MESSAGES = Object.freeze({
+  device_key: UNREGISTERED,
+  auth: UNREGISTERED,
+  configuration: '端末の保存領域またはサイネージの設定を利用できません。',
+  transport: 'サイネージのデータを取得する通信に失敗しました。',
+  timeout: 'サイネージのデータ取得がタイムアウトしました。',
+  source: 'データ元から情報を取得できませんでした。',
+  application: 'サイネージのデータ要求を処理できませんでした。',
+  invalid_data: '受け取ったデータを表示できませんでした。',
+  fixture: '表示確認用のデータを読み込めませんでした。',
+  'missing-today': MISSING_TODAY
+});
 const TEXT_FIELDS = ['weekday', 'season', 'label', 'event', 'periods', 'dismissal', 'lunch', 'okanMsg'];
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 const dateFormatter = new Intl.DateTimeFormat('en-GB', {
@@ -20,6 +34,9 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', {
 });
 const clockFormatter = new Intl.DateTimeFormat('ja-JP', {
   timeZone: TIMEZONE, month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h23'
+});
+const retryClock = new Intl.DateTimeFormat('ja-JP', {
+  timeZone: TIMEZONE, month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
 });
 
 function validDate(value) {
@@ -84,7 +101,7 @@ function saveCache(storage, data, key) {
 }
 
 function isConfigurationFailure(category) {
-  return category === 'auth' || category === 'configuration';
+  return ['auth', 'configuration', 'device_key'].includes(category);
 }
 
 function formatDate(date, weekday = WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]) {
@@ -115,10 +132,10 @@ function formatDay(day) {
     date: formatDate(day.date, day.weekday || weekday),
     dateClass: holiday ? 'holiday' : day.isWeekend && weekday === '土' ? 'saturday' : '',
     closed: !day.isSchoolDay,
-    compact: !day.isSchoolDay && !day.lunch && !event,
+    compact: !day.isSchoolDay && !day.lunch && !event && !day.okanMsg,
     label: noLunch ? defaultLabel : day.label || defaultLabel,
     season: day.season !== '通常' && !day.label.includes(day.season) ? day.season : '',
-    lunch: day.isSchoolDay ? lunch : '—',
+    lunch: day.isSchoolDay ? lunch : day.lunch || '—',
     lunchClass: noLunch ? 'no-lunch' : missingLunch ? 'missing' : '',
     event,
     hours,
@@ -146,15 +163,14 @@ function moreDays(count) {
 }
 
 function categorizedError(category) {
-  const message = category === 'missing-today' ? MISSING_TODAY : '学校予定の取得に失敗しました';
-  return Object.assign(new Error(message), {category});
+  return Object.assign(new Error('school_board_failed'), {category});
 }
 
 async function requestBoard(endpoint, storage) {
   let credential;
   try { credential = storage.getItem(CREDENTIAL_KEY); }
   catch (_) { throw categorizedError('configuration'); }
-  if (!/^sg1_[A-Za-z0-9_-]{43,128}$/.test(credential || '')) throw categorizedError('configuration');
+  if (!/^sg1_[A-Za-z0-9_-]{43,128}$/.test(credential || '')) throw categorizedError('device_key');
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT);
@@ -169,12 +185,19 @@ async function requestBoard(endpoint, storage) {
     });
     if (!response.ok) throw categorizedError(response.status === 401 || response.status === 403 ? 'auth' : 'transport');
     const data = await response.json();
-    if (data?.ok === false) throw categorizedError(data.category);
+    if (data?.ok === false) {
+      const category = data.category;
+      throw categorizedError(['auth', 'configuration', 'source'].includes(category) ? category : 'application');
+    }
     const today = jstDate();
     const clean = cleanBoard(data, today);
-    if (!clean) throw categorizedError('parse');
+    if (!clean) throw categorizedError('invalid_data');
     if (!clean.days.some(day => day.date === today)) throw categorizedError('missing-today');
     return clean;
+  } catch (error) {
+    if (controller.signal.aborted || error?.name === 'AbortError') throw categorizedError('timeout');
+    if (error?.category) throw error;
+    throw categorizedError(error?.name === 'SyntaxError' ? 'invalid_data' : 'transport');
   } finally {
     clearTimeout(timer);
   }
@@ -184,24 +207,27 @@ function startBoard() {
   const params = new URLSearchParams(location.search);
   const fixtureMode = params.get('fixture') === '1';
   const fixedDate = params.get('now');
+  const version = params.get('v');
+  const build = /^[a-z0-9._-]{1,32}$/i.test(version || '') ? ` ／ Build ${version}` : '';
   const endpoint = resolveApi(params.get('target'));
   const cacheKey = endpoint === API_URLS.canary ? `${CACHE_KEY}:${endpoint}` : CACHE_KEY;
   const byId = id => document.getElementById(id);
   const status = byId('status');
+  const board = byId('board');
   const content = byId('content');
-  const legacy = byId('legacy');
-  const body = byId('table-body');
+  const errorScreen = byId('error-screen');
+  const table = byId('table-body');
   const rows = byId('rows');
-  const more = byId('more');
   const nextSchool = byId('next-school');
-  for (const id of ['next-event', 'next-dismissal']) {
-    const detail = document.createElement('p');
-    detail.id = id;
-    nextSchool.append(detail);
-  }
   let storage;
   try { storage = localStorage; } catch (_) {}
   let displayed;
+  let allRows = [];
+  let pages = [];
+  let page = 0;
+  let pageTimer;
+  let pauseUntil = 0;
+  let nextRefreshAt;
 
   function setText(id, value, optional = true) {
     const element = byId(id);
@@ -218,20 +244,20 @@ function startBoard() {
       [row.date, `date-cell ${row.dateClass}`],
       [row.label, row.closed ? 'badge closed' : 'badge', row.season],
       [row.lunch, `cell-text ${row.lunchClass}`],
-      [row.event || '—', 'cell-text'],
+      [row.event || (row.message ? '' : '—'), 'cell-text', row.message, 'school-message'],
       [row.schedule, 'cell-text']
     ];
-    for (const [text, className, season] of cells) {
+    for (const [text, className, detailText, detailClass = 'season'] of cells) {
       const cell = document.createElement('div');
       cell.setAttribute('role', 'cell');
       const value = document.createElement('span');
       value.className = className;
       value.textContent = text;
       cell.append(value);
-      if (season) {
+      if (detailText) {
         const detail = document.createElement('span');
-        detail.className = 'season';
-        detail.textContent = season;
+        detail.className = detailClass;
+        detail.textContent = detailText;
         cell.append(detail);
       }
       line.append(cell);
@@ -239,16 +265,54 @@ function startBoard() {
     return line;
   }
 
+  function schedulePage(delay) {
+    clearTimeout(pageTimer);
+    if (pages.length <= 1) return;
+    pageTimer = setTimeout(() => {
+      page = (page + 1) % pages.length;
+      showPage();
+    }, Math.max(delay, pauseUntil - Date.now()));
+  }
+
+  function showPage() {
+    rows.replaceChildren(...(pages[page] || []));
+    setText('page-number', pages.length > 1 ? `${page + 1} / ${pages.length} ページ` : '');
+    schedulePage(PAGE_INTERVAL);
+  }
+
+  function paginate() {
+    if (!displayed) return;
+    rows.classList.add('measuring');
+    rows.replaceChildren(...allRows);
+    const available = table.getBoundingClientRect().height;
+    pages = [];
+    let used = 0;
+    let current = [];
+    for (const row of allRows) {
+      const height = row.getBoundingClientRect().height;
+      if (current.length && used + height > available) {
+        pages.push(current);
+        current = [];
+        used = 0;
+      }
+      current.push(row);
+      used += height;
+    }
+    if (current.length) pages.push(current);
+    rows.classList.remove('measuring');
+    page = Math.min(page, Math.max(0, pages.length - 1));
+    showPage();
+  }
+
   function render() {
     if (!displayed) return;
     const today = fixtureMode && validDate(fixedDate) ? fixedDate : jstDate();
-    const available = body.clientHeight;
-    if (!available) return;
     const view = buildView(displayed, today, MAX_DAYS);
     const current = view.today;
 
     setText('today-date', current.date, false).className = `date-cell ${current.dateClass || ''}`;
     setText('today-label', current.label).classList.toggle('closed', Boolean(current.closed));
+    setText('today-season', current.season);
     const lunch = setText('today-lunch', current.lunch || '予定データなし');
     lunch.className = `today-lunch ${current.lunchClass || ''}`;
     if (current.lunch && /[・、]/.test(current.lunch)) {
@@ -265,46 +329,51 @@ function startBoard() {
     nextSchool.hidden = !view.next;
     if (view.next) {
       setText('next-date', view.next.date).className = `date-cell ${view.next.dateClass}`;
+      setText('next-kind', [view.next.label, view.next.season].filter(Boolean).join('・'));
       setText('next-lunch', view.next.lunch).className = view.next.lunchClass;
       setText('next-event', view.next.event);
-      setText('next-dismissal', view.next.dismissal && `下校 ${view.next.dismissal}`);
+      setText('next-hours', [view.next.hours, view.next.dismissal && `下校 ${view.next.dismissal}`].filter(Boolean).join('　'));
+      setText('next-message', view.next.message);
     }
-    const lines = view.rows.map(makeRow);
-    rows.replaceChildren(...lines);
-    let visible = lines.length;
-    if (rows.getBoundingClientRect().height > available) {
-      setText('more', moreDays(1));
-      const limit = available - more.getBoundingClientRect().height;
-      let height = 0;
-      visible = 0;
-      for (const line of lines) {
-        height += line.getBoundingClientRect().height;
-        if (height > limit) break;
-        visible++;
-      }
-      rows.replaceChildren(...lines.slice(0, visible));
-    }
-    setText('more', moreDays(lines.length - visible));
+    allRows = view.rows.map(makeRow);
+    paginate();
   }
 
   function showBoard(data, warning = '') {
     displayed = data;
-    legacy.hidden = true;
-    legacy.removeAttribute('src');
-    byId('board').hidden = false;
+    errorScreen.hidden = true;
+    board.hidden = false;
     content.hidden = false;
     status.classList.toggle('warning', Boolean(warning));
     const clock = Object.fromEntries(clockFormatter.formatToParts(new Date(data.generatedAt)).map(part => [part.type, part.value]));
     const time = `${Number(clock.hour)}:${clock.minute}`;
-    status.textContent = warning ? `${clock.month}月${clock.day}日 ${time} 時点のデータ / ${warning}` : `更新 ${time}`;
+    status.textContent = (warning ? `${clock.month}月${clock.day}日 ${time} 時点のデータ / ${warning}`
+      : fixtureMode ? '検証データ' : `更新 ${time}`) + build;
     render();
+  }
+
+  function showError(category) {
+    displayed = null;
+    clearTimeout(pageTimer);
+    board.hidden = true;
+    setText('error-message', ERROR_MESSAGES[category], false);
+    setText('error-code', `理由コード ${category}`, false);
+    const needsRegistration = category === 'auth' || category === 'device_key';
+    byId('registration').hidden = !needsRegistration;
+    byId('error-retry').hidden = needsRegistration || nextRefreshAt === undefined;
+    if (!byId('error-retry').hidden) {
+      const retry = new Date(nextRefreshAt);
+      setText('retry-time', `${retryClock.format(retry)}（日本時間）`, false).dateTime = retry.toISOString();
+    }
+    errorScreen.hidden = false;
   }
 
   async function refresh() {
     try {
       let data;
       if (fixtureMode) {
-        const response = await fetch('fixture.json', {cache: 'no-store'});
+        const response = await fetch('fixture.json', {cache: 'no-store'})
+          .catch(() => { throw categorizedError('fixture'); });
         if (!response.ok) throw categorizedError('fixture');
         data = cleanBoard(await response.json());
         if (!data) throw categorizedError('fixture');
@@ -314,24 +383,33 @@ function startBoard() {
       }
       showBoard(data);
     } catch (error) {
-      const cached = !fixtureMode && !isConfigurationFailure(error.category)
+      const category = Object.prototype.hasOwnProperty.call(ERROR_MESSAGES, error?.category)
+        ? error.category : 'invalid_data';
+      const cached = !fixtureMode && !isConfigurationFailure(category)
         ? loadCache(storage, Date.now(), cacheKey) : null;
       const today = jstDate();
       const last = lastDate(today);
       if (cached?.days.some(day => day.date >= today && day.date <= last)) {
-        showBoard(cached, error.category === 'missing-today' ? error.message : '更新失敗');
+        showBoard(cached, category === 'missing-today' ? MISSING_TODAY : '更新失敗');
       } else {
-        displayed = null;
-        byId('board').hidden = true;
-        if (!legacy.hasAttribute('src')) legacy.src = LEGACY_LOOKER_URL;
-        legacy.hidden = false;
+        showError(category);
       }
     }
   }
 
-  new ResizeObserver(render).observe(body);
+  new ResizeObserver(paginate).observe(table);
+  document.addEventListener('pointerdown', () => {
+    pauseUntil = Date.now() + TOUCH_PAUSE;
+    if (displayed) schedulePage(0);
+  });
+  if (!fixtureMode) {
+    nextRefreshAt = Date.now() + REFRESH_INTERVAL;
+    setInterval(() => {
+      nextRefreshAt = Date.now() + REFRESH_INTERVAL;
+      refresh();
+    }, REFRESH_INTERVAL);
+  }
   refresh();
-  if (!fixtureMode) setInterval(refresh, REFRESH_INTERVAL);
 }
 
 if (typeof module === 'object' && module.exports) {

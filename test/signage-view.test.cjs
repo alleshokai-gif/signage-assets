@@ -30,6 +30,8 @@ class Element {
   removeAttribute(name) { delete this.attributes[name]; }
   appendChild(node) { this.children.push(node); }
   replaceChildren(...nodes) { this.children = nodes; }
+  set textContent(value) { this.text = value; this.children = []; }
+  get textContent() { return this.text === undefined || this.children.length ? this.children.map(node => node.textContent).join('') : this.text; }
 }
 
 function environment({search = '', cached, token = credential, result = payload, httpStatus = 200,
@@ -40,6 +42,7 @@ function environment({search = '', cached, token = credential, result = payload,
   const cleared = [];
   const intervals = [];
   const cacheEvents = [];
+  let currentTime = now;
   const stored = new Map([[credentialKey, token]]);
   if (cached) stored.set(cacheKey, JSON.stringify(cached));
   const board = new Element('section');
@@ -83,7 +86,7 @@ function environment({search = '', cached, token = credential, result = payload,
   const context = vm.createContext({
     window, AbortController, URL, URLSearchParams,
     Date: class extends Date {
-      constructor(...args) { super(...(args.length ? args : [now])); }
+      constructor(...args) { super(...(args.length ? args : [currentTime])); }
     }
   });
   vm.runInContext(client, context);
@@ -93,7 +96,24 @@ function environment({search = '', cached, token = credential, result = payload,
     validate: data => Number.isFinite(data && data.value),
     render: (data, meta) => renders.push({data, meta}), ...options
   });
-  return {window, open, board, body, renders, requests, timers, cleared, intervals, stored, cacheEvents};
+  return {window, open, board, body, renders, requests, timers, cleared, intervals, stored, cacheEvents,
+    advanceTime(ms) { currentTime += ms; }};
+}
+
+function assertError(env, code, message) {
+  assert.equal(env.board.hidden, true);
+  assert.equal(env.body.children.length, 1);
+  const [screen] = env.body.children;
+  assert.equal(screen.hidden, false);
+  assert.equal(screen.attributes.class, 'sv-error-screen');
+  const descendants = node => [node, ...node.children.flatMap(descendants)];
+  const nodes = descendants(screen);
+  assert.ok(!nodes.some(node => node.tag === 'iframe' || node.attributes.src));
+  assert.ok(!screen.textContent.includes(credential));
+  assert.ok(!screen.textContent.includes(legacyUrl));
+  if (message) assert.ok(screen.textContent.includes(message));
+  assert.equal(nodes.find(node => node.attributes.class === 'sv-error-code').textContent, `理由コード ${code}`);
+  return {screen, link: nodes.find(node => node.tag === 'a'), time: nodes.find(node => node.tag === 'time')};
 }
 
 test('posts only to the lunch endpoints and keeps canary cache separate', async () => {
@@ -122,23 +142,38 @@ test('posts only to the lunch endpoints and keeps canary cache separate', async 
   }
   const canary = environment({search: '?target=canary', cached: payload, failure: new Error('offline')});
   await canary.open();
-  assert.equal(canary.body.children[0].attributes.src, legacyUrl);
+  assertError(canary, 'transport');
 });
 
-test('skips the cache on key, auth, configuration and localStorage failures', async () => {
-  for (const options of [{token: null}, {token: 'sg1_invalid'}, {storageError: 'get'}, {storageError: 'write'},
-    {result: {ok:false, category:'auth'}}, {result: {ok:false, category:'configuration'}}, {httpStatus: 403}]) {
+test('requires registration for a missing, malformed or rejected key and never reveals the cache', async () => {
+  for (const [options, code] of [
+    [{token: null}, 'device_key'], [{token: 'sg1_invalid'}, 'device_key'],
+    [{result: {ok:false, category:'auth'}}, 'auth'], [{httpStatus: 401}, 'auth'], [{httpStatus: 403}, 'auth']
+  ]) {
     const env = environment({cached: payload, ...options});
-    await env.open();
+    await env.open({legacyUrl: undefined});
     assert.deepEqual(env.renders, []);
-    assert.equal(env.board.hidden, true);
-    assert.equal(env.body.children[0].attributes.src, legacyUrl);
+    const {link, time, screen} = assertError(env, code, 'この端末はサイネージ表示用に登録されていません');
+    assert.equal(link.attributes.href, 'https://alleshokai-gif.github.io/signage-assets/wi59-canary/setup/' +
+      (code === 'auth' ? '?replace=1' : ''));
+    assert.equal(link.attributes.target, '_top');
+    assert.equal(time, undefined);
+    if (code === 'device_key') assert.deepEqual(env.requests, []);
+    assert.ok(!screen.textContent.includes('sg1_invalid'));
     assert.deepEqual(JSON.parse(env.stored.get(cacheKey)), payload);
   }
-  for (const options of [{token: null}, {storageError: 'get'}]) {
-    const env = environment(options);
+});
+
+test('reports configuration failures without treating the device as unregistered or showing cached data', async () => {
+  for (const options of [{storageError: 'get'}, {storageError: 'write'}, {result: {ok:false, category:'configuration'}}]) {
+    const env = environment({cached: payload, ...options});
     await env.open();
-    assert.deepEqual(env.requests, []);
+    const {link, time} = assertError(env, 'configuration', '端末の保存領域またはサイネージの設定を利用できません。');
+    assert.equal(link, undefined);
+    assert.ok(time);
+    assert.deepEqual(env.renders, []);
+    assert.deepEqual(JSON.parse(env.stored.get(cacheKey)), payload);
+    if (options.storageError === 'get') assert.deepEqual(env.requests, []);
   }
 });
 
@@ -150,6 +185,8 @@ test('other failures show eligible cache with its timestamp and enforce expiry a
     assert.equal(env.renders[0].meta.source, 'cache');
     assert.equal(env.renders[0].meta.warning, true);
     assert.equal(env.renders[0].meta.statusText, '12月11日 0:00 時点のデータ / 更新失敗');
+    assert.equal(env.board.hidden, false);
+    assert.deepEqual(env.body.children, []);
     assert.deepEqual(JSON.parse(env.stored.get(cacheKey)), payload);
   }
   for (const [age, usable] of [[week, true], [week + 1, false], [-1, false]]) {
@@ -162,11 +199,30 @@ test('other failures show eligible cache with its timestamp and enforce expiry a
   for (const options of [{}, {cached: {...payload, data:{value:null}}}, {cached: payload, storageError: 'read-cache'}]) {
     const env = environment({failure: new Error('offline'), ...options});
     await env.open();
-    assert.equal(env.body.children[0].attributes.src, legacyUrl);
+    assertError(env, 'transport');
   }
   const short = environment({cached: payload, failure: new Error('offline')});
   await short.open({maxCacheAgeMs: 59999});
-  assert.equal(short.body.children[0].attributes.src, legacyUrl);
+  assertError(short, 'transport');
+});
+
+test('uncached failures show a fixed reason and the exact scheduled JST retry', async () => {
+  for (const [options, reason, message] of [
+    [{failure: new Error(credential)}, 'transport', '通信に失敗しました'],
+    [{httpStatus: 503}, 'transport', '通信に失敗しました'],
+    [{result: {ok:false, category:'source', error: credential}}, 'source', 'データ元から情報を取得できませんでした'],
+    [{result: {ok:false, category:credential}}, 'application', 'データ要求を処理できませんでした'],
+    [{result: {...payload, view:'other'}}, 'invalid_data', '受け取ったデータを表示できませんでした'],
+    [{respond: () => ({ok:true, json: async () => { throw new SyntaxError(credential); }})},
+      'invalid_data', '受け取ったデータを表示できませんでした']
+  ]) {
+    const env = environment(options);
+    await env.open();
+    const {link, time} = assertError(env, reason, message);
+    assert.equal(link, undefined);
+    assert.equal(time.attributes.datetime, '2026-12-10T15:06:00.000Z');
+    assert.match(time.textContent, /^12\/11 0:06:00（日本時間）$/);
+  }
 });
 
 test('live refresh ignores query time and removes expired data before saving the response', async () => {
@@ -181,12 +237,13 @@ test('live refresh ignores query time and removes expired data before saving the
 
 test('a failed live refresh uses real time and purges expired data even when cache display is forbidden', async () => {
   const expired = {...payload, generatedAt: new Date(now - week - 1).toISOString()};
-  for (const options of [{failure: new Error('offline')}, {httpStatus: 403}, {token: null},
-    {result: {ok:false, category:'configuration'}}, {storageError: 'write'}]) {
+  for (const [options, code] of [[{failure: new Error('offline')}, 'transport'], [{httpStatus: 403}, 'auth'],
+    [{token: null}, 'device_key'], [{result: {ok:false, category:'configuration'}}, 'configuration'],
+    [{storageError: 'write'}, 'configuration']]) {
     const env = environment({search: '?now=2026-12-08', cached: expired, ...options});
     await env.open();
     assert.deepEqual(env.renders, []);
-    assert.equal(env.body.children[0].attributes.src, legacyUrl);
+    assertError(env, code);
     assert.deepEqual(env.cacheEvents, [['remove', cacheKey]]);
     assert.equal(env.stored.has(cacheKey), false);
   }
@@ -197,22 +254,26 @@ test('a failed live refresh uses real time and purges expired data even when cac
   assert.deepEqual(usable.cacheEvents, []);
 });
 
-test('aborts at ten seconds, falls back, and recovers on the next scheduled refresh', async () => {
+test('aborts at thirty seconds, reports the next available retry, then recovers', async () => {
   let requests = 0;
   const env = environment({respond: (_, {signal}) => {
     if (++requests > 1) return {ok:true, json: async () => payload};
     return new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('timeout'))));
   }});
   const first = env.open({refreshMs: 25000});
+  assert.equal(env.timers[0].delay, 30000);
   assert.equal(env.intervals[0].delay, 25000);
+  env.advanceTime(25000);
   await env.intervals[0].callback();
   assert.equal(requests, 1);
+  env.advanceTime(5000);
   env.timers[0].callback();
   await first;
-  assert.equal(env.body.children[0].hidden, false);
+  const {screen, time} = assertError(env, 'timeout', 'データ取得がタイムアウトしました');
+  assert.equal(time.attributes.datetime, '2026-12-10T15:01:50.000Z');
+  env.advanceTime(20000);
   await env.intervals[0].callback();
-  assert.equal(env.body.children[0].hidden, true);
-  assert.equal(env.body.children[0].hasAttribute('src'), false);
+  assert.equal(screen.hidden, true);
   assert.equal(env.board.hidden, false);
   assert.equal(env.renders[0].meta.source, 'live');
 });
@@ -231,7 +292,12 @@ test('fixture uses a sibling JSON document and fixed JST time without storage or
   const invalid = environment({search: '?fixture=1', result: {value: 'invalid'}, cached: payload});
   await invalid.open();
   assert.deepEqual(invalid.renders, []);
-  assert.equal(invalid.body.children[0].attributes.src, legacyUrl);
+  assert.equal(assertError(invalid, 'invalid_data').time, undefined);
+  for (const options of [{httpStatus: 404}, {failure: new Error('offline')}]) {
+    const missing = environment({search: '?fixture=1', ...options});
+    await missing.open();
+    assert.equal(assertError(missing, 'fixture').time, undefined);
+  }
   assert.deepEqual(invalid.cacheEvents, []);
 });
 

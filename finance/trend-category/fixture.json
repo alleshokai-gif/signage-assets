@@ -1,6 +1,17 @@
 {
-  "year": 2026,
   "months": [
+    "2025-01",
+    "2025-02",
+    "2025-03",
+    "2025-04",
+    "2025-05",
+    "2025-06",
+    "2025-07",
+    "2025-08",
+    "2025-09",
+    "2025-10",
+    "2025-11",
+    "2025-12",
     "2026-01",
     "2026-02",
     "2026-03",
@@ -18,6 +29,42 @@
     {
       "category": "住居費",
       "points": [
+        {
+          "amount": 8000
+        },
+        {
+          "amount": 7770
+        },
+        {
+          "amount": 7540
+        },
+        {
+          "amount": 7310
+        },
+        {
+          "amount": 7080
+        },
+        {
+          "amount": 6850
+        },
+        {
+          "amount": 6620
+        },
+        {
+          "amount": 6390
+        },
+        {
+          "amount": 6160
+        },
+        {
+          "amount": 5930
+        },
+        {
+          "amount": 5700
+        },
+        {
+          "amount": 5470
+        },
         {
           "amount": 169725
         },
@@ -60,6 +107,42 @@
       "category": "食費",
       "points": [
         {
+          "amount": 8100
+        },
+        {
+          "amount": 7870
+        },
+        {
+          "amount": 7640
+        },
+        {
+          "amount": 7410
+        },
+        {
+          "amount": 7180
+        },
+        {
+          "amount": 6950
+        },
+        {
+          "amount": 6720
+        },
+        {
+          "amount": 6490
+        },
+        {
+          "amount": 6260
+        },
+        {
+          "amount": 6030
+        },
+        {
+          "amount": 5800
+        },
+        {
+          "amount": 5570
+        },
+        {
           "amount": 133356
         },
         {
@@ -100,6 +183,42 @@
     {
       "category": "交通費",
       "points": [
+        {
+          "amount": 8200
+        },
+        {
+          "amount": 7970
+        },
+        {
+          "amount": 7740
+        },
+        {
+          "amount": 7510
+        },
+        {
+          "amount": 7280
+        },
+        {
+          "amount": 7050
+        },
+        {
+          "amount": 6820
+        },
+        {
+          "amount": 6590
+        },
+        {
+          "amount": 6360
+        },
+        {
+          "amount": 6130
+        },
+        {
+          "amount": 5900
+        },
+        {
+          "amount": 5670
+        },
         {
           "amount": 111462
         },
@@ -142,6 +261,42 @@
       "category": "教育費",
       "points": [
         {
+          "amount": 8300
+        },
+        {
+          "amount": 8070
+        },
+        {
+          "amount": 7840
+        },
+        {
+          "amount": 7610
+        },
+        {
+          "amount": 7380
+        },
+        {
+          "amount": 7150
+        },
+        {
+          "amount": 6920
+        },
+        {
+          "amount": 6690
+        },
+        {
+          "amount": 6460
+        },
+        {
+          "amount": 6230
+        },
+        {
+          "amount": 6000
+        },
+        {
+          "amount": 5770
+        },
+        {
           "amount": 67879
         },
         {
@@ -182,6 +337,42 @@
     {
       "category": "日用品",
       "points": [
+        {
+          "amount": 8400
+        },
+        {
+          "amount": 8170
+        },
+        {
+          "amount": 7940
+        },
+        {
+          "amount": 7710
+        },
+        {
+          "amount": 7480
+        },
+        {
+          "amount": 7250
+        },
+        {
+          "amount": 7020
+        },
+        {
+          "amount": 6790
+        },
+        {
+          "amount": 6560
+        },
+        {
+          "amount": 6330
+        },
+        {
+          "amount": 6100
+        },
+        {
+          "amount": 5870
+        },
         {
           "amount": 63705
         },
@@ -224,6 +415,42 @@
       "category": "光熱費",
       "points": [
         {
+          "amount": 8500
+        },
+        {
+          "amount": 8270
+        },
+        {
+          "amount": 8040
+        },
+        {
+          "amount": 7810
+        },
+        {
+          "amount": 7580
+        },
+        {
+          "amount": 7350
+        },
+        {
+          "amount": 7120
+        },
+        {
+          "amount": 6890
+        },
+        {
+          "amount": 6660
+        },
+        {
+          "amount": 6430
+        },
+        {
+          "amount": 6200
+        },
+        {
+          "amount": 5970
+        },
+        {
           "amount": 76496
         },
         {
@@ -264,6 +491,42 @@
     {
       "category": "通信費",
       "points": [
+        {
+          "amount": 8600
+        },
+        {
+          "amount": 8370
+        },
+        {
+          "amount": 8140
+        },
+        {
+          "amount": 7910
+        },
+        {
+          "amount": 7680
+        },
+        {
+          "amount": 7450
+        },
+        {
+          "amount": 7220
+        },
+        {
+          "amount": 6990
+        },
+        {
+          "amount": 6760
+        },
+        {
+          "amount": 6530
+        },
+        {
+          "amount": 6300
+        },
+        {
+          "amount": 6070
+        },
         {
           "amount": 62190
         },
@@ -306,6 +569,42 @@
       "category": "保険料",
       "points": [
         {
+          "amount": 8700
+        },
+        {
+          "amount": 8470
+        },
+        {
+          "amount": 8240
+        },
+        {
+          "amount": 8010
+        },
+        {
+          "amount": 7780
+        },
+        {
+          "amount": 7550
+        },
+        {
+          "amount": 7320
+        },
+        {
+          "amount": 7090
+        },
+        {
+          "amount": 6860
+        },
+        {
+          "amount": 6630
+        },
+        {
+          "amount": 6400
+        },
+        {
+          "amount": 6170
+        },
+        {
           "amount": 53019
         },
         {
@@ -344,8 +643,44 @@
       ]
     },
     {
-      "category": "その他（圏外）",
+      "category": "架空分類9",
       "points": [
+        {
+          "amount": 8800
+        },
+        {
+          "amount": 8570
+        },
+        {
+          "amount": 8340
+        },
+        {
+          "amount": 8110
+        },
+        {
+          "amount": 7880
+        },
+        {
+          "amount": 7650
+        },
+        {
+          "amount": 7420
+        },
+        {
+          "amount": 7190
+        },
+        {
+          "amount": 6960
+        },
+        {
+          "amount": 6730
+        },
+        {
+          "amount": 6500
+        },
+        {
+          "amount": 6270
+        },
         {
           "amount": 34789
         },
@@ -381,6 +716,237 @@
         },
         {
           "amount": null
+        }
+      ]
+    },
+    {
+      "category": "架空分類10",
+      "points": [
+        {
+          "amount": 33000
+        },
+        {
+          "amount": 32400
+        },
+        {
+          "amount": 31800
+        },
+        {
+          "amount": 31200
+        },
+        {
+          "amount": 30600
+        },
+        {
+          "amount": 30000
+        },
+        {
+          "amount": 29400
+        },
+        {
+          "amount": 28800
+        },
+        {
+          "amount": 28200
+        },
+        {
+          "amount": 27600
+        },
+        {
+          "amount": 27000
+        },
+        {
+          "amount": 26400
+        },
+        {
+          "amount": 25800
+        },
+        {
+          "amount": 25200
+        },
+        {
+          "amount": 24600
+        },
+        {
+          "amount": 24000
+        },
+        {
+          "amount": 23400
+        },
+        {
+          "amount": 22800
+        },
+        {
+          "amount": 22200
+        },
+        {
+          "amount": 21600
+        },
+        {
+          "amount": 21000
+        },
+        {
+          "amount": 20400
+        },
+        {
+          "amount": 19800
+        },
+        {
+          "amount": 19200
+        }
+      ]
+    },
+    {
+      "category": "架空分類11",
+      "points": [
+        {
+          "amount": 34200
+        },
+        {
+          "amount": 33600
+        },
+        {
+          "amount": 33000
+        },
+        {
+          "amount": 32400
+        },
+        {
+          "amount": 31800
+        },
+        {
+          "amount": 31200
+        },
+        {
+          "amount": 30600
+        },
+        {
+          "amount": 30000
+        },
+        {
+          "amount": 29400
+        },
+        {
+          "amount": 28800
+        },
+        {
+          "amount": 28200
+        },
+        {
+          "amount": 27600
+        },
+        {
+          "amount": 27000
+        },
+        {
+          "amount": 26400
+        },
+        {
+          "amount": 25800
+        },
+        {
+          "amount": 25200
+        },
+        {
+          "amount": 24600
+        },
+        {
+          "amount": 24000
+        },
+        {
+          "amount": 23400
+        },
+        {
+          "amount": 22800
+        },
+        {
+          "amount": 22200
+        },
+        {
+          "amount": 21600
+        },
+        {
+          "amount": 21000
+        },
+        {
+          "amount": 20400
+        }
+      ]
+    },
+    {
+      "category": "収入",
+      "points": [
+        {
+          "amount": 35400
+        },
+        {
+          "amount": 34800
+        },
+        {
+          "amount": 34200
+        },
+        {
+          "amount": 33600
+        },
+        {
+          "amount": 33000
+        },
+        {
+          "amount": 32400
+        },
+        {
+          "amount": 31800
+        },
+        {
+          "amount": 31200
+        },
+        {
+          "amount": 30600
+        },
+        {
+          "amount": 30000
+        },
+        {
+          "amount": 29400
+        },
+        {
+          "amount": 28800
+        },
+        {
+          "amount": 28200
+        },
+        {
+          "amount": 27600
+        },
+        {
+          "amount": 27000
+        },
+        {
+          "amount": 26400
+        },
+        {
+          "amount": 25800
+        },
+        {
+          "amount": 25200
+        },
+        {
+          "amount": 24600
+        },
+        {
+          "amount": 24000
+        },
+        {
+          "amount": 23400
+        },
+        {
+          "amount": 22800
+        },
+        {
+          "amount": 22200
+        },
+        {
+          "amount": 21600
         }
       ]
     }

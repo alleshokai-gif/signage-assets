@@ -14,72 +14,343 @@
       "month": "2026-01",
       "income": 535500,
       "expense": 484000,
-      "cumulative": -313500
+      "cumulative": -313500,
+      "expenseForecast": null,
+      "incomeForecast": null,
+      "expenseFinal": 484000,
+      "incomeFinal": 535500,
+      "balance": 51500,
+      "balanceForecast": null,
+      "balanceFinal": 51500,
+      "expenseDown": -484000,
+      "incomeUp": 535500,
+      "cumulativeFinal": 51500,
+      "balancePrior": 8600,
+      "cumulativePrior": 9800
     },
     {
       "month": "2026-02",
       "income": 536851,
       "expense": 486241,
-      "cumulative": -262890
+      "cumulative": -262890,
+      "expenseForecast": null,
+      "incomeForecast": null,
+      "expenseFinal": 486241,
+      "incomeFinal": 536851,
+      "balance": 50610,
+      "balanceForecast": null,
+      "balanceFinal": 50610,
+      "expenseDown": -486241,
+      "incomeUp": 536851,
+      "cumulativeFinal": 102110,
+      "balancePrior": 8600,
+      "cumulativePrior": 9800
     },
     {
       "month": "2026-03",
       "income": 541285,
       "expense": 493594,
-      "cumulative": -215199
+      "cumulative": -215199,
+      "expenseForecast": null,
+      "incomeForecast": null,
+      "expenseFinal": 493594,
+      "incomeFinal": 541285,
+      "balance": 47691,
+      "balanceForecast": null,
+      "balanceFinal": 47691,
+      "expenseDown": -493594,
+      "incomeUp": 541285,
+      "cumulativeFinal": 149801,
+      "balancePrior": 8600,
+      "cumulativePrior": 9800
     },
     {
       "month": "2026-04",
       "income": 473092,
       "expense": 380494,
-      "cumulative": -122601
+      "cumulative": -122601,
+      "expenseForecast": null,
+      "incomeForecast": null,
+      "expenseFinal": 380494,
+      "incomeFinal": 473092,
+      "balance": 92598,
+      "balanceForecast": null,
+      "balanceFinal": 92598,
+      "expenseDown": -380494,
+      "incomeUp": 473092,
+      "cumulativeFinal": 242399,
+      "balancePrior": 8600,
+      "cumulativePrior": 9800
     },
     {
       "month": "2026-05",
       "income": 487234,
       "expense": 403949,
-      "cumulative": -39316
+      "cumulative": -39316,
+      "expenseForecast": null,
+      "incomeForecast": null,
+      "expenseFinal": 403949,
+      "incomeFinal": 487234,
+      "balance": 83285,
+      "balanceForecast": null,
+      "balanceFinal": 83285,
+      "expenseDown": -403949,
+      "incomeUp": 487234,
+      "cumulativeFinal": 325684,
+      "balancePrior": 8600,
+      "cumulativePrior": 9800
     },
     {
       "month": "2026-06",
       "income": 554805,
       "expense": 516018,
-      "cumulative": -529
+      "cumulative": -529,
+      "expenseForecast": null,
+      "incomeForecast": null,
+      "expenseFinal": 516018,
+      "incomeFinal": 554805,
+      "balance": 38787,
+      "balanceForecast": null,
+      "balanceFinal": 38787,
+      "expenseDown": -516018,
+      "incomeUp": 554805,
+      "cumulativeFinal": 364471,
+      "balancePrior": 8600,
+      "cumulativePrior": 9800
     },
     {
       "month": "2026-07",
       "income": 531244,
       "expense": 476941,
-      "cumulative": 53774
+      "cumulative": 53774,
+      "expenseForecast": null,
+      "incomeForecast": null,
+      "expenseFinal": 476941,
+      "incomeFinal": 531244,
+      "balance": 54303,
+      "balanceForecast": null,
+      "balanceFinal": 54303,
+      "expenseDown": -476941,
+      "incomeUp": 531244,
+      "cumulativeFinal": 418774,
+      "balancePrior": 8600,
+      "cumulativePrior": 9800
     },
     {
       "month": "2026-08",
       "income": 517694,
       "expense": 454469,
-      "cumulative": 116999
+      "cumulative": 116999,
+      "expenseForecast": null,
+      "incomeForecast": null,
+      "expenseFinal": 454469,
+      "incomeFinal": 517694,
+      "balance": 63225,
+      "balanceForecast": null,
+      "balanceFinal": 63225,
+      "expenseDown": -454469,
+      "incomeUp": 517694,
+      "cumulativeFinal": 481999,
+      "balancePrior": 8600,
+      "cumulativePrior": 9800
     },
     {
       "month": "2026-09",
       "income": 456132,
       "expense": 352365,
-      "cumulative": 220766
+      "cumulative": 220766,
+      "expenseForecast": null,
+      "incomeForecast": null,
+      "expenseFinal": 352365,
+      "incomeFinal": 456132,
+      "balance": 103767,
+      "balanceForecast": null,
+      "balanceFinal": 103767,
+      "expenseDown": -352365,
+      "incomeUp": 456132,
+      "cumulativeFinal": 585766,
+      "balancePrior": 8600,
+      "cumulativePrior": 9800
     },
     {
       "month": "2026-10",
       "income": 535157,
       "expense": 483430,
-      "cumulative": 272493
+      "cumulative": 272493,
+      "expenseForecast": null,
+      "incomeForecast": null,
+      "expenseFinal": 483430,
+      "incomeFinal": 535157,
+      "balance": 51727,
+      "balanceForecast": null,
+      "balanceFinal": 51727,
+      "expenseDown": -483430,
+      "incomeUp": 535157,
+      "cumulativeFinal": 637493,
+      "balancePrior": 8600,
+      "cumulativePrior": 9800
     },
     {
       "month": "2026-11",
       "income": 548055,
       "expense": 504824,
-      "cumulative": 315724
+      "cumulative": 315724,
+      "expenseForecast": null,
+      "incomeForecast": null,
+      "expenseFinal": 504824,
+      "incomeFinal": 548055,
+      "balance": 43231,
+      "balanceForecast": null,
+      "balanceFinal": 43231,
+      "expenseDown": -504824,
+      "incomeUp": 548055,
+      "cumulativeFinal": 680724,
+      "balancePrior": 8600,
+      "cumulativePrior": 9800
     },
     {
       "month": "2026-12",
       "incomeForecast": 530000,
-      "expenseForecast": 464000
+      "expenseForecast": 464000,
+      "expense": null,
+      "income": null,
+      "cumulative": null,
+      "expenseFinal": 464000,
+      "incomeFinal": 530000,
+      "balance": null,
+      "balanceForecast": 66000,
+      "balanceFinal": 66000,
+      "expenseDown": -464000,
+      "incomeUp": 530000,
+      "cumulativeFinal": 746724,
+      "balancePrior": 8600,
+      "cumulativePrior": 9800
     }
-  ]
+  ],
+  "closedMonth": "2026-11",
+  "expenseRank": [
+    {
+      "label": "架空支出分類1",
+      "amount": 481000
+    },
+    {
+      "label": "架空支出分類2",
+      "amount": 462000
+    },
+    {
+      "label": "架空支出分類3",
+      "amount": 443000
+    },
+    {
+      "label": "架空支出分類4",
+      "amount": 424000
+    },
+    {
+      "label": "架空支出分類5",
+      "amount": 405000
+    },
+    {
+      "label": "架空支出分類6",
+      "amount": 386000
+    },
+    {
+      "label": "架空支出分類7",
+      "amount": 367000
+    },
+    {
+      "label": "架空支出分類8",
+      "amount": 348000
+    },
+    {
+      "label": "架空支出分類9",
+      "amount": 329000
+    },
+    {
+      "label": "架空支出分類10",
+      "amount": 310000
+    },
+    {
+      "label": "架空支出分類11",
+      "amount": 291000
+    },
+    {
+      "label": "架空支出分類12",
+      "amount": 272000
+    },
+    {
+      "label": "架空支出分類13",
+      "amount": 253000
+    },
+    {
+      "label": "架空支出分類14",
+      "amount": 234000
+    },
+    {
+      "label": "架空支出分類15",
+      "amount": 215000
+    },
+    {
+      "label": "架空支出分類16",
+      "amount": 196000
+    },
+    {
+      "label": "架空支出分類17",
+      "amount": 177000
+    },
+    {
+      "label": "架空支出分類18",
+      "amount": 158000
+    }
+  ],
+  "incomeRank": [
+    {
+      "label": "架空収入分類1",
+      "amount": 760000
+    },
+    {
+      "label": "架空収入分類2",
+      "amount": 720000
+    },
+    {
+      "label": "架空収入分類3",
+      "amount": 680000
+    },
+    {
+      "label": "架空収入分類4",
+      "amount": 640000
+    },
+    {
+      "label": "架空収入分類5",
+      "amount": 600000
+    },
+    {
+      "label": "架空収入分類6",
+      "amount": 560000
+    },
+    {
+      "label": "架空収入分類7",
+      "amount": 520000
+    },
+    {
+      "label": "架空収入分類8",
+      "amount": 480000
+    },
+    {
+      "label": "架空収入分類9",
+      "amount": 440000
+    },
+    {
+      "label": "架空収入分類10",
+      "amount": 400000
+    },
+    {
+      "label": "架空収入分類11",
+      "amount": 360000
+    }
+  ],
+  "outlook": {
+    "expense": 3640000,
+    "income": 4200000,
+    "balance": 560000
+  }
 }

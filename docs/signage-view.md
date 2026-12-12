@@ -16,7 +16,7 @@
 
 ```js
 SignageView.load({
-  view: VIEW_NAME, legacyUrl: LEGACY_LOOKER_URL,
+  view: VIEW_NAME,
   validate: data => Boolean(data && Number.isFinite(data.value)),
   render(data, meta) {
     value.textContent = String(data.value);
@@ -27,8 +27,11 @@ SignageView.load({
 ```
 
 - `view` ごとのキャッシュは既定7日、再取得は既定5分。`cacheKey`、`maxCacheAgeMs`、`refreshMs` で調整できる。保存済み応答の `generatedAt` と実時刻で期限を判定し、取得の成否にかかわらず読み込み時に期限切れの保存値を削除する。
-- `?target=canary` または `target: 'canary'` で canary を使う。認証・設定の失敗時は旧 Looker、その他の失敗時は有効なキャッシュを優先する。
+- `?target=canary` または `target: 'canary'` で canary を使う。互換性のため、旧オプション `legacyUrl` を渡した呼び出しも受け付ける。表示先には使用しない。
+- 端末キーの未設定・形式不正（`device_key`）や認証拒否（`auth`）では、登録画面へのリンクを表示する。これらと設定・保存領域の障害（`configuration`）ではキャッシュの表示を禁止する。
+- 通信（`transport`）、タイムアウト（`timeout`）、データ元（`source`）、要求処理（`application`）、応答形式（`invalid_data`）の失敗時は、有効なキャッシュとその取得日時を表示する。有効なキャッシュがない場合は共通のエラー画面で理由コードと次回の再試行時刻（日本時間）を表示する。表示する理由コードはクライアントで定義した固定値のみ。
 - HTML と同じディレクトリに合成データの `fixture.json` を置く。内容は応答の `data` と同じ形にする。fixture モードでは `?fixture=1&now=2026-12-12` で JST の日付を固定できる。時刻指定にはオフセット付き ISO 形式を使う。
+- fixture モードは手動で再読み込みする。取得に失敗した場合は `fixture`、検証に失敗した場合は `invalid_data` を表示する。
 - `SignageView.h(tag, attrs, ...children)` は文字列・数値をテキストノードにする。属性には画面の固定値を使う。
 - `SignageChart.line(host, {labels, series, unit})` と `SignageChart.columns(host, {labels, series, unit, stacked})` は `series: [{name, values}]` を最大8系列受け取る。描画時の欠測は `null`、凡例の値は各系列の直近の有効値。
 - `line` の `endLabels: true` は、各系列の最後の有効点から系列名へ引き出し線を引き、通常の凡例の代わりに表示する。全点が欠測の系列には末端ラベルを描かない。
