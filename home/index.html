@@ -13,6 +13,10 @@
 <body>
   <main class="sv-board home-board">
     <div class="sv-content home-content" id="content" hidden>
+      <section class="home-panel weather-panel" aria-label="天気">
+        <ul class="weather" id="weather" aria-label="4地点の天気"></ul>
+        <div class="weather-update" id="weather-update"></div>
+      </section>
       <section id="schedule" class="home-panel schedule" aria-labelledby="schedule-title">
         <div class="schedule-heading">
           <h2 id="schedule-title">予定</h2>
@@ -29,10 +33,6 @@
           <h3 id="school-title">学校</h3>
           <div class="school-days" id="school-days"></div>
         </section>
-      </section>
-      <section class="home-panel weather-panel" aria-labelledby="weather-title">
-        <h2 id="weather-title">天気</h2>
-        <ul class="weather" id="weather" aria-label="4地点の天気"></ul>
       </section>
       <section class="home-panel life-panel" aria-labelledby="life-title">
         <h2 id="life-title">くらし</h2>

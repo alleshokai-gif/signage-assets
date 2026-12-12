@@ -43,7 +43,8 @@
         const from = stacked ? totals[direction] : 0;
         const to = from + value;
         totals[direction] = to;
-        return [{from,to,index,color:item.color,value,label:item.label}];
+        return [{from,to,index,color:item.color,value,label:item.label,
+          opacity:item.opacities?.[i], caption:item.captions?.[i]}];
       });
     });
   }
@@ -71,7 +72,13 @@
       const cx = x(index);
       const cy = y(value);
       points.push((Number.isFinite(values[index - 1]) ? 'L' : 'M') + cx + ',' + cy);
-      const point = svg(parent, 'circle', {cx,cy,r:series.radius || 3,fill:series.color});
+      const attributes = {cx,cy,r:series.radius || 3,fill:series.color};
+      if (series.hollow) {
+        attributes.fill = 'var(--sv-background)';
+        attributes.stroke = series.color;
+        attributes['stroke-width'] = 2;
+      }
+      const point = svg(parent, 'circle', attributes);
       svg(point, 'title', {}, labels[index] + ' / ' + series.label + ' / ' + format(value));
     });
     if (points.length) svg(parent, 'path', {d:points.join(' '),stroke:series.color,
@@ -106,17 +113,18 @@
   function plot(host, options) {
     const {
       title, labels, bars = [], lines = [], steps, stacked = false, unit = '', rightUnit,
-      short = labels, compact = false, format = axisFormat.format, scaleBy = 1, allLabels = false,
-      axisSize, tight = false, maxBarSlot = 116, overview = false, highlight, gapSlots = []
+      short = labels, narrowLabels, compact = false, format = axisFormat.format, scaleBy = 1, allLabels = false,
+      axisSize, tight = false, maxBarSlot = 116, overview = false, highlight, gapSlots = [], gapLabel
     } = options;
     const n = labels.length;
     const width = host.clientWidth;
     const height = host.clientHeight;
     if (!width || !height || !n) return;
     host.replaceChildren();
-    const fontSize = axisSize || Math.max(17, Math.min(24, (window.innerWidth || 1280) * 0.0126));
+    const fontSize = axisSize || (narrowLabels && width < 430 ? 14 :
+      Math.max(17, Math.min(24, (window.innerWidth || 1280) * 0.0126)));
     const attributes = {viewBox:'0 0 ' + width + ' ' + height, class:'finance-svg sv-chart',role:'img','aria-label':title};
-    if (axisSize) attributes.style = 'font-size:' + fontSize + 'px';
+    if (axisSize || narrowLabels) attributes.style = 'font-size:' + fontSize + 'px';
     const root = svg(host, 'svg', attributes);
     const textWidth = label => Array.from(label).reduce((total, ch) =>
       total + (/^[\x20-\x7e]$/.test(ch) ? 0.62 : 1) * fontSize, 0);
@@ -147,6 +155,10 @@
       svg(root,'rect',{x:edge,y:top,width:band,height:bottom-top,fill:rule});
       svg(root,'line',{x1:edge,x2:edge+band,y1:bottom,y2:top,stroke:muted,
         'stroke-opacity':0.45,'stroke-dasharray':'4 3'});
+      if (gapLabel) {
+        const label = svg(root,'text',{x:x(gap),y:top + fontSize + 2,'text-anchor':'middle',fill:muted},gapLabel);
+        svg(label,'title',{},labels[gap] + ' / 欠測');
+      }
     }
     svg(root,'text',{x:left - 7,y:fontSize + 7,'text-anchor':'end'},unit);
     for (const tick of axis.ticks) {
@@ -168,8 +180,9 @@
       for (const bar of month) {
         const at = x(i) - slot / 2 + (stacked ? 0 : bar.index * barWidth);
         const rect = svg(root, 'rect', {x:at + 0.5, y:y(Math.max(bar.to,bar.from)),
-          width:Math.max(1, barWidth - 1), height:Math.max(1, Math.abs(y(bar.to)-y(bar.from))),fill:bar.color});
-        svg(rect,'title',{},labels[i] + ' / ' + bar.label + ' / ' + format(bar.value));
+          width:Math.max(1, barWidth - 1), height:Math.max(1, Math.abs(y(bar.to)-y(bar.from))),fill:bar.color,
+          'fill-opacity':bar.opacity ?? 1});
+        svg(rect,'title',{},labels[i] + ' / ' + (bar.caption || bar.label) + ' / ' + format(bar.value));
         if (steps && segments[i + 1]?.length) svg(root, 'line', {
           x1:at + barWidth,x2:at + band,y1:y(bar.to),y2:y(bar.to),stroke:muted,'stroke-dasharray':'4 3'
         });
@@ -186,8 +199,9 @@
       svg(root,'circle',{cx:at,cy:y(value),r:3,fill:ink});
       svg(root,'text',{x:labelX,y:fontSize + 6,fill:ink,'font-weight':650},text);
     }
-    const stride = Math.max(1, Math.ceil((Math.max(...short.map(textWidth)) + (compact ? 9 : 14)) / band));
-    short.forEach((label,i) => {
+    const axisLabels = narrowLabels && Math.max(...short.map(textWidth)) > band ? narrowLabels : short;
+    const stride = Math.max(1, Math.ceil((Math.max(...axisLabels.map(textWidth)) + (compact ? 9 : 14)) / band));
+    axisLabels.forEach((label,i) => {
       if (label && (allLabels || i === n - 1 || (i % stride === 0 && n - 1 - i >= stride))) {
         const alignStart = tight && allLabels && i === 0 && textWidth(label) > band;
         svg(root,'text',{x:alignStart ? left : x(i),y:height - Math.ceil(fontSize * 0.43 + 5),

@@ -1,37 +1,43 @@
 .temp-content {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
-  gap: clamp(9px, 1.55vh, 20px);
-  padding: clamp(14px, 2vh, 28px) var(--sv-gutter);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(9px, 1.35vh, 18px);
+  padding: clamp(10px, 1.35vh, 18px) var(--sv-gutter);
 }
 
 .temp-rooms {
   margin: 0;
   padding: 0;
-  gap: 0;
+  gap: clamp(4px, .55vw, 10px);
   list-style: none;
-  background: var(--sv-surface);
-  border-block: 1px solid var(--sv-rule);
 }
 
 .temp-room {
   min-width: 0;
-  padding: .52em .5em;
+  padding: .32em .48em;
+  background: var(--sv-surface);
+  border: 1px solid var(--sv-rule);
+  border-top: 3px solid var(--sv-rule);
+  border-radius: 4px;
 }
 
-.temp-room + .temp-room { border-inline-start: 1px solid var(--sv-rule); }
+.temp-room-focus {
+  background: #edf3f9;
+  border-top-color: var(--temp-series-color);
+}
 .temp-room h2, .temp-period h2, .temp-plots h3 { font-size: 1em; margin: 0; }
 .temp-room h2 { overflow-wrap: anywhere; }
-.temp-room p { margin: .18em 0 0; }
-.temp-room .temp-value { margin: .12em 0; line-height: 1.15; }
-.temp-value strong { font-size: clamp(28px, 3.05vw, 60px); }
-.temp-value small { font-size: 1em; }
-.temp-meta, .temp-period span, .temp-period p { color: var(--sv-muted); }
-.temp-meta, .temp-stats { font-size: clamp(17px, 1.28vw, 24px); }
-.temp-stats { white-space: nowrap; }
+.temp-room p { margin: .1em 0 0; }
+.temp-room .temp-value { margin: .07em 0; line-height: 1.1; }
+.temp-value strong { font-size: clamp(26px, 2.45vw, 47px); }
+.temp-room-focus .temp-value strong { font-size: clamp(29px, 2.75vw, 53px); }
+.temp-value small { font-size: .8em; }
+.temp-meta, .temp-period h2 span, .temp-period p, .temp-plot-heading p { color: var(--sv-muted); }
+.temp-meta, .temp-stats { font-size: clamp(15px, 1.12vw, 22px); }
+.temp-stats, .temp-range { white-space: nowrap; }
 .temp-range span { display: block; }
 .temp-stale, .temp-stale .temp-meta { color: var(--sv-missing); }
-.temp-badge { padding: .08em .24em; border-radius: .2em; }
+.temp-badge { padding: .03em .12em; border-radius: .2em; }
 .temp-hot { color: var(--sv-warning); background: #fff0ee; }
 .temp-cold { color: var(--sv-saturday); background: #e9f2fc; }
 .temp-stale .temp-badge { color: var(--sv-missing); background: var(--sv-rule); }
@@ -43,53 +49,70 @@
 }
 
 .temp-period {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   gap: 1em;
   align-items: baseline;
-  padding-bottom: .55em;
+  padding-bottom: .36em;
   border-bottom: 1px solid var(--sv-rule);
 }
 
+.temp-period h2 span { margin-left: .5em; font-size: .85em; font-weight: 400; }
 .temp-period p { margin: 0; }
-.temp-plots { --sv-left: 1.6fr; --sv-right: 1fr; gap: 0; }
-.temp-plots section { padding: .65em .7em 0 0; }
-.temp-plots section + section { border-left: 1px solid var(--sv-rule); padding: .65em 0 0 .9em; }
+.temp-legend {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .3em 1.25em;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-weight: 700;
+}
+.temp-legend li { white-space: nowrap; }
+.temp-swatch {
+  display: inline-block;
+  width: 1.65em;
+  margin-right: .38em;
+  border-top: 3px solid var(--temp-series-color);
+  vertical-align: .24em;
+}
+.temp-legend li + li .temp-swatch { border-top-style: dashed; }
+.temp-plots { display: grid; grid-template-rows: minmax(0, 2fr) minmax(0, 1fr); }
+.temp-plots section { padding-top: .45em; }
+.temp-plots section + section { border-top: 1px solid var(--sv-rule); }
+.temp-plot-heading { display: flex; justify-content: space-between; align-items: baseline; gap: .7em; }
+.temp-plot-heading p { margin: 0; font-size: .85em; }
+.temp-primary h3 { font-size: 1.12em; }
 .temp-plot { position: relative; min-height: 0; }
 .temp-plot .sv-chart { position: absolute; inset: 0; }
+.temp-plot .sv-chart > .temp-native-legend { display: none; }
 .temp-plot .sv-chart text {
   transform: scaleY(var(--temp-text-scale, 1));
   transform-box: fill-box;
-  transform-origin: center bottom;
+  transform-origin: center;
 }
-.temp-plot .sv-chart text[text-anchor="start"] { font-weight: 700; transform-origin: center; }
-.temp-plot .sv-chart g path { vector-effect: non-scaling-stroke; }
-.temp-plot .sv-chart line[stroke-dasharray="2 2"] { vector-effect: non-scaling-stroke; stroke-width: 1.2px; }
-.temp-room .temp-swatch { width: .68em; height: .38em; display: inline-block; margin-right: .35em; vertical-align: .14em; }
+.temp-plot .sv-chart g path { vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.temp-temperature .sv-chart g path { stroke-width: 3.25px; }
 .sv-header h1, .sv-status { font-size: clamp(17px, 1.15vw, 22px); }
 
-.temp-aircon, .temp-context {
+.temp-aircon {
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: .65em;
-  padding: .45em .6em;
+  padding: .38em .6em;
   background: var(--sv-surface);
   font-size: clamp(16px, 1.15vw, 22px);
 }
-.temp-aircon { grid-template-columns: auto minmax(0, 1fr); }
-.temp-aircon ul, .temp-weather {
+.temp-aircon ul {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: .85em;
+  gap: .55em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.temp-aircon ul { margin: 0; padding: 0; list-style: none; }
-.temp-aircon li { padding-left: .65em; border-left: 1px solid var(--sv-rule); }
-.temp-aircon h2, .temp-context h2, .temp-context p, .temp-context dl, .temp-context dd { margin: 0; }
-.temp-aircon h2, .temp-context h2 { font-size: 1em; }
-.temp-aircon h2 span, .temp-aircon small, .temp-context small { display: block; color: var(--sv-muted); font-size: .95em; }
-.temp-context { grid-template-columns: auto minmax(0, 4fr) minmax(0, 1.32fr); align-items: start; }
-.temp-context dl { padding-left: .65em; border-left: 1px solid var(--sv-rule); }
-.temp-context dt { font-weight: 700; }
-.temp-context dd { overflow-wrap: anywhere; }
-.temp-weather { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.temp-garbage > div + div { margin-top: .18em; }
+.temp-aircon li { padding-left: .55em; border-left: 1px solid var(--sv-rule); }
+.temp-aircon h2 { margin: 0; font-size: 1em; }
+.temp-aircon small { display: block; color: var(--sv-muted); font-size: .94em; }
