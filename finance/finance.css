@@ -1,0 +1,99 @@
+.finance-board .sv-content {
+  display: flex;
+  flex-direction: column;
+  padding: .8rem var(--sv-gutter) 1rem;
+  gap: .65rem;
+  font-size: clamp(17px, 1.25vw, 24px);
+}
+
+.finance-board .sv-header h1 { font-size: clamp(17px, 1.35vw, 25px); }
+.finance-board .sv-status { font-size: clamp(15px, 1.1vw, 20px); }
+
+.finance-board h2 {
+  font-size: 1.1em;
+  margin: 0;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.finance-panel {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: .3rem;
+}
+
+.finance-board .sv-content > .finance-panel:has(.finance-plot),
+.finance-split, .finance-grid { flex: 1; min-height: 0; }
+
+.finance-summary {
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+  padding-bottom: .55rem;
+  border-bottom: 1px solid var(--sv-rule);
+}
+
+.finance-kpis { --sv-kpi-count: 4; }
+.finance-kpis .sv-kpi-value {
+  font-size: clamp(24px, 2.45vw, 46px);
+  line-height: 1.2;
+}
+.finance-kpis > div { min-width: 0; }
+.finance-kpis > div:first-child .sv-kpi-value { overflow-wrap: anywhere; }
+.finance-kpi-label, .finance-comment { color: var(--sv-muted); }
+.finance-comment { margin: 0; }
+.finance-cf-kpis { --sv-kpi-count: 3; }
+.finance-two-kpis { --sv-kpi-count: 2; }
+
+.finance-plot { flex: 1; min-width: 0; min-height: 0; position: relative; }
+.finance-plot > svg { position: absolute; inset: 0; }
+.finance-svg { fill: var(--sv-muted); font-size: clamp(17px, 1.26vw, 24px); }
+.finance-legend { display: flex; flex-wrap: wrap; column-gap: 1.25em; row-gap: .16em; }
+.finance-legend span { display: inline-flex; align-items: center; gap: .38em; }
+.finance-legend i { width: .95em; height: .64em; background: var(--legend-color); }
+.finance-legend i.line, .finance-legend i.dashed {
+  height: 0;
+  background: transparent;
+  border-top: 3px solid var(--legend-color);
+}
+.finance-legend i.dashed { border-top-style: dashed; }
+
+.finance-grid { display: grid; gap: .6rem 1rem; grid-auto-rows: minmax(0,1fr); }
+.finance-grid .finance-panel { padding-top: .25rem; border-top: 1px solid var(--sv-rule); }
+.finance-multiples { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.finance-multiples h2 { font-size: 1em; }
+.finance-utility-grid { grid-template-columns: repeat(var(--utility-count),minmax(0,1fr)); }
+.finance-subhead { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+
+.finance-board .sv-table { line-height: 1.2; }
+.finance-board .sv-table :is(th,td) { padding: .28em .5em; }
+.finance-board .numeric { text-align: right; }
+
+[data-finance-view="finance_cashflow"] .finance-split { --sv-left: 1.5fr; }
+[data-finance-view="finance_pickup"] .finance-table th:first-child { width: 30%; }
+[data-finance-view="finance_pickup"] .finance-table th:last-child { width: 17%; }
+[data-finance-view="finance_pickup"] .finance-table td { padding-block: .9em; }
+[data-finance-view="finance_spend_rank"] .finance-table th:first-child { width: 8%; }
+[data-finance-view="finance_spend_rank"] .finance-table th:nth-child(2) { width: 32%; }
+[data-finance-view="finance_vendor_rank"] .finance-split { --sv-left: 1.15fr; }
+[data-finance-view="finance_vendor_rank"] .finance-table th:first-child { width: 10%; }
+[data-finance-view="finance_vendor_rank"] .finance-table th:last-child { width: 25%; }
+[data-finance-view="finance_vendor_rank"] .finance-panel + .finance-panel td { padding-block: .62em; }
+.finance-rank-label { position: relative; isolation: isolate; padding: 0 .25em; }
+.finance-rank-bar {
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 0;
+  width: var(--rank-share);
+  background: color-mix(in srgb, var(--rank-color), white 83%);
+  border-inline-start: 2px solid var(--rank-color);
+}
+[data-finance-view="finance_spend_rank"] td,
+[data-finance-view="finance_vendor_rank"] td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.finance-rank-label > span:last-child { display: block; overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 900px) {
+  .finance-multiples { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}

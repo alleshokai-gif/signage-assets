@@ -1,0 +1,442 @@
+{
+  "year": 2026,
+  "months": [
+    "2026-01",
+    "2026-02",
+    "2026-03",
+    "2026-04",
+    "2026-05",
+    "2026-06",
+    "2026-07",
+    "2026-08",
+    "2026-09",
+    "2026-10",
+    "2026-11",
+    "2026-12"
+  ],
+  "series": [
+    {
+      "category": "固定費 / 住居",
+      "points": [
+        {
+          "actual": 171275,
+          "prior": 161712
+        },
+        {
+          "actual": 172348,
+          "prior": 164986
+        },
+        {
+          "actual": 175867,
+          "prior": 107941
+        },
+        {
+          "actual": 121729,
+          "prior": 104116
+        },
+        {
+          "actual": 132956,
+          "prior": 176858
+        },
+        {
+          "actual": 186601,
+          "prior": 155520
+        },
+        {
+          "actual": 167896,
+          "prior": 147048
+        },
+        {
+          "actual": 157139,
+          "prior": 84964
+        },
+        {
+          "actual": 108264,
+          "prior": 149070
+        },
+        {
+          "actual": 171002,
+          "prior": 175212
+        },
+        {
+          "actual": 181243,
+          "prior": 146546
+        },
+        {
+          "prior": 118521,
+          "actual": null
+        }
+      ]
+    },
+    {
+      "category": "食費 / 食料品",
+      "points": [
+        {
+          "actual": 134647,
+          "prior": 128896
+        },
+        {
+          "actual": 137397,
+          "prior": 84329
+        },
+        {
+          "actual": 95101,
+          "prior": 81341
+        },
+        {
+          "actual": 103872,
+          "prior": 138171
+        },
+        {
+          "actual": 145782,
+          "prior": 121501
+        },
+        {
+          "actual": 131169,
+          "prior": 114882
+        },
+        {
+          "actual": 122765,
+          "prior": 66378
+        },
+        {
+          "actual": 84582,
+          "prior": 116461
+        },
+        {
+          "actual": 133596,
+          "prior": 136885
+        },
+        {
+          "actual": 141596,
+          "prior": 114489
+        },
+        {
+          "actual": 125649,
+          "prior": 92595
+        },
+        {
+          "prior": 76477,
+          "actual": null
+        }
+      ]
+    },
+    {
+      "category": "交通費 / 鉄道",
+      "points": [
+        {
+          "actual": 112736,
+          "prior": 69193
+        },
+        {
+          "actual": 78031,
+          "prior": 66741
+        },
+        {
+          "actual": 85229,
+          "prior": 113371
+        },
+        {
+          "actual": 119616,
+          "prior": 99693
+        },
+        {
+          "actual": 107626,
+          "prior": 94262
+        },
+        {
+          "actual": 100730,
+          "prior": 54464
+        },
+        {
+          "actual": 69400,
+          "prior": 95558
+        },
+        {
+          "actual": 109617,
+          "prior": 112315
+        },
+        {
+          "actual": 116181,
+          "prior": 93940
+        },
+        {
+          "actual": 103096,
+          "prior": 75975
+        },
+        {
+          "actual": 84516,
+          "prior": 62750
+        },
+        {
+          "prior": 118759,
+          "actual": null
+        }
+      ]
+    },
+    {
+      "category": "教育費 / 学習",
+      "points": [
+        {
+          "actual": 66157,
+          "prior": 56585
+        },
+        {
+          "actual": 72259,
+          "prior": 96118
+        },
+        {
+          "actual": 101413,
+          "prior": 84522
+        },
+        {
+          "actual": 91248,
+          "prior": 79917
+        },
+        {
+          "actual": 85402,
+          "prior": 46176
+        },
+        {
+          "actual": 58839,
+          "prior": 81016
+        },
+        {
+          "actual": 92936,
+          "prior": 95224
+        },
+        {
+          "actual": 98501,
+          "prior": 79644
+        },
+        {
+          "actual": 87408,
+          "prior": 64413
+        },
+        {
+          "actual": 71655,
+          "prior": 53201
+        },
+        {
+          "actual": 68537,
+          "prior": 100687
+        },
+        {
+          "prior": 83903,
+          "actual": null
+        }
+      ]
+    },
+    {
+      "category": "日用品 / 消耗品",
+      "points": [
+        {
+          "actual": 62715,
+          "prior": 83423
+        },
+        {
+          "actual": 88019,
+          "prior": 73358
+        },
+        {
+          "actual": 79196,
+          "prior": 69362
+        },
+        {
+          "actual": 74122,
+          "prior": 40077
+        },
+        {
+          "actual": 51068,
+          "prior": 70316
+        },
+        {
+          "actual": 80661,
+          "prior": 82647
+        },
+        {
+          "actual": 85492,
+          "prior": 69125
+        },
+        {
+          "actual": 75863,
+          "prior": 55906
+        },
+        {
+          "actual": 62191,
+          "prior": 46175
+        },
+        {
+          "actual": 59485,
+          "prior": 87388
+        },
+        {
+          "actual": 92503,
+          "prior": 72821
+        },
+        {
+          "prior": 63947,
+          "actual": null
+        }
+      ]
+    },
+    {
+      "category": "光熱費 / 電気",
+      "points": [
+        {
+          "actual": 77750,
+          "prior": 64800
+        },
+        {
+          "actual": 69956,
+          "prior": 61270
+        },
+        {
+          "actual": 65474,
+          "prior": 35402
+        },
+        {
+          "actual": 45110,
+          "prior": 62112
+        },
+        {
+          "prior": 73005
+        },
+        {
+          "actual": 75517,
+          "prior": 61060
+        },
+        {
+          "actual": 67012,
+          "prior": 49383
+        },
+        {
+          "actual": 54935,
+          "prior": 40787
+        },
+        {
+          "actual": 52545,
+          "prior": 77193
+        },
+        {
+          "actual": 81711,
+          "prior": 64325
+        },
+        {
+          "actual": 68034,
+          "prior": 56486
+        },
+        {
+          "prior": 40586,
+          "actual": null
+        }
+      ]
+    },
+    {
+      "category": "通信費 / 回線",
+      "points": [
+        {
+          "actual": 62648,
+          "prior": 54869
+        },
+        {
+          "actual": 58634,
+          "prior": 31703
+        },
+        {
+          "actual": 40397,
+          "prior": 55623
+        },
+        {
+          "actual": 63807,
+          "prior": 65378
+        },
+        {
+          "actual": 67628,
+          "prior": 54681
+        },
+        {
+          "actual": 60011,
+          "prior": 44224
+        },
+        {
+          "actual": 49196,
+          "prior": 36526
+        },
+        {
+          "actual": 47055,
+          "prior": 69129
+        },
+        {
+          "actual": 73175,
+          "prior": 57605
+        },
+        {
+          "actual": 60927,
+          "prior": 50585
+        },
+        {
+          "actual": 56228,
+          "prior": 36346
+        },
+        {
+          "prior": 52251,
+          "actual": null
+        }
+      ]
+    },
+    {
+      "category": "娯楽費 / レジャー",
+      "points": [
+        {
+          "actual": 53088,
+          "prior": 28704
+        },
+        {
+          "actual": 36576,
+          "prior": 50362
+        },
+        {
+          "actual": 57771,
+          "prior": 59193
+        },
+        {
+          "actual": 61231,
+          "prior": 49509
+        },
+        {
+          "actual": 54335,
+          "prior": 40041
+        },
+        {
+          "actual": 44543,
+          "prior": 33071
+        },
+        {
+          "actual": 42604,
+          "prior": 62589
+        },
+        {
+          "actual": 66253,
+          "prior": 52156
+        },
+        {
+          "actual": 55163,
+          "prior": 45800
+        },
+        {
+          "actual": 50909,
+          "prior": 32908
+        },
+        {
+          "actual": 39554,
+          "prior": 47308
+        },
+        {
+          "prior": 63989,
+          "actual": null
+        }
+      ]
+    }
+  ]
+}

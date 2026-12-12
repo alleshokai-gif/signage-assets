@@ -1,0 +1,68 @@
+.temp-content {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(20px, 3vh, 36px);
+  padding: clamp(14px, 2vh, 28px) var(--sv-gutter);
+}
+
+.temp-rooms {
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  list-style: none;
+  background: var(--sv-surface);
+  border-block: 1px solid var(--sv-rule);
+}
+
+.temp-room {
+  min-width: 0;
+  padding: .75em .6em;
+}
+
+.temp-room + .temp-room { border-inline-start: 1px solid var(--sv-rule); }
+.temp-room h2, .temp-period h2, .temp-plots h3 { font-size: 1em; margin: 0; }
+.temp-room h2 { overflow-wrap: anywhere; }
+.temp-room p { margin: .18em 0 0; }
+.temp-room .temp-value { margin: .12em 0; line-height: 1.15; }
+.temp-value strong { font-size: clamp(28px, 3.05vw, 60px); }
+.temp-value small { font-size: 1em; }
+.temp-meta, .temp-period span, .temp-period p { color: var(--sv-muted); }
+.temp-meta, .temp-stats { font-size: clamp(17px, 1.28vw, 24px); }
+.temp-stats { white-space: nowrap; }
+.temp-range span { display: block; }
+.temp-stale, .temp-stale .temp-meta { color: var(--sv-missing); }
+.temp-badge { padding: .08em .24em; border-radius: .2em; }
+.temp-hot { color: var(--sv-warning); background: #fff0ee; }
+.temp-cold { color: var(--sv-saturday); background: #e9f2fc; }
+.temp-stale .temp-badge { color: var(--sv-missing); background: var(--sv-rule); }
+
+.temp-history, .temp-plots section {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.temp-period {
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
+  align-items: baseline;
+  padding-bottom: .55em;
+  border-bottom: 1px solid var(--sv-rule);
+}
+
+.temp-period p { margin: 0; }
+.temp-plots { --sv-left: 1.6fr; --sv-right: 1fr; gap: 0; }
+.temp-plots section { padding: .65em .7em 0 0; }
+.temp-plots section + section { border-left: 1px solid var(--sv-rule); padding: .65em 0 0 .9em; }
+.temp-plot { position: relative; min-height: 0; }
+.temp-plot .sv-chart { position: absolute; inset: 0; }
+.temp-plot .sv-chart text {
+  scale: 1 var(--temp-text-scale, 1);
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+.temp-plot .sv-chart text[text-anchor="start"] { font-weight: 700; }
+.temp-plot .sv-chart g path { vector-effect: non-scaling-stroke; }
+.temp-room .temp-swatch { width: .68em; height: .38em; display: inline-block; margin-right: .35em; vertical-align: .14em; }
+.sv-header h1, .sv-status { font-size: clamp(17px, 1.15vw, 22px); }

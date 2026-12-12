@@ -1,0 +1,85 @@
+{
+  "year": 2026,
+  "brief": {
+    "month": "2026-11",
+    "status": "黒字・改善傾向",
+    "risk": "🟢",
+    "comment": "今月は日用品の出費が落ち着き、予定していた積立額を確保できました。",
+    "income": 518400,
+    "expense": 413720,
+    "balance": 104680
+  },
+  "months": [
+    {
+      "month": "2026-01",
+      "income": 535500,
+      "expense": 484000,
+      "cumulative": -313500
+    },
+    {
+      "month": "2026-02",
+      "income": 536851,
+      "expense": 486241,
+      "cumulative": -262890
+    },
+    {
+      "month": "2026-03",
+      "income": 541285,
+      "expense": 493594,
+      "cumulative": -215199
+    },
+    {
+      "month": "2026-04",
+      "income": 473092,
+      "expense": 380494,
+      "cumulative": -122601
+    },
+    {
+      "month": "2026-05",
+      "income": 487234,
+      "expense": 403949,
+      "cumulative": -39316
+    },
+    {
+      "month": "2026-06",
+      "income": 554805,
+      "expense": 516018,
+      "cumulative": -529
+    },
+    {
+      "month": "2026-07",
+      "income": 531244,
+      "expense": 476941,
+      "cumulative": 53774
+    },
+    {
+      "month": "2026-08",
+      "income": 517694,
+      "expense": 454469,
+      "cumulative": 116999
+    },
+    {
+      "month": "2026-09",
+      "income": 456132,
+      "expense": 352365,
+      "cumulative": 220766
+    },
+    {
+      "month": "2026-10",
+      "income": 535157,
+      "expense": 483430,
+      "cumulative": 272493
+    },
+    {
+      "month": "2026-11",
+      "income": 548055,
+      "expense": 504824,
+      "cumulative": 315724
+    },
+    {
+      "month": "2026-12",
+      "incomeForecast": 530000,
+      "expenseForecast": 464000
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+.energy-content {
+  --energy-pv: var(--sv-caution);
+  --energy-pv-bar: #c08718;
+  --energy-use: var(--sv-ink);
+  --energy-buy: var(--sv-negative);
+  --energy-sell: var(--sv-positive);
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-rows: minmax(0, 1.04fr) minmax(0, 1fr);
+  gap: clamp(12px, 1.7vh, 22px) clamp(18px, 2vw, 36px);
+  padding: clamp(12px, 1.75vh, 22px) var(--sv-gutter);
+}
+
+.energy-content section {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.energy-hourly, .energy-daily { padding-inline-start: 1em; border-inline-start: 1px solid var(--sv-rule); }
+.energy-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .16em .5em;
+  border-bottom: 1px solid var(--sv-rule);
+  padding-bottom: .4em;
+}
+
+.energy-heading h2 { margin: 0; font-size: 1em; }
+.energy-time, .energy-source-status { color: var(--sv-muted); }
+.energy-time { white-space: nowrap; font-size: clamp(17px, 1.25vw, 24px); }
+.energy-time.sv-warning { color: var(--sv-warning); }
+
+.energy-flow-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: .45em;
+  align-items: center;
+  min-height: 0;
+  margin-top: auto;
+}
+
+.energy-source-status { margin: 1em 0 auto; }
+.energy-power {
+  background: var(--sv-surface);
+  border-block: 1px solid var(--sv-rule);
+  padding: .9em .3em;
+  text-align: center;
+}
+
+.energy-grid-branch { padding: .45em .2em .45em .45em; border-inline-start: 2px solid currentColor; }
+.energy-grid-branch + .energy-grid-branch { margin-top: .55em; }
+.energy-arrow { font-weight: 700; font-size: 1.35em; }
+.energy-watts { margin: 0; white-space: nowrap; }
+.energy-watts strong { font-size: clamp(24px, 2.55vw, 49px); }
+.energy-grid-branch .energy-watts strong { font-size: clamp(23px, 2.1vw, 40px); }
+.energy-watts small { font: inherit; }
+
+.energy-pv, .energy-table th.energy-pv { color: var(--energy-pv); }
+.energy-use, .energy-table th.energy-use { color: var(--energy-use); }
+.energy-buy, .energy-table th.energy-buy { color: var(--energy-buy); }
+.energy-sell, .energy-table th.energy-sell { color: var(--energy-sell); }
+.energy-legend { display: flex; gap: 1em; padding: 0; margin: .4em 0 0; list-style: none; }
+.energy-legend li { display: flex; gap: .35em; align-items: center; }
+.energy-legend li::before { content: ""; width: .9em; height: .56em; background: currentColor; }
+.energy-legend .energy-pv::before { background: var(--energy-pv-bar); }
+.energy-legend .energy-buy::before { height: 0; background: none; border-top: 2px dashed currentColor; }
+.energy-legend .energy-sell::before { height: 0; border-top: 2px solid currentColor; }
+
+.energy-chart { flex: 1; min-height: 0; display: grid; align-items: center; }
+.energy-chart svg { display: block; }
+.energy-hourly svg { font-size: 21px; }
+.energy-circuit-list {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  margin: .4em 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.energy-circuit-list li {
+  display: grid;
+  grid-template-columns: 3em minmax(0, 1fr) minmax(4ch, max-content);
+  gap: .65em;
+  align-items: center;
+  border-bottom: 1px solid var(--sv-rule);
+}
+
+.energy-circuit-list li > :last-child { text-align: end; width: 6ch; }
+.energy-circuit-track { position: relative; height: .48em; background: var(--sv-surface); }
+.energy-circuit-track > span { position: absolute; height: 100%; background: var(--energy-use); }
+.energy-table th, .energy-table td { text-align: right; white-space: nowrap; padding: .26em .4em; }
+.energy-table th:first-child, .energy-table td:first-child { text-align: left; }
+.energy-table td.is-missing { color: var(--sv-missing); }
+.sv-header h1, .sv-status { font-size: clamp(17px, 1.15vw, 22px); }

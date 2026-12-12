@@ -1,0 +1,60 @@
+{
+  "month": "2026-11",
+  "items": [
+    {
+      "kind": "monthly_story",
+      "category": "",
+      "amount": 43000,
+      "risk": "green"
+    },
+    {
+      "kind": "main_cause",
+      "category": "",
+      "risk": "yellow"
+    },
+    {
+      "kind": "one_time_factor",
+      "category": "交通費",
+      "amount": 46104,
+      "risk": "red"
+    },
+    {
+      "kind": "ongoing_risk",
+      "category": "教育費",
+      "risk": "green"
+    },
+    {
+      "kind": "not_main_cause",
+      "category": "日用品",
+      "amount": 17101,
+      "risk": "yellow"
+    },
+    {
+      "kind": "family_comment",
+      "category": "",
+      "risk": "red"
+    },
+    {
+      "kind": "monthly_story",
+      "category": "通信費",
+      "amount": 40716,
+      "risk": "green"
+    },
+    {
+      "kind": "main_cause",
+      "category": "保険料",
+      "risk": "yellow"
+    },
+    {
+      "kind": "one_time_factor",
+      "category": "住居費",
+      "amount": 412,
+      "risk": "red"
+    },
+    {
+      "kind": "ongoing_risk",
+      "category": "食費",
+      "risk": "green"
+    }
+  ]
+}

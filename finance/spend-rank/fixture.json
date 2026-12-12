@@ -1,0 +1,126 @@
+{
+  "year": 2026,
+  "month": "2026-11",
+  "items": [
+    {
+      "category": "住居費",
+      "amount": 155000,
+      "change": -20150,
+      "changeRate": -0.11504424778761062
+    },
+    {
+      "category": "食費",
+      "amount": 121094,
+      "change": -16780,
+      "changeRate": -0.12170532515195033
+    },
+    {
+      "category": "交通費",
+      "amount": 99359,
+      "change": -16561,
+      "changeRate": -0.14286576949620428
+    },
+    {
+      "category": "教育費",
+      "amount": 84239,
+      "change": 22387,
+      "changeRate": 0.36194464204876153
+    },
+    {
+      "category": "日用品",
+      "amount": 73113,
+      "change": 12874,
+      "changeRate": 0.21371536712096814
+    },
+    {
+      "category": "光熱費",
+      "amount": 64583,
+      "change": -16302,
+      "changeRate": -0.20154540396859738
+    },
+    {
+      "category": "通信費",
+      "amount": 57836,
+      "change": -5958,
+      "changeRate": -0.09339436310624824
+    },
+    {
+      "category": "保険料",
+      "amount": 52365,
+      "change": -895,
+      "changeRate": -0.016804355989485542
+    },
+    {
+      "category": "医療費",
+      "amount": 47840,
+      "change": 17859,
+      "changeRate": 0.5956772622661018
+    },
+    {
+      "category": "娯楽費",
+      "amount": 44034,
+      "change": -5629,
+      "changeRate": -0.11334393814308438
+    },
+    {
+      "category": "衣服・美容",
+      "amount": 40789,
+      "change": -8550,
+      "changeRate": -0.17329090577433673
+    },
+    {
+      "category": "家具・家電",
+      "amount": 37990,
+      "change": -1769,
+      "changeRate": -0.04449307075127644
+    },
+    {
+      "category": "交際費",
+      "amount": 35550,
+      "change": 6575,
+      "changeRate": 0.2269197584124245
+    },
+    {
+      "category": "書籍",
+      "amount": 33405,
+      "change": 7709,
+      "changeRate": 0.3000077833125778
+    },
+    {
+      "category": "旅行",
+      "amount": 31504,
+      "change": -10345,
+      "changeRate": -0.24719826041243517
+    },
+    {
+      "category": "スポーツ",
+      "amount": 29808,
+      "change": 29808,
+      "changeRate": null
+    },
+    {
+      "category": "定期サービス",
+      "amount": 28285,
+      "change": 974,
+      "changeRate": 0.03566328585551609
+    },
+    {
+      "category": "衛生用品",
+      "amount": 26910,
+      "change": 8151,
+      "changeRate": 0.43451143451143454
+    },
+    {
+      "category": "修繕費",
+      "amount": 25662,
+      "change": -1917,
+      "changeRate": -0.06950940933318829
+    },
+    {
+      "category": "その他",
+      "amount": 24525,
+      "change": -7435,
+      "changeRate": -0.23263454317897372
+    }
+  ]
+}
