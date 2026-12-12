@@ -66,7 +66,7 @@
       .map(text => Object.prototype.hasOwnProperty.call(signals, text) ? {signal: signals[text]} : {text});
   }
 
-  function createRemainingPager(list, indicator, section, focus) {
+  function createRemainingPager(board, list, indicator, section, focus) {
     let rows = [];
     let pages = [];
     let page = 0;
@@ -84,12 +84,15 @@
     }
 
     function advance() {
-      page = (page + 1) % pages.length;
-      showPage();
+      if (!board.hidden) {
+        page = (page + 1) % pages.length;
+        showPage();
+      }
       timer = window.setTimeout(advance, PAGE_INTERVAL_MS);
     }
 
     function fitPages() {
+      if (board.hidden) return;
       focus.hidden = !hasFocus;
       section.hidden = rows.length === 0;
       list.replaceChildren(...rows);
@@ -128,7 +131,7 @@
 
     window.addEventListener('resize', fitPages);
     window.document.addEventListener('touchstart', () => {
-      if (pages.length < 2) return;
+      if (board.hidden || pages.length < 2) return;
       window.clearTimeout(timer);
       timer = window.setTimeout(advance, TOUCH_PAUSE_MS);
     }, {passive: true});
@@ -143,12 +146,8 @@
   function render(data, meta) {
     const {h} = window.SignageView;
     const el = id => window.document.getElementById(id);
-    const {date, board, hub} = data;
+    const {board, hub} = data;
     const slots = new Map(board.map(row => [row.key, row]));
-    const displayDate = slots.get('date');
-    const weekday = new Date(date + 'T00:00:00Z').getUTCDay();
-    const dateClass = weekday === 0 || hasValue(slots.get('holiday')) ? 'sv-holiday'
-      : weekday === 6 ? 'sv-saturday' : '';
     const missing = () => h('span', {class: 'sv-missing'}, '—');
     const short = value => hasText(value) ? value : missing();
 
@@ -167,14 +166,12 @@
       const row = slots.get(key);
       if (!hasValue(row)) return null;
       const details = eventDetails(row, false);
-      return h('span', {class: 'date-tag ' + className}, row.title, ' ', row.value,
+      return h('span', {class: className}, row.title, ' ', row.value,
         details && h('small', {}, ' · ', details));
     };
-    el('date-line').replaceChildren(
-      h('time', {class: 'date ' + dateClass, datetime: date}, short(displayDate.value),
-        h('small', {}, displayDate.sub)),
-      h('div', {class: 'date-tags'}, tag('holiday', 'sv-holiday'), tag('allday', ''))
-    );
+    const dayEvents = [tag('holiday', 'sv-holiday'), tag('allday', '')].filter(Boolean);
+    el('day-events').replaceChildren(...dayEvents);
+    el('day-events').hidden = dayEvents.length === 0;
 
     const focus = el('focus');
     const hasFocus = focusSlots.some(([key]) => hasValue(slots.get(key)));
@@ -192,7 +189,7 @@
 
     const remaining = remainingRows(board);
     el('schedule-empty').hidden = hasFocus || remaining.length > 0 || hasValue(slots.get('allday'));
-    el('schedule').classList.toggle('has-remaining', remaining.length > 0);
+    el('schedule').classList.toggle('has-scheduled-events', hasFocus || remaining.length > 0);
     const remainingItems = remaining.map(row =>
       h('li', {class: 'remaining-row'}, h('span', {class: 'event-time'},
         short(timeRange(row) || (row.allDay ? '終日' : ''))),
@@ -201,9 +198,24 @@
 
     el('weather').replaceChildren(...places.map(([key, label]) => {
       const value = hub[key];
-      const startsWithLabel = hasText(value) && value.startsWith(label) && /^[\s：:]/.test(value.slice(label.length));
-      return h('li', {}, h('strong', {}, label), startsWithLabel
-        ? h('span', {}, value.slice(label.length)) : h('span', {}, ' ', short(value)));
+      const body = hasText(value) ? value.trim() : '';
+      const afterLabel = body.slice(label.length);
+      const weather = body.startsWith(label) && (!afterLabel || /^[\s：:]/.test(afterLabel))
+        ? afterLabel.replace(/^[\s：:]+/, '') : body;
+      const embeddedLabel = weather.indexOf(label);
+      if (embeddedLabel !== -1) {
+        return h('li', {}, h('span', {class: 'weather-text'}, weather.slice(0, embeddedLabel),
+          h('strong', {}, label), weather.slice(embeddedLabel + label.length)));
+      }
+      // HUB's timed summary includes a condition, observation time, range and precipitation.
+      const timed = weather.match(/^(.+?)\s+((?:[01]?\d|2[0-3]):[0-5]\d)\s+(.+?℃)\s+((?:☔\uFE0F?|降水\s*)\d{1,3}[%％])$/u);
+      if (!timed) return h('li', {}, h('strong', {}, label), h('span', {class: 'weather-text'}, ' ', short(weather)));
+
+      const [, condition, time, temperature, precipitation] = timed;
+      return h('li', {}, h('div', {}, h('strong', {}, label), ' ', condition),
+        h('div', {class: 'weather-reading'},
+          h('time', {datetime: time.padStart(5, '0')}, time), ' ',
+          h('span', {}, temperature), ' ', h('span', {}, precipitation)));
     }));
 
     const brief = (label, value) => h('div', {class: 'brief'}, h('dt', {}, label), h('dd', {}, value));
@@ -211,20 +223,13 @@
     const trashDetails = eventDetails(trash, false);
     const calendarTrash = hasValue(trash) && h('span', {class: 'brief-secondary'}, '回収 ', trash.value,
       trashDetails && ' · ' + trashDetails);
-    el('briefs').replaceChildren(
-      brief('ゴミ', [short(hub.garbage_short), calendarTrash]),
-      brief('給食', short(hub.lunch_short))
-    );
-
     const schoolDay = [true, 1].includes(hub.is_school_day) ? '登校日'
       : [false, 0].includes(hub.is_school_day) ? '登校日なし' : '';
-    el('school-day').replaceChildren(brief('学校日', short(schoolDay)));
-    el('school-summary').replaceChildren(h('span', {}, short(hub.school_short)));
     el('school-days').replaceChildren(...[
       ['今日', /^school_\d+$/], ['明日', /^school_tomorrow_\d+$/]
     ].map(([label, pattern]) => {
       const rows = board.filter(row => pattern.test(row.key) && hasValue(row));
-      return h('section', {}, h('h3', {}, label), h('ul', {}, rows.length
+      return h('section', {}, h('h4', {}, label), h('ul', {}, rows.length
         ? rows.map(row => {
           const details = eventDetails(row, false);
           return h('li', {}, row.value, details && h('span', {class: 'school-detail'}, details));
@@ -236,18 +241,21 @@
       part.signal ? h('span', {class: 'wallet-signal ' + part.signal[0], role: 'img',
         'aria-label': part.signal[1] + '信号'}, '●') : part.text) : short(hub.wallet_short);
     const modeLabel = hub.mode === 'morning' ? '朝' : hub.mode === 'night' ? '夜' : hub.mode;
-    el('closing').replaceChildren(
+    el('briefs').replaceChildren(
+      brief('学校日', [short(schoolDay), h('span', {class: 'brief-secondary'}, short(hub.school_short))]),
+      brief('ゴミ', [short(hub.garbage_short), calendarTrash]),
+      brief('給食', short(hub.lunch_short)),
       brief('家計', wallet),
-      brief('ひとこと', short(hub.shimai_message)),
-      brief('HUB更新', [h('time', {datetime: hub.updated_at}, tokyoUpdate.format(new Date(hub.updated_at))),
-        ' · ', short(modeLabel)])
+      brief('ひとこと', short(hub.shimai_message))
     );
+    el('hub-update').replaceChildren('HUB 更新 ',
+      h('time', {datetime: hub.updated_at}, tokyoUpdate.format(new Date(hub.updated_at))), ' · ', short(modeLabel));
 
     el('status').textContent = meta.statusText;
     el('status').classList.toggle('sv-warning', meta.warning);
     el('content').hidden = false;
-    if (!remainingPager) remainingPager = createRemainingPager(el('remaining'), el('remaining-page'),
-      el('remaining-section'), focus);
+    if (!remainingPager) remainingPager = createRemainingPager(window.document.querySelector('.sv-board'),
+      el('remaining'), el('remaining-page'), el('remaining-section'), focus);
     remainingPager(remainingItems, hasFocus);
   }
 

@@ -144,7 +144,8 @@
       errorScreen.appendChild(h('div', {class: 'sv-error-card'},
         h('h1', {}, 'サイネージを表示できません'),
         h('p', {}, ERROR_MESSAGES[category]),
-        needsRegistration ? h('a', {href: SETUP_URL, target: '_top'}, '端末の登録画面を開く') :
+        needsRegistration ? h('a', {href: SETUP_URL + (category === 'auth' ? '?replace=1' : ''), target: '_top'},
+          '端末の登録画面を開く') :
           retryTime && h('p', {}, '次回の再試行 ', h('time', {datetime: retryTime.toISOString()},
             retryClock.format(retryTime) + '（日本時間）')),
         h('p', {class: 'sv-error-code'}, `理由コード ${category}`)));

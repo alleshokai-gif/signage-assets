@@ -152,7 +152,6 @@
     const energyWorkbook = "https://docs.google.com/spreadsheets/d/1YtQ51e0sslKqxgoXnEU4--zz4UuYHkoZxYXASwfzavQ/edit";
     const ENERGY_URLS = {
       energyMonitor: "https://alleshokai-gif.github.io/signage-assets/climate/energy/",
-      energyAnalysisLooker: "TODO_URL_ENERGY_ANALYSIS_LOOKER",
       energySpreadsheet: energyWorkbook,
       ecoCuteMonitor: `${energyWorkbook}#gid=1466702603`,
       utilityBillSpreadsheet: "TODO_URL_UTILITY_BILL_SPREADSHEET",
@@ -162,8 +161,6 @@
     const LINKS = [
       { label:"電力モニター", url:ENERGY_URLS.energyMonitor, desc:"サイネージ内表示を試す", mode:"iframe" },
       { label:"電力モニター ↗", url:ENERGY_URLS.energyMonitor, desc:"Google 側で iframe が拒否された場合", mode:"external" },
-      { label:"電力分析Looker", url:ENERGY_URLS.energyAnalysisLooker, desc:"同じ iframe 内で開く", mode:"iframe" },
-      { label:"電力分析Looker ↗", url:ENERGY_URLS.energyAnalysisLooker, desc:"外部タブで開く", mode:"external" },
       { label:"エコキュート ↗", url:ENERGY_URLS.ecoCuteMonitor, desc:"残湯量・沸き上げ・電力消費・運転履歴", mode:"external" },
       { label:"EnergyManagementスプレッドシート ↗", url:ENERGY_URLS.energySpreadsheet, desc:"Google スプレッドシートで開く", mode:"external" },
       { label:"Utility billスプレッドシート ↗", url:ENERGY_URLS.utilityBillSpreadsheet, desc:"Google Spreadsheet は外部リンク", mode:"external" },

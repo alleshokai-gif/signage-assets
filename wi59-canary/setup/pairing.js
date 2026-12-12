@@ -5,9 +5,14 @@
   const admin=root.document.getElementById('pairAdmin');
   const info=root.document.getElementById('pairStatus');
   const beginButton=root.document.getElementById('pairBegin');
+  const replaceButton=root.document.getElementById('pairReplace');
+  const url=new URL(root.location.href);
+  const replace=url.searchParams.get('replace')==='1';
   const saved=root.SignageBoundary.credentialStatus()==='saved';
-  start.hidden=saved;
-  admin.hidden=!saved;
+  start.hidden=saved&&!replace;
+  beginButton.hidden=saved;
+  replaceButton.hidden=!saved||!replace;
+  admin.hidden=!saved||replace;
 
   function encode(bytes){
     return root.btoa(String.fromCharCode(...new Uint8Array(bytes)))
@@ -28,7 +33,7 @@
       return data;
     }finally{clearTimeout(timer);}
   }
-  beginButton.onclick=async()=>{
+  async function beginPairing(){
     beginButton.disabled=true;
     try{
       if(!root.crypto?.subtle)throw Error('crypto');
@@ -52,12 +57,25 @@
         const plaintext=await root.crypto.subtle.decrypt({name:'RSA-OAEP'},keys.privateKey,decode(result.ciphertext));
         root.SignageBoundary.saveCredential(new TextDecoder().decode(plaintext));
         info.textContent='保存しました。保存状態を再確認しています…';
+        if(replace){
+          url.searchParams.delete('replace');
+          root.history.replaceState(null,'',url.href);
+        }
         root.location.reload();
         return;
       }
       info.textContent='登録が期限切れです。もう一度開始してください。';
     }catch(_){info.textContent='登録できませんでした。通信と端末の暗号機能を確認して再試行してください。';}
     finally{beginButton.disabled=false;}
+  }
+  beginButton.onclick=beginPairing;
+  replaceButton.onclick=()=>{
+    try{root.SignageBoundary.removeCredential();}
+    catch(_){info.textContent='ブラウザーの保存領域を利用できません。';return;}
+    replaceButton.hidden=true;
+    beginButton.hidden=false;
+    root.document.getElementById('status').textContent='このブラウザーでは未設定です。';
+    return beginPairing();
   };
 
   async function refresh(){
@@ -85,5 +103,5 @@
     }catch(_){target.textContent='承認待ちを取得できませんでした。';}
   }
   root.document.getElementById('pairRefresh').onclick=refresh;
-  if(saved)refresh();
+  if(!admin.hidden)refresh();
 })(window);

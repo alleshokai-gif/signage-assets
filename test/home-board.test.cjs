@@ -66,6 +66,7 @@ test('orders remaining events by time, ignores empty slots, and formats both wal
 test('renders empty slots, holiday, school groups, and the common warning timestamp', () => {
   const nodes = new Map();
   const listeners = new Map();
+  const board = {hidden: false};
   let pending;
   let render;
   let data;
@@ -91,6 +92,8 @@ test('renders empty slots, holiday, school groups, and the common warning timest
         data.board.find(row => row.key === 'trash').value = '-';
         data.hub.weather_hibiya = null;
         data.hub.weather_miyamae = '宮前 ' + fixture.hub.weather_miyamae;
+        data.hub.weather_machida = fixture.hub.weather_machida + '（町田）';
+        data.hub.weather_tachikawa = ' 立川：☁️ 10:30 14℃ / 12–15℃ ☔20%';
         data.hub.garbage_short = null;
         data.hub.is_school_day = false;
         options.render(data, {warning: true, statusText: '12月12日 10:15 時点のデータ / 更新失敗'});
@@ -98,6 +101,10 @@ test('renders empty slots, holiday, school groups, and the common warning timest
     },
     document: {
       addEventListener(name, callback) { listeners.set(name, callback); },
+      querySelector(selector) {
+        assert.equal(selector, '.sv-board');
+        return board;
+      },
       getElementById(id) {
         if (!nodes.has(id)) nodes.set(id, {
           replaceChildren(...children) { this.children = children.filter(Boolean); },
@@ -110,22 +117,26 @@ test('renders empty slots, holiday, school groups, and the common warning timest
   };
   const file = fs.readFileSync(path.join(__dirname, '../home/home-board.js'), 'utf8');
   vm.runInNewContext(file, {window});
-  const visible = id => nodes.get(id).children.map(node => node.textContent).join('');
+  const visible = id => nodes.get(id).children.map(node => node.textContent ?? node).join('');
   assert.match(visible('focus'), /いま—/);
   assert.match(visible('focus'), /10:45〜11:15 · 開館後/);
-  assert.match(visible('date-line'), /祝日 架空の祝日/);
+  assert.match(visible('day-events'), /祝日 架空の祝日/);
+  assert.equal(nodes.has('date-line'), false);
   assert.match(visible('weather'), /日比谷 —/);
   assert.equal(visible('weather').split('宮前').length, 2);
   assert.ok(visible('weather').includes('宮前 ' + fixture.hub.weather_miyamae));
-  for (const key of ['weather_miyamae', 'weather_machida', 'weather_tachikawa']) {
+  for (const key of ['weather_miyamae', 'weather_machida']) {
     assert.ok(visible('weather').includes(fixture.hub[key]));
   }
+  assert.equal(visible('weather').split('立川').length, 2);
+  assert.equal(visible('weather').split('町田').length, 2);
+  assert.ok(visible('weather').includes(data.hub.weather_machida));
+  assert.match(visible('weather'), /立川.*10:30 14℃ \/ 12–15℃ ☔20%/);
   assert.match(visible('briefs'), /ゴミ—/);
   assert.match(visible('school-days'), /今日.*合唱練習.*明日.*地域交流会/);
-  assert.match(visible('school-day'), /学校日登校日なし/);
-  assert.match(visible('school-summary'), /今日：お休み.*校内イベント/s);
-  assert.match(visible('closing'), /HUB更新.*10:\d{2}:\d{2} · 朝/);
-  assert.match(visible('closing'), /●.*1,280円\/日.*●.*2,400円\/日/);
+  assert.match(visible('briefs'), /学校日登校日なし今日：お休み.*校内イベント/s);
+  assert.match(visible('hub-update'), /HUB 更新.*10:\d{2}:\d{2} · 朝/);
+  assert.match(visible('briefs'), /●.*1,280円\/日.*●.*2,400円\/日/);
   assert.match(nodes.get('status').textContent, /10:15.*更新失敗/);
   assert.deepEqual(nodes.get('status').warning, ['sv-warning', true]);
   assert.equal(nodes.get('content').hidden, false);
@@ -135,6 +146,14 @@ test('renders empty slots, holiday, school groups, and the common warning timest
   assert.ok(titles.slice(0, 2).every(title => remainingText.includes(title)));
   assert.equal(nodes.get('remaining-page').textContent, '1 / 3');
   assert.equal(pending.delay, 20_000);
+  board.hidden = true;
+  pending.callback();
+  listeners.get('resize')();
+  listeners.get('touchstart')();
+  assert.equal(visible('remaining'), remainingText);
+  assert.equal(nodes.get('remaining-page').textContent, '1 / 3');
+  assert.equal(pending.delay, 20_000);
+  board.hidden = false;
   pending.callback();
   assert.ok(titles.slice(2, 4).every(title => visible('remaining').includes(title)));
   assert.equal(nodes.get('remaining-page').textContent, '2 / 3');

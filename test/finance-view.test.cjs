@@ -52,28 +52,38 @@ function harness(page,{height = 760} = {}) {
   const content = new Node('div');
   const html = finance(page + '/index.html');
   const view = html.match(/data-finance-view="([^"]+)"/)[1];
+  const board = {
+    hidden:false,dataset:{financeView:view},querySelector:selector => selector === '.sv-status' ? status : content,
+    querySelectorAll:selector => content.querySelectorAll(selector)
+  };
   const document = {
     createElement:tag => {
       const node = new Node(tag);
       node.clientHeight = height;
       return node;
     },createElementNS:(_,tag) => new Node(tag),
-    createTextNode:value => new Node('#text',value),querySelector:() => ({
-      dataset:{financeView:view},querySelector:selector => selector === '.sv-status' ? status : content,
-      querySelectorAll:selector => content.querySelectorAll(selector)
-    })
+    createTextNode:value => new Node('#text',value),querySelector:() => board
   };
   let options;
   const scheduled = new Map();
   let timer = 0;
+  let onVisibilityChange;
   const window = {document,addEventListener() {},getComputedStyle:() => ({fontSize:'17px'}),
+    MutationObserver:class {
+      constructor(callback) { onVisibilityChange = callback; }
+      observe(target,options) {
+        assert.equal(target,board);
+        assert.equal(options.attributeFilter.join(','),'hidden');
+      }
+    },
     setTimeout(fn,delay) { scheduled.set(++timer,{fn,delay}); return timer; },
     clearTimeout(id) { scheduled.delete(id); }};
   const context = vm.createContext({window, Date});
   vm.runInContext(code,context);
   window.SignageView.load = value => { options = value; };
   vm.runInContext(finance('finance.js'),context);
-  return {status,content,html,options,window,scheduled,fixture:JSON.parse(finance(page + '/fixture.json'))};
+  return {status,content,html,options,window,scheduled,fixture:JSON.parse(finance(page + '/fixture.json')),
+    setHidden(hidden) { board.hidden = hidden; onVisibilityChange?.(); }};
 }
 
 for (const page of pages) {
@@ -209,6 +219,36 @@ test('groups earlier classifications on screen and rotates complete groups, incl
   assert.deepEqual(pageContent(),['大分類1']);
   assert.match(content.textContent,/2 \/ 3/);
 });
+
+for (const [page,height,counter] of [
+  ['trend-yoy',310,'.finance-page-counter'],
+  ['vendor-rank',152,'.finance-table-page-count']
+]) {
+  test(page + ' keeps its page during an error and resumes when shown', () => {
+    const {options,fixture,content,scheduled,setHidden} = harness(page,{height});
+    if (page === 'trend-yoy') {
+      fixture.series = Array.from({length:5},(_,i) => ({...fixture.series[0],category:'大分類' + i + ' / 中分類'}));
+    }
+    options.render(fixture,{source:'live',statusText:'更新',warning:false,now});
+    const position = () => content.querySelector(counter).textContent;
+    const tick = () => {
+      assert.equal(scheduled.size,1);
+      const [[id,timer]] = scheduled;
+      scheduled.delete(id);
+      timer.fn();
+    };
+    assert.match(position(),/^1 \/ [2-9]/);
+    const initial = position();
+    setHidden(true);
+    tick();
+    assert.equal(position(),initial);
+    assert.equal(scheduled.size,0);
+    setHidden(false);
+    assert.equal(position(),initial);
+    tick();
+    assert.match(position(),/^2 \/ /);
+  });
+}
 
 test('retains the remaining category names and combines values while omitting the income graph', () => {
   const {options,fixture,content} = harness('trend-category');

@@ -154,7 +154,8 @@ test('requires registration for a missing, malformed or rejected key and never r
     await env.open({legacyUrl: undefined});
     assert.deepEqual(env.renders, []);
     const {link, time, screen} = assertError(env, code, 'この端末はサイネージ表示用に登録されていません');
-    assert.equal(link.attributes.href, 'https://alleshokai-gif.github.io/signage-assets/wi59-canary/setup/');
+    assert.equal(link.attributes.href, 'https://alleshokai-gif.github.io/signage-assets/wi59-canary/setup/' +
+      (code === 'auth' ? '?replace=1' : ''));
     assert.equal(link.attributes.target, '_top');
     assert.equal(time, undefined);
     if (code === 'device_key') assert.deepEqual(env.requests, []);

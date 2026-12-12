@@ -198,6 +198,7 @@
   let plots = [];
   let layoutPages;
   let stopPaging;
+  let resumePaging;
   const pagingState = {index:0, changedAt:null, pausedUntil:0};
   function panel(title, child) {
     return h('section',{class:'finance-panel'},h('h2',{},title),child);
@@ -247,6 +248,7 @@
     window.clearTimeout(tablePageTimer);
     tablePageTimer = window.setTimeout(() => {
       tablePageTimer = undefined;
+      if (board.hidden) return;
       const visible = pagersIn(board).filter(pager => pager.multiple());
       if (!visible.length) return;
       visible.forEach(pager => pager.move(1));
@@ -489,6 +491,8 @@
       if (pages.length < 2) return;
       const nextAt = Math.max(pagingState.changedAt + pageIntervalMs,pagingState.pausedUntil);
       timer = window.setTimeout(() => {
+        timer = undefined;
+        if (board.hidden) return;
         pagingState.index = (pagingState.index + 1) % pages.length;
         pagingState.changedAt = Date.now();
         show();
@@ -512,6 +516,11 @@
       pagingState.index = Math.min(pagingState.index,pages.length - 1);
       if (pagingState.changedAt === null) pagingState.changedAt = Date.now();
       show();
+    };
+    resumePaging = () => {
+      if (timer !== undefined) return;
+      pagingState.changedAt = Date.now();
+      schedule();
     };
     stopPaging = () => window.clearTimeout(timer);
     return {region,position};
@@ -793,6 +802,7 @@
     const status = board.querySelector('.sv-status');
     const content = board.querySelector('.sv-content');
     const redraw = () => {
+      if (board.hidden) return;
       layoutPages?.();
       layoutTablePages(content);
       plots.forEach(draw => draw());
@@ -803,6 +813,13 @@
       content.addEventListener('pointerdown',event => {
         if (event.pointerType === 'touch') scheduleTablePages(touchPauseMs);
       });
+    }
+    if (rotatesTables || view === 'finance_trend_yoy') {
+      new window.MutationObserver(() => {
+        if (board.hidden) return;
+        resumePaging?.();
+        redraw();
+      }).observe(board,{attributes:true,attributeFilter:['hidden']});
     }
     window.addEventListener('resize',redraw);
     SignageView.load({view,maxCacheAgeMs,
@@ -815,7 +832,7 @@
           monthAt(meta.now || new Date()) : '',data]) : undefined;
         if (rotatesTables && snapshot === shownSnapshot) return;
         stopPaging?.();
-        stopPaging = layoutPages = undefined;
+        stopPaging = resumePaging = layoutPages = undefined;
         plots = [];
         content.replaceChildren(...[].concat(renderers[view](data,meta)));
         shownSnapshot = snapshot;
