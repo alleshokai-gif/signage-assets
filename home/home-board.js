@@ -8,6 +8,9 @@
   const PAGE_INTERVAL_MS = 20_000;
   const TOUCH_PAUSE_MS = 60_000;
   const MIN_MESSAGE_FONT_PX = 18;
+  const CHARACTER_INTERVAL_MS = 60_000;
+  const TOMORROW_HOUR = 15;
+  const PARURU_TEXT_GAP_PX = 12;
   const tokyoDay = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit'
   });
@@ -19,9 +22,16 @@
     ['weather_miyamae', '宮前'], ['weather_hibiya', '日比谷'],
     ['weather_machida', '町田'], ['weather_tachikawa', '立川']
   ];
-  const focusSlots = [['now', 'いま'], ['next', 'つぎ'], ['later', 'そのあと']];
+  const focusSlots = ['now', 'next', 'later'];
+  const familySlots = new Set([...focusSlots, 'allday', 'holiday']);
+  const schoolTypes = [['elementary', '小学校'], ['high_school', '高校'], ['university', '大学']];
+  const schoolStates = new Map([
+    ['waiting', '更新待ち'], ['ready', '予定なし'], ['stale', '古いデータ'],
+    ['not_published', '未公開'], ['unavailable', '取得できません']
+  ]);
+  const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
   // Today_Board (signage-hub/calendar.js) writes these slots even when empty.
-  const requiredSlots = ['date', ...focusSlots.map(([key]) => key), 'trash',
+  const requiredSlots = ['date', ...focusSlots, 'trash',
     'school_1', 'school_2', 'school_3', 'school_tomorrow_1', 'school_tomorrow_2', 'school_tomorrow_3'];
   const boardText = ['key', 'icon', 'title', 'value', 'sub', 'person', 'start', 'end'];
   const hubText = [...places.map(([key]) => key),
@@ -32,10 +42,16 @@
   const hasText = value => typeof value === 'string' && !['', '-', '—'].includes(value.trim());
   const hasValue = row => Boolean(row && hasText(row.value));
   let remainingPager;
+  let paruru;
+  let tomorrowTimer;
 
   function dateKey(date) {
     const parts = Object.fromEntries(tokyoDay.formatToParts(date).map(part => [part.type, part.value]));
     return [parts.year, parts.month, parts.day].join('-');
+  }
+
+  function hourInTokyo(date) {
+    return Number(tokyoUpdate.formatToParts(date).find(part => part.type === 'hour').value);
   }
 
   function validate(data, {now}) {
@@ -47,7 +63,7 @@
         typeof message.dateKey !== 'string' || !/^D\d{8}$/.test(message.dateKey) ||
         message.today !== (message.dateKey === 'D' + data.date.replace(/-/g, '')))) return false;
     if (!board.every(row => row && row.key && boardText.every(key => typeof row[key] === 'string') &&
-        [row.start, row.end].every(time => /^(?:(?:[01]\d|2[0-3]):[0-5]\d)?$/.test(time)) &&
+        [row.start, row.end].every(time => time === '' || clockTime.test(time)) &&
         [false, true, 0, 1].includes(row.allDay))) return false;
     const keys = new Set(board.map(row => row.key));
     if (keys.size !== board.length || !requiredSlots.every(key => keys.has(key))) return false;
@@ -60,9 +76,107 @@
     return Number.isFinite(stamp.getTime()) && stamp <= now && dateKey(stamp) === data.date;
   }
 
-  function remainingRows(board) {
-    return board.filter(row => /^rest_\d+$/.test(row.key) && hasValue(row))
-      .sort((a, b) => (a.start || '24:00').localeCompare(b.start || '24:00'));
+  function familyRows(board, schools) {
+    const order = row => row.allDay ? '' : row.start || row.end || '24:00';
+    // Calendar school all-day events (school_1..3) stay visible as family items unless the
+    // school snapshot has the very same title today; similar but different events are kept.
+    const key = value => String(value || '').replace(/\s/g, '');
+    const today = schools && Array.isArray(schools.days) ? schools.days.find(day => day.which === 'today') : null;
+    const known = new Set(today ? today.groups.flatMap(group => group.events.map(event => key(event.title))) : []);
+    const calendarSchool = row => /^school_[1-3]$/.test(row.key) && !known.has(key(row.value));
+    return board.filter(row => (familySlots.has(row.key) || /^rest_\d+$/.test(row.key) || calendarSchool(row)) &&
+        hasValue(row))
+      .sort((a, b) => order(a).localeCompare(order(b)));
+  }
+
+  function personLabel(person) {
+    if (!person.trim()) return '家族共通/不明';
+    return person.trim() === '共通' ? '家族共通' : person;
+  }
+
+  function familyTime(row) {
+    if (row.allDay) return '終日';
+    if (row.start && row.end) return row.start + '〜' + row.end;
+    if (row.end) return '〜' + row.end;
+    return row.start || '時刻未定';
+  }
+
+  function familyNote(row) {
+    const normalize = value => value.replace(/\b0(?=\d:)/g, '').replace(/～/g, '〜').replace(/\s/g, '');
+    return hasText(row.sub) && normalize(row.sub) !== normalize(familyTime({...row, allDay: false})) ? row.sub : '';
+  }
+
+  function schoolTime({startTime, endTime, timeStatus}) {
+    if (timeStatus === 'specified' && clockTime.test(startTime) && clockTime.test(endTime)) {
+      return startTime + '〜' + endTime;
+    }
+    if (timeStatus === 'partial' || timeStatus === 'specified') {
+      if (clockTime.test(startTime)) return startTime + '〜時刻未定';
+      if (clockTime.test(endTime)) return '時刻未定〜' + endTime;
+    }
+    return '時刻未定';
+  }
+
+  function renderSchools(container, {date, schools}, now) {
+    const {h} = window.SignageView;
+    const showTomorrow = hourInTokyo(now) >= TOMORROW_HOUR;
+    // Advance the JST calendar key independently of the browser's time zone.
+    const nextDate = new Date(date + 'T00:00:00Z');
+    nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+    const days = [['今日', 'today', date]];
+    if (showTomorrow) days.push(['明日', 'tomorrow', nextDate.toISOString().slice(0, 10)]);
+    const lists = [];
+    container.classList.toggle('has-tomorrow', showTomorrow);
+    container.replaceChildren(
+      h('div', {class: 'school-row school-day-heading'},
+        days.map(([label]) => h('span', {}, label))),
+      ...schoolTypes.map(([type, label]) => {
+        let name;
+        const cells = days.map(([dayLabel, which, dayDate]) => {
+          const day = Array.isArray(schools?.days)
+            ? schools.days.find(entry => entry?.which === which && entry.date === dayDate) : undefined;
+          const group = Array.isArray(day?.groups) ? day.groups.find(entry => entry?.type === type) : undefined;
+          const validGroup = Array.isArray(group?.events) && group.events.every(event =>
+            event && typeof event.title === 'string');
+          const reported = day?.state ?? schools?.state;
+          let state = schools === undefined ? 'waiting' : 'unavailable';
+          if (schoolStates.has(reported) && reported !== 'waiting' && (reported !== 'ready' || validGroup)) {
+            state = reported;
+          }
+          if (!name && hasText(group?.name)) name = group.name;
+          const summary = group?.day;
+          const dayLabelText = type === 'elementary' && hasText(summary?.label) && summary.label;
+          const dismissal = type === 'elementary' && hasText(summary?.dismissal)
+            && summary.dismissal.trim().replace(/^(\d:[0-5]\d)$/, '0$1');
+          const showEvents = state === 'ready' || state === 'stale';
+          const events = showEvents && validGroup ? group.events : [];
+          const truncated = showEvents && Number.isInteger(group?.truncated) && group.truncated > 0;
+          const list = h('ul', {'aria-label': label + ' ' + dayLabel + 'の予定'});
+          const items = events.map(event => {
+            const status = event.status === 'off' ? '休み' : event.status === 'cancelled' ? '中止' : '';
+            return h('li', {class: 'school-event'},
+              h('span', {class: 'event-time'}, schoolTime(event)),
+              event.title !== status && [' ', event.title],
+              status && [' ', h('span', {class: 'school-tag is-' + event.status}, status)],
+              type === 'university' && hasText(event.kind) && [' ', h('span', {class: 'school-tag'}, event.kind)],
+              event.allDay === true && [' ', h('span', {class: 'school-tag'}, '終日')]);
+          });
+          if (truncated) items.push(h('li', {class: 'event-note'}, 'ほか ' + group.truncated + ' 件'));
+          lists.push({list, items});
+          const stateClass = state === 'stale' || state === 'unavailable' ? 'sv-warning' : 'event-note';
+          return h('div', {class: 'school-cell', role: 'group', 'aria-label': dayLabel},
+            (dayLabelText || dismissal) && h('p', {class: 'school-day-label'}, dayLabelText,
+              dayLabelText && dismissal && '　', dismissal && '下校 ' + dismissal),
+            (state !== 'ready' || !items.length) &&
+              h('p', {class: 'school-state ' + stateClass}, schoolStates.get(state)),
+            list,
+            items.length > 0 && h('p', {class: 'schedule-continuation event-note'}, '別のページに表示'));
+        });
+        return h('section', {class: 'school-row school-group', 'aria-label': label},
+          h('h3', {}, label, name && h('small', {class: 'school-name'}, name)), cells);
+      })
+    );
+    return lists;
   }
 
   function walletParts(value) {
@@ -88,30 +202,97 @@
     }
   }
 
-  function characterPortrait(h, filename, onChange) {
-    const image = h('img', {alt: ''});
-    const frame = h('span', {class: 'brief-portrait', hidden: ''}, image);
-    image.addEventListener('error', () => { frame.hidden = true; onChange(); });
-    image.addEventListener('load', () => { frame.hidden = false; onChange(); });
-    image.src = '../assets/characters/' + filename;
-    return frame;
+  function paruruPose(now, hasPlans, schoolDay) {
+    if (!(now instanceof Date) || !Number.isFinite(now.getTime())) return 'bust_normal';
+    const hour = hourInTokyo(now);
+    if (hour < 5 || hour >= 21) return 'bust_sleepy';
+    if (hour < 10) return 'action_coffee';
+    if (hour >= 17) return 'bust_smile';
+    if (hasPlans) return 'action_memo';
+    return [false, 0].includes(schoolDay) ? 'bust_happy' : 'action_tablet';
   }
 
-  function createRemainingPager(board, list, indicator, section, focus) {
-    let rows = [];
+  function createParuru(board, schedule) {
+    const {h} = window.SignageView;
+    const textRects = typeof window.SignageView.textRects === 'function' ? window.SignageView.textRects : null;
+    const motion = h('span', {class: 'schedule-paruru-motion'});
+    const frame = h('span', {class: 'schedule-paruru', 'aria-hidden': 'true'}, motion);
+    schedule.appendChild(frame);
+    let pose;
+    let loaded = false;
+    let paged = false;
+    let updatePose;
+
+    function fit(hasPages = paged) {
+      paged = hasPages;
+      let fits = false;
+      if (textRects && loaded && !paged && !board.hidden) {
+        const area = frame.getBoundingClientRect();
+        const card = schedule.getBoundingClientRect();
+        fits = area.height > 0 && area.width > 0 && area.top >= card.top && area.left >= card.left &&
+          area.right <= card.right && area.bottom <= card.bottom &&
+          textRects(schedule).every(text => text.right + PARURU_TEXT_GAP_PX <= area.left ||
+            text.left >= area.right + PARURU_TEXT_GAP_PX || text.bottom + PARURU_TEXT_GAP_PX <= area.top);
+      }
+      frame.classList.toggle('is-visible', fits);
+    }
+
+    function select(next) {
+      if (next === pose) return;
+      pose = next;
+      loaded = false;
+      fit();
+      if (!next) {
+        motion.replaceChildren();
+        return;
+      }
+      const image = h('img', {alt: 'ぱるる'});
+      motion.replaceChildren(image);
+      image.addEventListener('load', () => {
+        if (image !== motion.firstChild) return;
+        loaded = true;
+        fit();
+      });
+      image.addEventListener('error', () => {
+        if (image !== motion.firstChild) return;
+        loaded = false;
+        pose = undefined; // retry on the next pose check
+        fit();
+      });
+      image.src = '../assets/characters/paruru/' + next + '.png';
+    }
+
+    window.setInterval(() => updatePose?.(new Date()), CHARACTER_INTERVAL_MS);
+    return {
+      fit,
+      update({date, hub}, meta, hasPlans) {
+        updatePose = meta.source === 'fixture' ? undefined : now => {
+          select(!board.hidden && !meta.warning && dateKey(now) === date
+            ? paruruPose(now, hasPlans, hub.is_school_day) : null);
+        };
+        select(meta.warning ? null : paruruPose(meta.now, hasPlans, hub.is_school_day));
+      }
+    };
+  }
+
+  function createRemainingPager(board, body, indicator, onPageChange) {
+    let family;
+    let schools = [];
+    let paging = [];
     let pages = [];
     let page = 0;
     let timer;
-    let hasFocus = false;
-    let separateFocus = false;
+
+    function clearPagingLists() {
+      for (const {list} of paging) list.replaceChildren();
+    }
 
     function showPage() {
-      const visibleRows = pages[page] || [];
-      list.replaceChildren(...visibleRows);
-      section.hidden = visibleRows.length === 0;
-      focus.hidden = !hasFocus || (separateFocus && page !== 0);
+      clearPagingLists();
+      for (const {list, item} of pages[page] || []) list.appendChild(item);
       indicator.hidden = pages.length < 2;
       indicator.textContent = indicator.hidden ? '' : `${page + 1} / ${pages.length}`;
+      onPageChange(pages.length > 1);
     }
 
     function advance() {
@@ -124,30 +305,39 @@
 
     function fitPages() {
       if (board.hidden) return;
-      focus.hidden = !hasFocus;
-      section.hidden = rows.length === 0;
-      list.replaceChildren(...rows);
-      let available = list.getBoundingClientRect().height;
-      const heights = rows.map(row => row.getBoundingClientRect().height);
-      // Let a long remaining event use the focus area on a later page when needed.
-      separateFocus = hasFocus && heights.some(height => height > available);
-      if (separateFocus) {
-        focus.hidden = true;
-        available = list.getBoundingClientRect().height;
-      }
-      pages = separateFocus ? [[]] : [];
-      let current = [];
-      let used = 0;
-      // Use the rendered row height so wrapped titles and details stay together.
-      for (const [index, row] of rows.entries()) {
-        const height = heights[index];
-        if (current.length && used + height > available) {
-          pages.push(current);
-          current = [];
-          used = 0;
+      for (const {list, items} of schools) list.replaceChildren(...items);
+      family.list.replaceChildren(...family.items);
+      let tallest;
+      let height = 0;
+      for (const row of family.items) {
+        const rowHeight = row.getBoundingClientRect().height;
+        if (rowHeight > height) {
+          height = rowHeight;
+          tallest = row;
         }
-        current.push(row);
-        used += height;
+      }
+      family.list.replaceChildren(...(tallest ? [tallest] : []));
+      // Keep the school summary on every page if it fits alongside every family row.
+      paging = body.scrollHeight <= body.clientHeight ? [family] : [family, ...schools];
+      clearPagingLists();
+      pages = [];
+      let current = [];
+      const length = Math.max(...paging.map(({items}) => items.length));
+      // Give each visible day and school its first event before adding its next one.
+      // Measure the whole section because adjacent day cells share their row height.
+      for (let index = 0; index < length; index++) {
+        for (const {list, items} of paging) {
+          const item = items[index];
+          if (!item) continue;
+          list.appendChild(item);
+          if (current.length && body.scrollHeight > body.clientHeight) {
+            pages.push(current);
+            clearPagingLists();
+            list.appendChild(item);
+            current = [];
+          }
+          current.push({list, item});
+        }
       }
       if (current.length) pages.push(current);
       page = Math.max(0, Math.min(page, pages.length - 1));
@@ -161,15 +351,16 @@
     }
 
     window.addEventListener('resize', fitPages);
+    window.document.fonts?.ready.then(fitPages);
     window.document.addEventListener('touchstart', () => {
       if (board.hidden || pages.length < 2) return;
       window.clearTimeout(timer);
       timer = window.setTimeout(advance, TOUCH_PAUSE_MS);
     }, {passive: true});
 
-    return (nextRows, showFocus) => {
-      rows = nextRows;
-      hasFocus = showFocus;
+    return (nextFamily, nextSchools) => {
+      family = nextFamily;
+      schools = nextSchools;
       fitPages();
     };
   }
@@ -182,50 +373,17 @@
     const missing = () => h('span', {class: 'sv-missing'}, '—');
     const short = value => hasText(value) ? value : missing();
 
-    function timeRange(row) {
-      const times = [row.start, row.end].filter(Boolean).join('〜');
-      const normalized = value => value.replace(/\b0(?=\d:)/g, '').replace(/[～〜]/g, '〜').replace(/\s/g, '');
-      return row.sub && times && normalized(row.sub) !== normalized(times)
-        ? times + ' · ' + row.sub : row.sub || times;
-    }
-
-    function eventDetails(row, includeAllDay = true) {
-      return [timeRange(row), row.person, includeAllDay && row.allDay && '終日'].filter(Boolean).join(' · ');
-    }
-
-    const tag = (key, className) => {
-      const row = slots.get(key);
-      if (!hasValue(row)) return null;
-      const details = eventDetails(row, false);
-      return h('span', {class: className}, row.title, ' ', row.value,
-        details && h('small', {}, ' · ', details));
-    };
-    const dayEvents = [tag('holiday', 'sv-holiday'), tag('allday', '')].filter(Boolean);
-    el('day-events').replaceChildren(...dayEvents);
-    el('day-events').hidden = dayEvents.length === 0;
-
-    const focus = el('focus');
-    const hasFocus = focusSlots.some(([key]) => hasValue(slots.get(key)));
-    focus.replaceChildren(...(hasFocus ? focusSlots.map(([key, label]) => {
-      const row = slots.get(key);
-      const details = eventDetails(row);
-      return h('div', {class: 'focus-row'},
-        h('h3', {}, row && row.title || label),
-        hasValue(row) ? h('div', {class: 'focus-event'},
-          h('span', {class: 'focus-value'}, row.value),
-          details && h('span', {class: 'event-meta'}, ' ', details)
-        ) : missing()
-      );
-    }) : []));
-
-    const remaining = remainingRows(board);
-    el('schedule-empty').hidden = hasFocus || remaining.length > 0 || hasValue(slots.get('allday'));
-    el('schedule').classList.toggle('has-scheduled-events', hasFocus || remaining.length > 0);
-    const remainingItems = remaining.map(row =>
-      h('li', {class: 'remaining-row'}, h('span', {class: 'event-time'},
-        short(timeRange(row) || (row.allDay ? '終日' : ''))),
-        ' ', h('span', {class: 'event-value'}, row.value),
-        row.person && h('span', {class: 'person'}, ' ', row.person)));
+    const family = familyRows(board, data.schools);
+    el('family-warning').hidden = !meta.warning;
+    el('schedule-empty').hidden = meta.warning || family.length > 0;
+    el('family-continuation').hidden = family.length === 0;
+    const familyItems = family.map(row => {
+      const note = familyNote(row);
+      return h('li', {class: 'family-row'}, h('span', {}, personLabel(row.person)),
+        h('span', {class: 'event-time'}, familyTime(row)),
+        h('span', {class: row.key === 'holiday' ? 'family-title sv-holiday' : 'family-title'}, row.value,
+          note && [' ', h('span', {class: 'event-note'}, note)]));
+    });
 
     const weatherTimes = new Set();
     el('weather').replaceChildren(...places.map(([key, label]) => {
@@ -258,27 +416,14 @@
       const body = el('home-message');
       if (body) fitMessage(briefs, body);
     };
-    const brief = (label, value, portrait, className = 'brief', bodyAttrs = {}) => h('div', {class: className},
-      h('dt', {}, portrait && characterPortrait(h, portrait, refitMessage), h('span', {}, label)),
+    const brief = (label, value, className = 'brief', bodyAttrs = {}) => h('div', {class: className},
+      h('dt', {}, h('span', {}, label)),
       h('dd', bodyAttrs, value));
     const trash = slots.get('trash');
-    const trashDetails = eventDetails(trash, false);
+    const trashTimes = [trash.start, trash.end].filter(Boolean).join('〜');
+    const trashDetails = [trashTimes, familyNote(trash), trash.person].filter(Boolean).join(' · ');
     const calendarTrash = hasValue(trash) && h('span', {class: 'brief-secondary'}, '回収 ', trash.value,
       trashDetails && ' · ' + trashDetails);
-    const schoolDay = [true, 1].includes(hub.is_school_day) ? '登校日'
-      : [false, 0].includes(hub.is_school_day) ? '登校日なし' : '';
-    el('school-days').replaceChildren(...[
-      ['今日', /^school_\d+$/], ['明日', /^school_tomorrow_\d+$/]
-    ].map(([label, pattern]) => {
-      const rows = board.filter(row => pattern.test(row.key) && hasValue(row));
-      return h('section', {}, h('h4', {}, label), h('ul', {}, rows.length
-        ? rows.map(row => {
-          const details = eventDetails(row, false);
-          return h('li', {}, row.value, details && h('span', {class: 'school-detail'}, details));
-        })
-        : h('li', {}, missing())));
-    }));
-
     const wallet = hasText(hub.wallet_short) ? hub.wallet_short.match(/[^｜|]+[｜|]?|[｜|]/g).map(segment =>
       h('span', {class: 'wallet-segment'}, walletParts(segment).map(part => {
         if (part.signal) return h('span', {class: 'wallet-signal ' + part.signal[0], role: 'img',
@@ -289,14 +434,13 @@
     const messageDate = message && !message.today && h('small', {class: 'message-date'},
       `${Number(message.dateKey.slice(5, 7))}/${Number(message.dateKey.slice(7, 9))} のメッセージ`);
     briefs.replaceChildren(
-      brief('学校日', [short(schoolDay), ' ', h('span', {class: 'brief-detail'}, short(hub.school_short))]),
       brief('ゴミ', [short(hub.garbage_short), calendarTrash]),
       brief(['給食', h('small', {class: 'brief-qualifier'}, '次回')], short(hub.lunch_short)),
       brief('家計', wallet),
-      brief('ひとこと', short(hub.shimai_message), 'peno.png'),
+      brief('ひとこと', short(hub.shimai_message)),
       brief(['今日の', h('span', {class: 'message-title-line'}, 'メッセージ')],
         message ? [message.text.replace(/[ \t]*[\r\n][ \t\r\n]*/g, ' '), messageDate && ' ', messageDate]
-          : missing(), 'shimao.png', 'brief brief-message',
+          : missing(), 'brief brief-message',
         {id: 'home-message'})
     );
     el('hub-update').replaceChildren('HUB 更新 ',
@@ -307,16 +451,29 @@
     el('content').hidden = false;
     refitMessage();
     if (!remainingPager) {
-      remainingPager = createRemainingPager(window.document.querySelector('.sv-board'),
-        el('remaining'), el('remaining-page'), el('remaining-section'), focus);
+      const boardElement = window.document.querySelector('.sv-board');
+      paruru = createParuru(boardElement, el('schedule'));
+      remainingPager = createRemainingPager(boardElement, el('schedule-body'), el('remaining-page'), paruru.fit);
       window.addEventListener('resize', refitMessage);
     }
-    remainingPager(remainingItems, hasFocus);
+    const updateSchedule = now => remainingPager({list: el('family-list'), items: familyItems},
+      renderSchools(el('school-days'), data, now));
+    updateSchedule(meta.now);
+    window.clearTimeout(tomorrowTimer);
+    const cutoff = Date.parse(data.date + 'T' + TOMORROW_HOUR + ':00:00+09:00');
+    if (meta.source !== 'fixture' && meta.now.getTime() < cutoff) {
+      tomorrowTimer = window.setTimeout(() => {
+        const now = new Date();
+        if (dateKey(now) === data.date) updateSchedule(now);
+      }, cutoff - meta.now.getTime());
+    }
+    paruru.update(data, meta, family.length > 0);
   }
 
   if (typeof module === 'object' && module.exports) {
-    module.exports = {validate, remainingRows, walletParts, render};
+    module.exports = {validate, familyRows, personLabel, familyTime, walletParts, paruruPose, render};
   } else {
-    window.SignageView.load({view: VIEW, maxCacheAgeMs: MAX_CACHE_AGE_MS, validate, render});
+    window.SignageView.load({view: VIEW, maxCacheAgeMs: MAX_CACHE_AGE_MS, validate, render,
+      errorTitle: '家族予定を取得できません'});
   }
 })(typeof window === 'undefined' ? undefined : window);

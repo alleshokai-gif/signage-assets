@@ -105,6 +105,11 @@
 
     .todo { color: var(--warn); }
 
+    @media (min-width: 1000px) and (orientation: landscape) {
+      .shell { padding-bottom: 24px; }
+      .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
     @media (max-width: 720px) {
       .shell { padding: 16px 16px 170px; }
       .topbar { align-items: flex-start; }
@@ -133,7 +138,7 @@
       infectionDashboard: "https://pharmacy-portal-private.alle-shokai.workers.dev/index.html",
       climateProfile: SWITCHBOT_TEMP_LOG_WEB_APP_URL + "?mode=climate",
       energyPortal: "./energy/index.html",
-      energyMonitor: "https://alleshokai-gif.github.io/signage-assets/climate/energy/",
+      energyMonitor: "../climate/energy/",
       energySpreadsheet: "TODO_URL_ENERGY_SPREADSHEET",
       utilityBillSpreadsheet: "TODO_URL_UTILITY_BILL_SPREADSHEET",
       financeAdmin: FINANCE_DW_WEB_APP_URL,

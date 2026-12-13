@@ -102,7 +102,7 @@
   }
 
   function load({view, cacheKey, maxCacheAgeMs = CACHE_MAX_AGE, validate, render,
-    target, refreshMs = REFRESH_INTERVAL}) {
+    target, refreshMs = REFRESH_INTERVAL, errorTitle = 'サイネージを表示できません'}) {
     if (typeof view !== 'string' || !/^[a-z][a-z0-9_]{1,40}$/.test(view) ||
         cacheKey === CREDENTIAL_KEY ||
         typeof validate !== 'function' || typeof render !== 'function') {
@@ -142,7 +142,7 @@
       const retryTime = nextRefreshAt === undefined ? null : new Date(nextRefreshAt);
       errorScreen.textContent = '';
       errorScreen.appendChild(h('div', {class: 'sv-error-card'},
-        h('h1', {}, 'サイネージを表示できません'),
+        h('h1', {}, errorTitle),
         h('p', {}, ERROR_MESSAGES[category]),
         needsRegistration ? h('a', {href: SETUP_URL + (category === 'auth' ? '?replace=1' : ''), target: '_top'},
           '端末の登録画面を開く') :
@@ -242,5 +242,16 @@
     return element;
   }
 
-  window.SignageView = {load, h};
+  function textRects(element) {
+    const walker = window.document.createTreeWalker(element, 4); // SHOW_TEXT
+    const range = window.document.createRange();
+    const rects = [];
+    while (walker.nextNode()) {
+      range.selectNodeContents(walker.currentNode);
+      rects.push(...Array.from(range.getClientRects()));
+    }
+    return rects;
+  }
+
+  window.SignageView = {load, h, textRects};
 })(window);

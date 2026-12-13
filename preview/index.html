@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>シャオ美 プレビュー</title>
+  <script src="../assets/signage-preview.js"></script>
+  <script>
+    if (window.top !== window || !SignagePreview.isDesktop(window)) {
+      location.replace(SignagePreview.portalUrl(new URL(location.href), '../index.html', {preview: '1'}));
+    }
+  </script>
+  <script defer src="preview.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { display: grid; grid-template-rows: auto minmax(0, 1fr); background: #141923; color: #e7ebf4; font: 16px system-ui, sans-serif; }
+    header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 6px 12px; background: #232b3a; }
+    output { font-size: 14px; }
+    form, label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    select, input, button { min-height: 48px; color: inherit; background: #141923; border: 1px solid #8995aa; border-radius: 6px; padding: 4px 8px; font: inherit; }
+    input { width: 7em; }
+    a { color: #b6d9ff; }
+    [hidden] { display: none; }
+    main { overflow: auto; }
+    #stage { position: relative; margin-inline: auto; overflow: hidden; }
+    iframe { display: block; position: absolute; inset: 0; border: 0; transform-origin: top left; background: #000; }
+  </style>
+</head>
+<body>
+  <header>
+    <output id="summary"></output>
+    <label>倍率
+      <select id="fit"><option value="1">画面に合わせる</option><option value="0">100%</option></select>
+    </label>
+    <form id="size-form">
+      <label>サイズ <select id="size"><option value="custom">任意</option></select></label>
+      <label id="custom" hidden>幅×高さ
+        <input id="viewport" required pattern="[0-9]{1,5}x[0-9]{1,5}" placeholder="1280x800">
+        <button type="submit">適用</button>
+      </label>
+    </form>
+    <a id="normal" href="../index.html?full=1">通常表示</a>
+  </header>
+  <main>
+    <div id="stage"><iframe id="portal" title="シャオ美のサイネージ" allow="autoplay"></iframe></div>
+  </main>
+</body>
+</html>

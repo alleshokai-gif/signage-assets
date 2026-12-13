@@ -206,6 +206,14 @@ test('other failures show eligible cache with its timestamp and enforce expiry a
   assertError(short, 'transport');
 });
 
+test('supports a view-specific error title when no cache can be displayed', async () => {
+  const env = environment({failure: new Error('offline')});
+  await env.open({errorTitle: '家族予定を取得できません'});
+  const {screen} = assertError(env, 'transport', '通信に失敗しました');
+  assert.equal(screen.children[0].children[0].textContent, '家族予定を取得できません');
+  assert.equal(env.renders.length, 0);
+});
+
 test('uncached failures show a fixed reason and the exact scheduled JST retry', async () => {
   for (const [options, reason, message] of [
     [{failure: new Error(credential)}, 'transport', '通信に失敗しました'],

@@ -549,8 +549,55 @@ async function callApi(params) {
   return response.json();
 }
 
+const alertPageInterval = 12000;
+let alertRows = [];
+let alertPages = [];
+let alertPage = 0;
+let alertPageTimer;
+
+function showAlertPage(step = 0) {
+  clearTimeout(alertPageTimer);
+  const count = alertPages.length;
+  $("alertPageControls").hidden = count <= 1;
+  if (!count) return;
+  alertPage = (alertPage + step + count) % count;
+  $("alertList").replaceChildren(...alertPages[alertPage]);
+  $("alertPageNumber").textContent = (alertPage + 1) + " / " + count;
+  if (count > 1) alertPageTimer = setTimeout(() => showAlertPage(1), alertPageInterval);
+}
+
+function layoutAlertPages() {
+  const list = $("alertList");
+  clearTimeout(alertPageTimer);
+  alertPage = 0;
+  alertPages = [];
+  list.replaceChildren(...alertRows);
+  if (!alertRows.length || getComputedStyle(list).overflowY !== "hidden") {
+    $("alertPageControls").hidden = true;
+    return;
+  }
+  const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
+  let page = [];
+  let used = 0;
+  for (const row of alertRows) {
+    const height = row.getBoundingClientRect().height;
+    if (page.length && used + gap + height > list.clientHeight) {
+      alertPages.push(page);
+      page = [];
+      used = 0;
+    }
+    used += (page.length ? gap : 0) + height;
+    page.push(row);
+  }
+  alertPages.push(page);
+  showAlertPage();
+}
+
 function renderAlerts(alerts) {
   if (!alerts.length) {
+    clearTimeout(alertPageTimer);
+    alertRows = [];
+    $("alertPageControls").hidden = true;
     $("alertList").innerHTML = `<div class="item"><span>予約なし</span></div>`;
     return;
   }
@@ -568,7 +615,15 @@ function renderAlerts(alerts) {
       </div>
     </article>
   `).join("");
+  alertRows = Array.from($("alertList").children);
+  layoutAlertPages();
 }
+
+$("alertPrevious").onclick = () => showAlertPage(-1);
+$("alertNext").onclick = () => showAlertPage(1);
+window.addEventListener("resize", () => {
+  if (alertRows.length) layoutAlertPages();
+});
 
 function displayAlertLabel(alert) {
   const label = String(alert.label || "").trim();

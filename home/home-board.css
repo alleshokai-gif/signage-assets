@@ -51,7 +51,35 @@ body {
   overflow-wrap: anywhere;
 }
 
-.schedule { --home-accent: #f7bbd3; }
+.schedule { --home-accent: #f7bbd3; position: relative; }
+.schedule-paruru {
+  position: absolute;
+  right: var(--home-pad);
+  bottom: var(--home-pad);
+  height: 21.25vh;
+  visibility: hidden;
+  pointer-events: none;
+}
+.schedule-paruru-motion { display: block; height: 100%; }
+.schedule-paruru img { display: block; height: 100%; width: auto; }
+.schedule-paruru.is-visible { visibility: visible; }
+.schedule-paruru.is-visible .schedule-paruru-motion {
+  animation: paruru-enter .6s ease-out both;
+}
+.schedule-paruru.is-visible img { animation: paruru-idle 7s ease-in-out infinite; }
+@keyframes paruru-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes paruru-idle {
+  0%, 100% { transform: translateY(0); }
+  25% { transform: translateY(-3px); }
+  75% { transform: translateY(3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .schedule-paruru.is-visible .schedule-paruru-motion,
+  .schedule-paruru.is-visible img { animation: none; }
+}
 .weather-panel { --home-accent: #b5e1ff; }
 .life-panel { --home-accent: #d6ecad; }
 
@@ -70,98 +98,70 @@ body {
   font-size: 1.2em;
 }
 
+.schedule-body { flex: 1; min-height: 0; }
 .schedule-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .4em; }
-.schedule-empty { margin: 0; padding: .35em 0; color: var(--sv-muted); }
-#day-events { display: grid; gap: .16em; padding-bottom: .35em; }
-#day-events small { color: var(--sv-muted); font-size: 1em; }
+.schedule .schedule-heading h2, .schedule .school-events h2 { font-size: clamp(21px, 2.85vh, 32px); }
+.schedule-heading small, #remaining-page { color: var(--sv-muted); font-size: clamp(13px, 1.7vh, 20px); }
+#remaining-page { white-space: nowrap; }
+.schedule-note { margin: .1em 0 .25em; font-size: .83em; }
+.schedule-note:not(.sv-warning) { color: var(--sv-muted); }
 
-.focus-row {
+.family-row {
   display: grid;
-  grid-template-columns: 4.25em minmax(0, 1fr);
-  align-items: baseline;
-  gap: .35em;
-  padding: .12em 0;
-  border-top: 1px solid var(--sv-rule);
-}
-
-.focus-row h3,
-.remaining h3,
-.school-events h3,
-.school-days h4 { font-size: 1em; }
-
-.focus-row h3, .school-days h4,
-.event-meta, .event-time, .person, .school-detail, .brief-secondary {
-  color: var(--sv-muted);
-}
-
-.focus-value { font-weight: 700; }
-
-.remaining {
-  display: flex;
-  flex: 0 1 auto;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.home-content .remaining h3 {
-  padding: .22em 0 .12em;
-  border-top: 1px solid var(--sv-rule);
-}
-
-#remaining-page { color: var(--sv-muted); white-space: nowrap; }
-#remaining { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
-
-.remaining-row {
-  padding: .16em 0;
-  border-top: 1px solid var(--sv-rule);
-}
-
-.school-events {
-  flex-shrink: 0;
-  min-height: 0;
-  padding: .35em 0 .15em;
-  border-top: 1px solid var(--sv-rule);
-  overflow-y: auto;
-}
-
-.school-events h3 { margin-bottom: .25em; color: var(--home-accent); }
-
-.school-days {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .5em;
-}
-
-.school-days h4 { margin-bottom: .18em; }
-.school-days li + li { margin-top: .13em; }
-.school-detail { display: block; }
-.has-scheduled-events .school-events {
-  display: grid;
-  grid-template-columns: 3.5em minmax(0, 1fr);
-  align-items: start;
-}
-.has-scheduled-events .school-detail { display: inline; margin-inline-start: .35em; }
-
-.schedule:not(.has-scheduled-events) .school-events {
-  margin-top: .4em;
-}
-
-.schedule:not(.has-scheduled-events) .school-days {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-}
-
-.schedule:not(.has-scheduled-events) .school-days section {
-  display: grid;
-  grid-template-columns: 3em minmax(0, 1fr);
+  grid-template-columns: 6.65em 6.3em minmax(0, 1fr);
   align-items: baseline;
   gap: .45em;
-  padding: .4em 0;
+  padding: .16em 0;
+  border-top: 1px solid var(--sv-rule);
+  font-size: clamp(16px, 2.3vh, 26px);
 }
+.event-time, .event-note, .school-name, .school-day-heading, .brief-secondary { color: var(--sv-muted); }
+.family-title { font-weight: 700; }
+.event-note { font-size: .9em; }
+.schedule-continuation { margin: 0; }
+.schedule ul:not(:empty) + .schedule-continuation { display: none; }
 
-.schedule:not(.has-scheduled-events) .school-days section + section {
+.school-events {
+  margin-top: .38em;
+  padding-top: .28em;
   border-top: 1px solid var(--sv-rule);
 }
+
+.school-days {
+  --school-day-columns: minmax(0, 1fr);
+  font-size: clamp(16px, 2.2vh, 24px);
+}
+.school-days.has-tomorrow { --school-day-columns: repeat(2, minmax(0, 1fr)); }
+.school-row {
+  display: grid;
+  grid-template-columns: 5.1em var(--school-day-columns);
+  gap: .55em;
+  align-items: start;
+}
+.school-group {
+  padding: .24em 0;
+  border-top: 1px solid var(--sv-rule);
+}
+.school-group h3 { font-size: 1em; }
+.school-day-heading { padding-bottom: .12em; }
+.school-day-heading span { font-size: .86em; }
+.school-day-heading span:first-child { grid-column: 2; }
+.school-name { display: block; margin-top: .1em; font-size: .76em; font-weight: 400; }
+.school-day-label, .school-state { margin: 0; }
+.school-day-label { font-weight: 600; }
+.school-cell li { padding: .1em 0; }
+.school-event .event-time { display: inline-block; }
+.school-tag {
+  display: inline-block;
+  padding: 0 .26em;
+  border: 1px solid currentColor;
+  border-radius: .3em;
+  color: var(--sv-muted);
+  font-size: .78em;
+  white-space: nowrap;
+}
+.school-tag.is-off { color: var(--sv-caution); }
+.school-tag.is-cancelled { color: var(--sv-negative); }
 
 .weather-panel {
   grid-column: 1 / -1;
@@ -236,11 +236,9 @@ body {
 .life-panel.is-compact .home-updates { padding-top: .14em; }
 .message-title-line { display: block; }
 .brief-secondary { display: block; }
-.brief-detail, .message-date { color: var(--sv-muted); }
+.message-date { color: var(--sv-muted); }
 .brief-qualifier { margin-inline-start: .3em; color: var(--sv-muted); font-size: .72em; }
 .message-date { font-size: .72em; white-space: nowrap; }
-.brief-portrait { flex: 0 0 1.5em; }
-.brief-portrait img { display: block; width: 100%; height: auto; }
 .wallet-signal { font-size: .78em; vertical-align: .08em; }
 .wallet-segment { display: inline-block; max-width: 100%; }
 .wallet-amount { display: inline-block; white-space: nowrap; }
@@ -258,6 +256,11 @@ body {
 
 .home-updates .sv-status { font-size: inherit; white-space: normal; }
 
+@media (min-width: 1000px) and (max-height: 800px) {
+  .home-board { --home-gap: 8px; --home-pad: 8px; }
+  .home-content { grid-template-rows: clamp(64px, 9vh, 72px) minmax(0, 1fr); }
+}
+
 @media (max-width: 900px) {
   .home-content {
     grid-template-columns: minmax(0, 1fr);
@@ -268,4 +271,6 @@ body {
   .weather { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .weather li { padding: .25em; }
   .weather-reading { white-space: normal; }
+  .family-row { grid-template-columns: 5.2em 5.2em minmax(0, 1fr); }
+  .school-row { grid-template-columns: 3.5em var(--school-day-columns); gap: .35em; }
 }

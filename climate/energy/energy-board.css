@@ -105,7 +105,7 @@
 .energy-circuit-track { position: relative; height: .48em; background: var(--sv-surface); }
 .energy-circuit-track > span { position: absolute; height: 100%; background: var(--energy-use); }
 .energy-table { font-size: clamp(16px, 1.17vw, 23px); }
-.energy-table .energy-day { width: 5em; }
+.energy-table .energy-day { width: 6.5em; }
 .energy-table th, .energy-table td { text-align: right; white-space: nowrap; padding: .16em .28em; }
 .energy-table th { background: var(--sv-surface); white-space: pre-line; line-height: 1.2; }
 .energy-table thead tr:first-child th:not(:first-child) { text-align: center; }

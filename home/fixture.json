@@ -128,7 +128,7 @@
       "title": "終日",
       "value": "読み聞かせ週間",
       "sub": "",
-      "person": "共",
+      "person": "共通",
       "start": "",
       "end": "",
       "allDay": 1
@@ -218,5 +218,71 @@
     "text": "あたたかい飲みものを用意して、ひと休みしよう。",
     "dateKey": "D20261211",
     "today": false
+  },
+  "schools": {
+    "state": "ready",
+    "generatedAt": "2026-12-12T01:00:00Z",
+    "validUntil": "2026-12-15T15:00:00Z",
+    "skipped": 0,
+    "days": [
+      {
+        "date": "2026-12-12",
+        "which": "today",
+        "state": "ready",
+        "groups": [
+          {
+            "type": "elementary",
+            "name": "ひかり小学校",
+            "day": {"label": "登校日", "isSchoolDay": true, "dismissal": "14:10"},
+            "events": []
+          },
+          {
+            "type": "high_school",
+            "name": "青空高校",
+            "day": null,
+            "events": [
+              {"title": "合奏の合わせ", "startTime": "13:00", "endTime": "14:30", "timeStatus": "specified", "status": "planned", "category": "部活動", "allDay": false, "kind": ""}
+            ]
+          },
+          {
+            "type": "university",
+            "name": "さざなみ大学",
+            "day": null,
+            "events": [
+              {"title": "フィールド実習", "startTime": "", "endTime": "", "timeStatus": "undecided", "status": "cancelled", "category": "実習", "allDay": false, "kind": "実習"}
+            ]
+          }
+        ]
+      },
+      {
+        "date": "2026-12-13",
+        "which": "tomorrow",
+        "state": "ready",
+        "groups": [
+          {
+            "type": "elementary",
+            "name": "ひかり小学校",
+            "day": {"label": "おやすみ", "isSchoolDay": false, "dismissal": ""},
+            "events": []
+          },
+          {
+            "type": "high_school",
+            "name": "青空高校",
+            "day": null,
+            "events": [
+              {"title": "部活動", "startTime": "", "endTime": "", "timeStatus": "not_listed", "status": "off", "category": "部活動", "allDay": false, "kind": ""}
+            ]
+          },
+          {
+            "type": "university",
+            "name": "さざなみ大学",
+            "day": null,
+            "events": [
+              {"title": "英語の口頭試験", "startTime": "10:00", "endTime": "11:00", "timeStatus": "specified", "status": "planned", "category": "試験", "allDay": false, "kind": "試験"}
+            ]
+          }
+        ]
+      }
+    ]
   }
 }
