@@ -8,6 +8,8 @@
   const PAGE_INTERVAL_MS = 20_000;
   const TOUCH_PAUSE_MS = 60_000;
   const MIN_MESSAGE_FONT_PX = 18;
+  const CHARACTER_INTERVAL_MS = 60_000;
+  const PARURU_TEXT_GAP_PX = 12;
   const tokyoDay = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit'
   });
@@ -32,6 +34,7 @@
   const hasText = value => typeof value === 'string' && !['', '-', '—'].includes(value.trim());
   const hasValue = row => Boolean(row && hasText(row.value));
   let remainingPager;
+  let paruru;
 
   function dateKey(date) {
     const parts = Object.fromEntries(tokyoDay.formatToParts(date).map(part => [part.type, part.value]));
@@ -88,16 +91,79 @@
     }
   }
 
-  function characterPortrait(h, filename, onChange) {
-    const image = h('img', {alt: ''});
-    const frame = h('span', {class: 'brief-portrait', hidden: ''}, image);
-    image.addEventListener('error', () => { frame.hidden = true; onChange(); });
-    image.addEventListener('load', () => { frame.hidden = false; onChange(); });
-    image.src = '../assets/characters/' + filename;
-    return frame;
+  function paruruPose(now, hasPlans, schoolDay) {
+    if (!(now instanceof Date) || !Number.isFinite(now.getTime())) return 'bust_normal';
+    const hour = Number(tokyoUpdate.formatToParts(now).find(part => part.type === 'hour').value);
+    if (hour < 5 || hour >= 21) return 'bust_sleepy';
+    if (hour < 10) return 'action_coffee';
+    if (hour >= 17) return 'bust_smile';
+    if (hasPlans) return 'action_memo';
+    return [false, 0].includes(schoolDay) ? 'bust_happy' : 'action_tablet';
   }
 
-  function createRemainingPager(board, list, indicator, section, focus) {
+  function createParuru(board, schedule) {
+    const {h} = window.SignageView;
+    const textRects = typeof window.SignageView.textRects === 'function' ? window.SignageView.textRects : null;
+    const motion = h('span', {class: 'schedule-paruru-motion'});
+    const frame = h('span', {class: 'schedule-paruru', 'aria-hidden': 'true'}, motion);
+    schedule.appendChild(frame);
+    let pose;
+    let loaded = false;
+    let paged = false;
+    let updatePose;
+
+    function fit(hasPages = paged) {
+      paged = hasPages;
+      let fits = false;
+      if (textRects && loaded && !paged && !board.hidden) {
+        const area = frame.getBoundingClientRect();
+        const card = schedule.getBoundingClientRect();
+        fits = area.height > 0 && area.width > 0 && area.top >= card.top && area.left >= card.left &&
+          textRects(schedule).every(text => text.right + PARURU_TEXT_GAP_PX <= area.left ||
+            text.left >= area.right + PARURU_TEXT_GAP_PX || text.bottom + PARURU_TEXT_GAP_PX <= area.top);
+      }
+      frame.classList.toggle('is-visible', fits);
+    }
+
+    function select(next) {
+      if (next === pose) return;
+      pose = next;
+      loaded = false;
+      fit();
+      if (!next) {
+        motion.replaceChildren();
+        return;
+      }
+      const image = h('img', {alt: 'ぱるる'});
+      motion.replaceChildren(image);
+      image.addEventListener('load', () => {
+        if (image !== motion.firstChild) return;
+        loaded = true;
+        fit();
+      });
+      image.addEventListener('error', () => {
+        if (image !== motion.firstChild) return;
+        loaded = false;
+        pose = undefined; // retry on the next pose check
+        fit();
+      });
+      image.src = '../assets/characters/paruru/' + next + '.png';
+    }
+
+    window.setInterval(() => updatePose?.(new Date()), CHARACTER_INTERVAL_MS);
+    return {
+      fit,
+      update({date, hub}, meta, hasPlans) {
+        updatePose = meta.source === 'fixture' ? undefined : now => {
+          select(!board.hidden && !meta.warning && dateKey(now) === date
+            ? paruruPose(now, hasPlans, hub.is_school_day) : null);
+        };
+        select(meta.warning ? null : paruruPose(meta.now, hasPlans, hub.is_school_day));
+      }
+    };
+  }
+
+  function createRemainingPager(board, list, indicator, section, focus, onPageChange) {
     let rows = [];
     let pages = [];
     let page = 0;
@@ -112,6 +178,7 @@
       focus.hidden = !hasFocus || (separateFocus && page !== 0);
       indicator.hidden = pages.length < 2;
       indicator.textContent = indicator.hidden ? '' : `${page + 1} / ${pages.length}`;
+      onPageChange(pages.length > 1);
     }
 
     function advance() {
@@ -258,8 +325,8 @@
       const body = el('home-message');
       if (body) fitMessage(briefs, body);
     };
-    const brief = (label, value, portrait, className = 'brief', bodyAttrs = {}) => h('div', {class: className},
-      h('dt', {}, portrait && characterPortrait(h, portrait, refitMessage), h('span', {}, label)),
+    const brief = (label, value, className = 'brief', bodyAttrs = {}) => h('div', {class: className},
+      h('dt', {}, h('span', {}, label)),
       h('dd', bodyAttrs, value));
     const trash = slots.get('trash');
     const trashDetails = eventDetails(trash, false);
@@ -293,10 +360,10 @@
       brief('ゴミ', [short(hub.garbage_short), calendarTrash]),
       brief(['給食', h('small', {class: 'brief-qualifier'}, '次回')], short(hub.lunch_short)),
       brief('家計', wallet),
-      brief('ひとこと', short(hub.shimai_message), 'peno.png'),
+      brief('ひとこと', short(hub.shimai_message)),
       brief(['今日の', h('span', {class: 'message-title-line'}, 'メッセージ')],
         message ? [message.text.replace(/[ \t]*[\r\n][ \t\r\n]*/g, ' '), messageDate && ' ', messageDate]
-          : missing(), 'shimao.png', 'brief brief-message',
+          : missing(), 'brief brief-message',
         {id: 'home-message'})
     );
     el('hub-update').replaceChildren('HUB 更新 ',
@@ -307,15 +374,18 @@
     el('content').hidden = false;
     refitMessage();
     if (!remainingPager) {
-      remainingPager = createRemainingPager(window.document.querySelector('.sv-board'),
-        el('remaining'), el('remaining-page'), el('remaining-section'), focus);
+      const boardElement = window.document.querySelector('.sv-board');
+      paruru = createParuru(boardElement, el('schedule'));
+      remainingPager = createRemainingPager(boardElement,
+        el('remaining'), el('remaining-page'), el('remaining-section'), focus, paruru.fit);
       window.addEventListener('resize', refitMessage);
     }
     remainingPager(remainingItems, hasFocus);
+    paruru.update(data, meta, hasFocus || remaining.length > 0 || hasValue(slots.get('allday')));
   }
 
   if (typeof module === 'object' && module.exports) {
-    module.exports = {validate, remainingRows, walletParts, render};
+    module.exports = {validate, remainingRows, walletParts, paruruPose, render};
   } else {
     window.SignageView.load({view: VIEW, maxCacheAgeMs: MAX_CACHE_AGE_MS, validate, render});
   }

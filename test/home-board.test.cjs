@@ -5,9 +5,22 @@ const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 const fixture = require('../home/fixture.json');
-const {validate, remainingRows, walletParts} = require('../home/home-board.js');
+const {validate, remainingRows, walletParts, paruruPose} = require('../home/home-board.js');
 
 const now = new Date('2026-12-12T01:20:00Z');
+
+test('chooses the Paruru pose at JST boundaries and from plans and school status', () => {
+  for (const [time, hasPlans, schoolDay, expected] of [
+    ['04:59', false, null, 'bust_sleepy'], ['05:00', false, null, 'action_coffee'],
+    ['09:59', true, false, 'action_coffee'], ['10:00', true, false, 'action_memo'],
+    ['10:00', false, null, 'action_tablet'], ['10:00', false, true, 'action_tablet'],
+    ['16:59', false, 0, 'bust_happy'], ['17:00', false, false, 'bust_smile'],
+    ['20:59', true, true, 'bust_smile'], ['21:00', true, true, 'bust_sleepy']
+  ]) {
+    assert.equal(paruruPose(new Date(`2026-12-12T${time}:00+09:00`), hasPlans, schoolDay), expected);
+  }
+  assert.equal(paruruPose(new Date(NaN), false, null), 'bust_normal');
+});
 
 test('accepts complete same-day data and rejects stale, future and malformed data', () => {
   assert.equal(validate(fixture, {now}), true);
@@ -74,7 +87,9 @@ test('renders empty slots, holiday, school groups, and the common warning timest
   const nodes = new Map();
   const lifeClasses = new Set();
   const listeners = new Map();
-  const portraits = [];
+  let frame;
+  let scheduleText = [];
+  let checkPose;
   const amounts = [];
   const walletSegments = [];
   const board = {hidden: false};
@@ -86,10 +101,16 @@ test('renders empty slots, holiday, school groups, and the common warning timest
     const events = new Map();
     const node = {tag, attrs, hidden: 'hidden' in attrs, events, style: {},
       addEventListener: (type, callback) => { events.set(type, callback); },
+      classList: {toggle: (name, enabled) => { node[name] = enabled; }},
+      replaceChildren(...items) { children = items; },
+      get firstChild() { return children[0]; },
       getBoundingClientRect: () => ({height: 30}), get textContent() {
       return children.flat(Infinity).map(item => item?.textContent ?? (item || '')).join('');
     }};
-    if (attrs.class === 'brief-portrait') portraits.push({frame: node, image: children[0]});
+    if (attrs.class === 'schedule-paruru') {
+      frame = node;
+      node.getBoundingClientRect = () => ({height: 170, width: 100, top: 460, left: 550, right: 650});
+    }
     if (attrs.class === 'wallet-amount') amounts.push(node.textContent);
     if (attrs.class === 'wallet-segment') walletSegments.push(node.textContent);
     if (attrs.id) nodes.set(attrs.id, node);
@@ -99,9 +120,11 @@ test('renders empty slots, holiday, school groups, and the common warning timest
     addEventListener(name, callback) { listeners.set(name, [...(listeners.get(name) || []), callback]); },
     getComputedStyle() { return {fontSize: '22px'}; },
     setTimeout(callback, delay) { pending = {callback, delay}; return pending; },
+    setInterval(callback, delay) { assert.equal(delay, 60_000); checkPose = callback; },
     clearTimeout(timer) { if (pending === timer) pending = undefined; },
     SignageView: {
       h,
+      textRects: () => scheduleText,
       load(options) {
         assert.equal(options.view, 'home_board');
         assert.equal(options.maxCacheAgeMs, 24 * 60 * 60 * 1000);
@@ -130,11 +153,12 @@ test('renders empty slots, holiday, school groups, and the common warning timest
       },
       getElementById(id) {
         if (!nodes.has(id)) nodes.set(id, {
+          appendChild(child) { this.child = child; },
           replaceChildren(...children) { this.children = children.filter(Boolean); },
           parentElement: {classList: {add: name => lifeClasses.add(name), remove: name => lifeClasses.delete(name)}},
           get clientHeight() { return availableBriefHeight + (lifeClasses.has('is-compact') ? 20 : 0); },
           get scrollHeight() { return (parseInt(nodes.get('home-message').style.fontSize, 10) || 22) * 20; },
-          getBoundingClientRect: () => ({height: 65}),
+          getBoundingClientRect: () => ({height: 65, top: 240, left: 30}),
           classList: {toggle: (name, enabled) => { nodes.get(id).warning = [name, enabled]; }}
         });
         return nodes.get(id);
@@ -142,7 +166,7 @@ test('renders empty slots, holiday, school groups, and the common warning timest
     }
   };
   const file = fs.readFileSync(path.join(__dirname, '../home/home-board.js'), 'utf8');
-  vm.runInNewContext(file, {window});
+  vm.runInNewContext(file, {window, Date});
   const visible = id => nodes.get(id).children.map(node => node.textContent ?? node).join('');
   assert.match(visible('focus'), /いま—/);
   assert.match(visible('focus'), /10:45〜11:15 · 開館後/);
@@ -180,14 +204,8 @@ test('renders empty slots, holiday, school groups, and the common warning timest
   listeners.get('resize').forEach(callback => callback());
   assert.equal(message.style.fontSize, '');
   assert.equal(lifeClasses.has('is-compact'), false);
-  assert.deepEqual(portraits.map(({image}) => image.src), ['peno.png', 'shimao.png'].map(name => '../assets/characters/' + name));
-  for (const {frame, image} of portraits) {
-    assert.equal(frame.hidden, true);
-    image.events.get('load')();
-    assert.equal(frame.hidden, false);
-    image.events.get('error')();
-    assert.equal(frame.hidden, true);
-  }
+  assert.equal(frame.firstChild.firstChild, undefined);
+  assert.equal(typeof checkPose, 'function');
   assert.match(visible('hub-update'), /HUB 更新.*10:\d{2}:\d{2} · 朝/);
   assert.match(visible('briefs'), /●.*1,280円\/日.*●.*2,400円\/日/);
   assert.deepEqual(amounts, ['1,280円/日', '2,400円/日']);
@@ -216,8 +234,10 @@ test('renders empty slots, holiday, school groups, and the common warning timest
   assert.equal(pending.delay, 60_000);
   data.message = {text: '今日の文', today: true, dateKey: 'D20261212'};
   data.hub.weather_tachikawa = 'くもり　最高 15℃ / 最低 12℃　降水 20%';
-  render(data, {warning: false, statusText: '更新'});
+  render(data, {warning: false, statusText: '更新', now});
   assert.match(visible('weather'), /立川 くもり　最高 15℃ \/ 最低 12℃　降水 20%/);
+  frame.firstChild.firstChild.events.get('load')();
+  assert.equal(frame['is-visible'], false, 'a paginated schedule leaves no room');
   assert.match(visible('briefs'), /今日のメッセージ今日の文$/);
   assert.equal(pending.delay, 60_000);
   pending.callback();
@@ -227,17 +247,36 @@ test('renders empty slots, holiday, school groups, and the common warning timest
   assert.equal(nodes.get('remaining-page').textContent, '1 / 3');
 
   for (const row of data.board.filter(row => /^(now|next|later|rest_\d+)$/.test(row.key))) row.value = '-';
-  render(data, {warning: false, statusText: '更新'});
+  render(data, {warning: false, statusText: '更新', now});
   assert.equal(nodes.get('schedule-empty').hidden, true);
   data.board.find(row => row.key === 'allday').value = '-';
   data.message = null;
-  render(data, {warning: false, statusText: '更新'});
+  render(data, {warning: false, statusText: '更新', now});
   assert.match(visible('briefs'), /今日のメッセージ—$/);
   assert.equal(nodes.get('schedule-empty').hidden, false);
   assert.equal(nodes.get('focus').hidden, true);
   assert.equal(nodes.get('remaining-section').hidden, true);
   assert.equal(nodes.get('remaining-page').hidden, true);
   assert.equal(pending, undefined);
+  const image = frame.firstChild.firstChild;
+  assert.equal(image.attrs.alt, 'ぱるる');
+  assert.equal(image.src, '../assets/characters/paruru/bust_happy.png');
+  assert.equal(frame['is-visible'], false);
+  image.events.get('load')();
+  assert.equal(frame['is-visible'], true);
+  scheduleText = [{left: 75, right: 530, bottom: 500}];
+  listeners.get('resize').forEach(callback => callback());
+  assert.equal(frame['is-visible'], true, 'school text on the left has room');
+  scheduleText[0].right = 580;
+  listeners.get('resize').forEach(callback => callback());
+  assert.equal(frame['is-visible'], false, 'text reaches the image area');
+  scheduleText = [];
+  listeners.get('resize').forEach(callback => callback());
+  assert.equal(frame['is-visible'], true);
+  image.events.get('error')();
+  assert.equal(frame['is-visible'], false);
+  render(data, {warning: true, statusText: '更新失敗', now});
+  assert.equal(frame.firstChild.firstChild, undefined);
 });
 
 test('lets schedule and school rows take natural heights and keeps money units together', () => {
@@ -247,4 +286,5 @@ test('lets schedule and school rows take natural heights and keeps money units t
   assert.doesNotMatch(css, /\.schedule:not\(\.has-scheduled-events\) \.school-days\s*\{[^}]*grid-template-rows/);
   assert.doesNotMatch(css, /\.briefs\s*\{[^}]*overflow-y:\s*(auto|scroll)/);
   assert.match(css, /\.wallet-amount\s*\{[^}]*white-space:\s*nowrap/);
+  assert.match(css, /\(prefers-reduced-motion: reduce\)[^{]*\{[^}]*\.schedule-paruru\.is-visible img\s*\{\s*animation: none/);
 });

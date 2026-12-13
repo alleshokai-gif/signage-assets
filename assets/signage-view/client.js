@@ -242,5 +242,16 @@
     return element;
   }
 
-  window.SignageView = {load, h};
+  function textRects(element) {
+    const walker = window.document.createTreeWalker(element, 4); // SHOW_TEXT
+    const range = window.document.createRange();
+    const rects = [];
+    while (walker.nextNode()) {
+      range.selectNodeContents(walker.currentNode);
+      rects.push(...Array.from(range.getClientRects()));
+    }
+    return rects;
+  }
+
+  window.SignageView = {load, h, textRects};
 })(window);

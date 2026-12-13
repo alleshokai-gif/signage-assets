@@ -222,6 +222,37 @@ test('dashboard uses the cardholder for a blank merchant and hides Tokyo midnigh
     .querySelector('.finance-dashboard-merchant').textContent,'—');
 });
 
+test('dashboard keeps one Popio image and labels the current JST budget first, then household risk', () => {
+  const {options,fixture,content} = harness('dashboard');
+  let firstImage;
+  for (const [rate, month, risk, text, color] of [
+    [1.01, '2026-12', '🟢', '予算オーバー', 'sv-negative'],
+    [1, '2026-12', '🔴', '予算に注意', 'sv-caution'],
+    [.8, '2026-12', '🟢', '予算に注意', 'sv-caution'],
+    [.79, '2026-12', '🟡', 'ようすを見よう', 'sv-caution'],
+    [1.01, '2026-11', '🟢', '順調', 'sv-positive'],
+    [null, '2026-12', '🔴\uFE0F', '赤字に注意', 'sv-negative'],
+    [null, '2026-12', '🟠', '', ''],
+    [null, '2026-12', '', '', '']
+  ]) {
+    const data = {...fixture,cardBudget:{...fixture.cardBudget,month,rate},brief:{...fixture.brief,risk}};
+    options.render(data,{source:'fixture',now});
+    const popio = content.querySelector('.finance-dashboard-popio');
+    const [image] = popio.querySelectorAll('img');
+    assert.equal(popio.querySelectorAll('img').length,1);
+    firstImage ??= image;
+    assert.equal(image,firstImage);
+    assert.equal(image.src,'../../assets/characters/popio/finance.png');
+    assert.equal(image.attributes.alt,'ぽぴお');
+    const label = popio.querySelector('.finance-dashboard-popio-label');
+    assert.equal(label.textContent,text);
+    assert.equal(label.hidden,!text);
+    assert.equal(label.attributes.class,color ? 'finance-dashboard-popio-label ' + color : 'finance-dashboard-popio-label');
+  }
+  assert.match(finance('finance.css'),
+    /\(prefers-reduced-motion: reduce\)[^{]*\{[^}]*\.finance-dashboard-popio\.is-visible \.is-entering\s*\{\s*animation: none/);
+});
+
 test('formats yen, signed changes and missing values separately', () => {
   const {window:{SignageFinance:{amount,delta}}} = harness('dashboard');
   assert.equal(amount(1234567),'1,234,567円');

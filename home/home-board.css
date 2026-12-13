@@ -51,7 +51,35 @@ body {
   overflow-wrap: anywhere;
 }
 
-.schedule { --home-accent: #f7bbd3; }
+.schedule { --home-accent: #f7bbd3; position: relative; }
+.schedule-paruru {
+  position: absolute;
+  right: var(--home-pad);
+  bottom: var(--home-pad);
+  height: 21.25vh;
+  visibility: hidden;
+  pointer-events: none;
+}
+.schedule-paruru-motion { display: block; height: 100%; }
+.schedule-paruru img { display: block; height: 100%; width: auto; }
+.schedule-paruru.is-visible { visibility: visible; }
+.schedule-paruru.is-visible .schedule-paruru-motion {
+  animation: paruru-enter .6s ease-out both;
+}
+.schedule-paruru.is-visible img { animation: paruru-idle 7s ease-in-out infinite; }
+@keyframes paruru-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes paruru-idle {
+  0%, 100% { transform: translateY(0); }
+  25% { transform: translateY(-3px); }
+  75% { transform: translateY(3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .schedule-paruru.is-visible .schedule-paruru-motion,
+  .schedule-paruru.is-visible img { animation: none; }
+}
 .weather-panel { --home-accent: #b5e1ff; }
 .life-panel { --home-accent: #d6ecad; }
 
@@ -239,8 +267,6 @@ body {
 .brief-detail, .message-date { color: var(--sv-muted); }
 .brief-qualifier { margin-inline-start: .3em; color: var(--sv-muted); font-size: .72em; }
 .message-date { font-size: .72em; white-space: nowrap; }
-.brief-portrait { flex: 0 0 1.5em; }
-.brief-portrait img { display: block; width: 100%; height: auto; }
 .wallet-signal { font-size: .78em; vertical-align: .08em; }
 .wallet-segment { display: inline-block; max-width: 100%; }
 .wallet-amount { display: inline-block; white-space: nowrap; }

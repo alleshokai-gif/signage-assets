@@ -18,6 +18,14 @@
   const yoyRowHeightEm = 1.95;
   const pageIntervalMs = 20 * 1000;
   const touchPauseMs = 60 * 1000;
+  const popioTextGapPx = 12;
+  const popioImageSrc = '../../assets/characters/popio/finance.png';
+  const popioRisks = new Map([
+    ['🔴',['赤字に注意','sv-negative']],
+    ['🟡',['ようすを見よう','sv-caution']],
+    ['🟢',['順調','sv-positive']]
+  ]);
+  let popio, popioLabel, popioReady;
   const categoryColors = [
     '#215f9d','#ab581d','#3b7d54','#7d4d96','#b13d4c','#008288','#827515','#b16a9f'
   ];
@@ -639,6 +647,46 @@
         h('p',{class:'finance-dashboard-meta'},recent ? '利用記録なし' : '未取得')));
   }
 
+  function fitPopio() {
+    const brief = popio?.parentElement;
+    if (!brief) return;
+    const area = popio.getBoundingClientRect();
+    const label = popioLabel.hidden ? null : popioLabel.getBoundingClientRect();
+    const fits = popioReady && typeof SignageView.textRects === 'function' && area.width > 0 && area.height > 0 &&
+      (!label || label.left >= brief.getBoundingClientRect().left) &&
+      Array.from(brief.children).filter(element => element !== popio).every(element =>
+        SignageView.textRects(element).every(text => text.right + popioTextGapPx <= area.left &&
+          (!label || text.bottom <= label.top || text.top >= label.bottom ||
+            text.right + popioTextGapPx <= label.left)));
+    popio.classList.toggle('is-visible', fits);
+  }
+
+  function dashboardPopio(rate, riskEmoji) {
+    const [label, color] = (rate > 1 ? ['予算オーバー','sv-negative']
+      : rate >= .8 ? ['予算に注意','sv-caution']
+      : popioRisks.get(riskEmoji.replace(/\uFE0F/g, ''))) || ['',''];
+    if (!popio) {
+      popioLabel = h('span');
+      const image = h('img',{class:'is-entering',alt:'ぽぴお'});
+      popio = h('span',{class:'finance-dashboard-popio'},popioLabel,image);
+      image.addEventListener('load', () => {
+        popioReady = true;
+        fitPopio();
+      });
+      image.addEventListener('error', () => {
+        popioReady = false;
+        fitPopio();
+        popio = null; // recreate (and retry the image) on the next refresh
+      });
+      image.addEventListener('animationend', () => image.classList.remove('is-entering'));
+      image.src = popioImageSrc;
+    }
+    popioLabel.textContent = label;
+    popioLabel.setAttribute('class', ['finance-dashboard-popio-label',color].filter(Boolean).join(' '));
+    popioLabel.hidden = !label;
+    return popio;
+  }
+
   const renderers = {
     finance_dashboard({brief,year,closedMonth,outlook,months,wallet,cardBudget,recentCardUses},meta) {
       const budget = cardBudget?.month === monthAt(meta.now || new Date()) ? cardBudget : null;
@@ -650,7 +698,8 @@
             h('p',{class:'finance-comment'},brief.comment || '—'),
             h('div',{class:'finance-dashboard-brief-totals'},
               h('span',{},'収入 ' + amount(brief.income)),h('span',{},'支出 ' + amount(brief.expense)),
-              h('span',{},'収支 ' + amount(brief.balance)))),
+              h('span',{},'収支 ' + amount(brief.balance))),
+            dashboardPopio(budget?.rate,brief.risk)),
           h('div',{class:'finance-dashboard-outlook'},h('h2',{},year + '年 年間着地見込み'),
             h('div',{class:'sv-kpis finance-kpis'},
               kpi('支出',amount(outlook.expense)),kpi('収入',amount(outlook.income)),
@@ -888,6 +937,7 @@
       layoutPages?.();
       layoutTablePages(content);
       plots.forEach(draw => draw());
+      if (view === 'finance_dashboard') fitPopio();
     };
     const rotatesTables = ['finance_cashflow','finance_pickup','finance_vendor_rank'].includes(view);
     let shownSnapshot;

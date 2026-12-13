@@ -1,2 +1,0 @@
-- `shimao.png` — 正方形・透過PNG・256px程度
-- `peno.png` — 正方形・透過PNG・256px程度
