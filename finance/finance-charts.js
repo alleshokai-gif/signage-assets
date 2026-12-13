@@ -119,7 +119,7 @@
     const {
       title, labels, bars = [], lines = [], steps, stacked = false, unit = '', rightUnit,
       short = labels, narrowLabels, compact = false, format = axisFormat.format, scaleBy = 1, allLabels = false,
-      axisSize, tight = false, maxBarSlot = 116, overview = false, highlight, gapSlots = [],
+      axisSize, tight = false, shortAxis = false, maxBarSlot = 116, overview = false, highlight, gapSlots = [],
       gapLabel, gapTitle = '欠測', monthNotes = [], stackNotes
     } = options;
     const n = labels.length;
@@ -136,8 +136,10 @@
     const textWidth = label => Array.from(label).reduce((total, ch) =>
       total + (/^[\x20-\x7e]$/.test(ch) ? 0.62 : 1) * fontSize, 0);
     const left = Math.ceil(fontSize * (compact ? 2.35 : 2.8) + 11);
-    const top = overview ? Math.ceil(fontSize * 2.35 + 7) : Math.ceil(fontSize * (tight ? 2.1 : 2.35) + (tight ? 12 : 10));
-    const bottom = height - (overview ? fontSize + 21 : Math.ceil(fontSize * (tight ? 1.55 : 2.15) + 8));
+    const top = shortAxis ? fontSize + 11 : overview ? Math.ceil(fontSize * 2.35 + 7) :
+      Math.ceil(fontSize * (tight ? 2.1 : 2.35) + (tight ? 12 : 10));
+    const bottom = height - (shortAxis ? fontSize + 12 : overview ? fontSize + 21 :
+      Math.ceil(fontSize * (tight ? 1.55 : 2.15) + 8));
     const secondary = rightUnit ? scale(lines.filter(line => line.secondary).flatMap(line => line.values),
       bottom - top, bottom, compact ? 2 : 4) : null;
     const rightLabels = secondary ? [rightUnit,...secondary.ticks.map(axisFormat.format)] : [];
@@ -169,10 +171,15 @@
       }
     }
     svg(root,'text',{x:left - 7,y:fontSize + 7,'text-anchor':'end'},unit);
+    let lastTickLabel = Infinity;
     for (const tick of axis.ticks) {
       const at = axis.y(tick);
       svg(root,'line',{x1:left,x2:right,y1:at,y2:at,stroke:tick === 0 ? muted : rule});
-      svg(root,'text',{x:left - 7,y:at + 5,'text-anchor':'end'},axisFormat.format(tick));
+      const labelSpacing = fontSize + 2;
+      if (!shortAxis || at >= fontSize * 2 + 4 && Math.abs(at - lastTickLabel) >= labelSpacing) {
+        svg(root,'text',{x:left - 7,y:at + 5,'text-anchor':'end'},axisFormat.format(tick));
+        lastTickLabel = at;
+      }
     }
     if (secondary) {
       svg(root,'text',{x:right + 7,y:fontSize + 7},rightUnit);
