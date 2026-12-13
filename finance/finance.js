@@ -18,6 +18,7 @@
   const yoyRowHeightEm = 1.95;
   const pageIntervalMs = 20 * 1000;
   const touchPauseMs = 60 * 1000;
+  const cashflowRangeKey = 'signage-finance-cashflow-range-v1';
   const popioTextGapPx = 12;
   const popioImageSrc = '../../assets/characters/popio/finance.png';
   const popioRisks = new Map([
@@ -260,9 +261,9 @@
       h('thead',{},h('tr',{},headings.map((value,i) => cell('th',value,i)))),
       h('tbody',{},rows.map(entries => h('tr',{},entries.map((value,i) => cell('td',value,i))))));
   }
-  function kpi(label, value, className = '') {
+  function kpi(label, value, className = '', note) {
     return h('div',{},h('div',{class:'finance-kpi-label'},label),
-      h('div',{class:'sv-kpi-value ' + className},value));
+      h('div',{class:'sv-kpi-value ' + className},value),note);
   }
 
   const tablePagers = new WeakMap();
@@ -374,6 +375,8 @@
   const bridgeNames = [['opening','期初資金'],['operating','生活CF'],['investing','投資CF'],['financing','財務CF'],
     ['unclassified','未分類CF'],['net','純CF'],['balanceDelta','残高増減'],['adjustment','調整差額'],
     ['ending','期末資金'],['checkDiff','照合差額']];
+  const bridgeFields = ['opening','operating','investing','financing','unclassified','adjustment','ending'];
+  const bridgeLabels = ['期首','生活','投資','財務','未分類','調整','期末'];
   const pickupNames = [['income','収入'],['expense','支出'],['balance','収支'],
     ['fixed','固定費'],['variable','変動費'],['event','イベント費']];
   const precise = new Intl.NumberFormat('ja-JP',{maximumFractionDigits:6});
@@ -382,21 +385,27 @@
   const showText = value => value || '—';
   const scroll = (child,label) => h('div',{class:'finance-detail-scroll',tabindex:'0','aria-label':label},child);
 
-  function chooser(label, entries, draw) {
+  function choiceControl(label, entries, draw) {
     const select = h('select',{'aria-label':label},entries.map(([value,name]) => h('option',{value},name)));
     const display = h('div',{class:'finance-choice-content'});
-    const update = value => {
-      display.replaceChildren(...[].concat(draw(value)));
+    let selected = entries[0][0];
+    const refresh = () => {
+      if (display.querySelector('.finance-plot')) plots = [];
+      display.replaceChildren(...[].concat(draw(selected)));
       layoutTablePages(display);
       plots.forEach(draw => draw());
     };
     select.onchange = () => {
-      if (display.querySelector?.('.finance-plot')) plots = [];
-      update(select.value);
+      selected = select.value;
+      refresh();
     };
-    update(entries[0][0]);
-    return h('div',{class:'finance-choice'},
+    refresh();
+    const element = h('div',{class:'finance-choice'},
       h('label',{class:'finance-choice-label'},h('span',{},label),select),display);
+    return {element,refresh};
+  }
+  function chooser(label, entries, draw) {
+    return choiceControl(label,entries,draw).element;
   }
   function monthChoices(label,records,draw,latestLabel = '（最新）') {
     if (!records.length) return h('p',{class:'sv-missing'},'表示できる集計がありません');
@@ -687,6 +696,180 @@
     return popio;
   }
 
+  let cashflowRange;
+  function readCashflowRange() {
+    try { return JSON.parse(window.localStorage.getItem(cashflowRangeKey)); }
+    catch (_) { return null; }
+  }
+  function saveCashflowRange(range) {
+    cashflowRange = range;
+    try { window.localStorage.setItem(cashflowRangeKey,JSON.stringify(range)); }
+    catch (_) { /* The current selection still works without storage. */ }
+  }
+
+  function cashflowRangeBar(years, keys, getRange, choose) {
+    const presets = years.map(year => [{mode:'year',year},year + '年']);
+    presets.push([{mode:'all'},'全期間'],[{mode:'range'},'期間指定']);
+    const buttons = presets.map(([preset,label]) => {
+      const button = h('button',{type:'button'},label);
+      button.onclick = () => {
+        const {range,from,to} = getRange();
+        if (range.mode === preset.mode && range.year === preset.year) return;
+        choose(preset.mode === 'range' ? {mode:'range',from,to} : preset);
+      };
+      return button;
+    });
+    const selectMonth = label => h('select',{'aria-label':label},keys.map(key => h('option',{value:key},period(key))));
+    const start = selectMonth('開始年月');
+    const end = selectMonth('終了年月');
+    start.onchange = () => choose({mode:'range',from:start.value,to:start.value > end.value ? start.value : end.value});
+    end.onchange = () => choose({mode:'range',from:end.value < start.value ? end.value : start.value,to:end.value});
+    const dates = h('div',{class:'finance-cf-dates'},
+      h('label',{},h('span',{},'開始年月'),start),h('label',{},h('span',{},'終了年月'),end));
+    const element = h('div',{class:'finance-cf-range','aria-label':'表示期間',role:'group'},
+      h('div',{class:'finance-cf-presets'},buttons),dates);
+    function sync() {
+      const {range,from,to} = getRange();
+      buttons.forEach((button,i) => {
+        const [preset] = presets[i];
+        button.setAttribute('aria-pressed',range.mode === preset.mode && range.year === preset.year);
+      });
+      dates.hidden = range.mode !== 'range';
+      start.value = from;
+      end.value = to;
+    }
+    sync();
+    return {element,sync};
+  }
+
+  function cashflowBridgeGraph(month, steps, scope = '') {
+    return graph(period(month) + 'の資金増減' + scope,{
+      ...yens,labels:steps.map(item => item.step),short:bridgeLabels,steps,allLabels:true
+    });
+  }
+  function cashflowBridgeSteps(item) {
+    return bridgeSteps.map(([step,order,kind],i) => ({step,order,kind,amount:item[bridgeFields[i]]}));
+  }
+  const noCashflowBridge = () => h('p',{class:'sv-missing'},'この期間の資金増減はありません');
+
+  function cashflowBridgeDetail(history, bridge, fallback) {
+    const records = history.slice().reverse();
+    if (fallback && !records.some(item => item.month === fallback.month)) {
+      records.push({month:fallback.month,...Object.fromEntries(bridgeFields.map((key,i) => [key,fallback.steps[i].amount]))});
+    }
+    if (!records.length) return noCashflowBridge();
+    const choices = records.map(({month}) => [month,period(month)]);
+    if (!bridge) choices.unshift(['','月を選択']);
+    else {
+      const initial = choices.findIndex(([month]) => month === bridge.month);
+      choices.unshift(...choices.splice(initial,1));
+    }
+    return chooser('資金増減の月',choices,month => {
+      if (!month) return noCashflowBridge();
+      const item = records.find(record => record.month === month);
+      return [h('h2',{},'管理対象銀行 · 月次'),
+        fieldsGrid([['集計日',showText(item.periodDate)],['開始日',showText(item.startDate)],['終了日',showText(item.endDate)],
+          ...bridgeNames.map(([key,name]) => [name,amount(item[key])])]),
+        cashflowBridgeGraph(month,cashflowBridgeSteps(item))];
+    });
+  }
+
+  function cashflowOverview(months, history, range, bridge, legacyBridge) {
+    const sourceKeys = months.map(item => item.month);
+    const keys = [];
+    const gaps = new Map();
+    for (const key of sourceKeys) {
+      if (keys.length && index(key) > index(latest(keys))+1) {
+        const first = monthKey(index(latest(keys))+1);
+        const last = monthKey(index(key)-1);
+        gaps.set(keys.length,first === last ? period(first) : span([first,last]));
+        keys.push(null);
+      }
+      keys.push(key);
+    }
+    const plotMonths = byMonth(months,keys);
+    const net = months.map(item => item.net);
+    const total = sumAvailable(net);
+    const end = latest(months);
+    const start = months[0].month;
+    const missingMonths = index(end.month) - index(start) + 1 - net.filter(number).length;
+    const countNote = missingMonths ? `欠測${missingMonths}か月を除く` : '';
+    const note = [gaps.size ? '網掛けは省略した欠測期間　' + [...gaps.values()].join('、') : '',
+      net.some(value => !number(value)) ? '分類済み純CFの欠測月も網掛け' : '',
+      range.mode === 'all' ? countNote : ''].filter(Boolean).join(' · ');
+    const opening = history.find(item => item.month === start)?.opening;
+    const ending = history.find(item => item.month === end.month)?.ending;
+    const cashKpi = (label, value, className, note) =>
+      kpi(label,number(value) ? amount(value) : '未取得',missing(value) || className,note);
+    const endLabel = period(end.month) + ' 分類済み純CF';
+    const kpis = range.mode === 'all' ? [
+      kpi(endLabel,amount(end.net),missing(end.net) || sign(end.net)),
+      kpi(period(legacyBridge.month) + ' 期初資金',amount(legacyBridge.steps[0].amount),missing(legacyBridge.steps[0].amount)),
+      kpi(period(legacyBridge.month) + ' 期末資金',amount(latest(legacyBridge.steps).amount),missing(latest(legacyBridge.steps).amount))
+    ] : [
+      cashKpi('選択期間 分類済み純CF合計',total,sign(total),countNote && h('small',{class:'finance-source-note'},countNote)),
+      cashKpi(endLabel,end.net,sign(end.net)),
+      cashKpi(period(start) + ' 期初資金',opening),
+      cashKpi(period(end.month) + ' 期末資金',ending)
+    ];
+    return [h('div',{class:'sv-kpis finance-kpis finance-cf-kpis' + (range.mode === 'all' ? ' finance-cf-kpis-all' : '')},kpis),
+      split(graph('月次キャッシュフロー · ' + span(sourceKeys),{
+        ...yens,labels:keys.map((key,i) => key || gaps.get(i)),short:keys.map(key => key ? shortMonth(key) : ''),
+        gapSlots:plotMonths.flatMap((item,i) => number(item.net) ? [] : [i]),stacked:true,
+        bars:[series(plotMonths,'operating','生活CF',blue),series(plotMonths,'investing','投資CF','#985114'),
+          series(plotMonths,'financing','財務CF','#764781'),series(plotMonths,'unclassified','未分類CF','#227179')],
+        lines:[series(plotMonths,'net','分類済み純増減',ink)]
+      },{note}),bridge ? cashflowBridgeGraph(bridge.month,bridge.steps,' · 管理対象銀行') :
+        panel('資金増減 · 管理対象銀行',noCashflowBridge())),
+      ...(bridge ? [table(bridgeLabels,[bridge.steps.map(item => ({
+        value:item.kind.startsWith('Balance') ? amount(item.amount) : delta(item.amount,amount),
+        className:missing(item.amount) || (item.kind.startsWith('Balance') ? '' : sign(item.amount))}))],[0,1,2,3,4,5,6])] : [])
+    ];
+  }
+
+  function renderCashflow({months,bridgeMonth,steps,history = []}) {
+    const keys = months.map(item => item.month);
+    const years = [...new Set(keys.map(key => Number(key.slice(0,4))))];
+    const available = new Set(keys);
+    const valid = range => range?.mode === 'all' || range?.mode === 'year' && years.includes(range.year) ||
+      range?.mode === 'range' && available.has(range.from) && available.has(range.to) && range.from <= range.to;
+    if (cashflowRange === undefined) cashflowRange = readCashflowRange();
+    // Keep only the fields of each mode so the bar always shows the restored choice.
+    const canonical = value => value.mode === 'all' ? {mode:'all'} : value.mode === 'year' ?
+      {mode:'year',year:value.year} : {mode:'range',from:value.from,to:value.to};
+    cashflowRange = valid(cashflowRange) ? canonical(cashflowRange) : null;
+    let range = cashflowRange || {mode:'year',year:latest(years)};
+    const bounds = () => {
+      if (range.mode === 'range') return range;
+      const selected = range.mode === 'all' ? keys : keys.filter(key => Number(key.slice(0,4)) === range.year);
+      return {from:selected[0],to:latest(selected)};
+    };
+    const legacyBridge = {month:bridgeMonth,steps};
+    const display = choiceControl('表示',['グラフ','月次CF明細','資金増減明細'].map((name,i) => [String(i),name]),selected => {
+      const {from,to} = bounds();
+      const inRange = ({month}) => range.mode === 'all' || month >= from && month <= to;
+      const selectedMonths = months.filter(inRange);
+      if (selected === '1') return panel(span([from,to]),
+        pagedTable(['月',...cashNames.map(([,name]) => name)],selectedMonths.slice().reverse().map(item =>
+          [item.month,...cashNames.map(([key]) => amount(item[key]))]),cashNames.map((_,i) => i+1)));
+      const selectedHistory = history.filter(inRange);
+      const end = selectedHistory.find(item => item.month === to);
+      const fallback = inRange(legacyBridge) ? legacyBridge : null;
+      // 全期間 keeps the previous bridge (bridgeMonth/steps) exactly.
+      const bridge = range.mode === 'all' ? legacyBridge : end ? {month:to,steps:cashflowBridgeSteps(end)} : fallback;
+      if (selected === '0') return cashflowOverview(selectedMonths,selectedHistory,range,bridge,legacyBridge);
+      return cashflowBridgeDetail(selectedHistory,bridge,fallback);
+    });
+    const bar = cashflowRangeBar(years,keys,() => ({range,...bounds()}),next => {
+      if (!valid(next)) return;
+      range = canonical(next);
+      saveCashflowRange(range);
+      bar.sync();
+      display.refresh();
+    });
+    return [bar.element,display.element];
+  }
+
   const renderers = {
     finance_dashboard({brief,year,closedMonth,outlook,months,wallet,cardBudget,recentCardUses},meta) {
       const budget = cardBudget?.month === monthAt(meta.now || new Date()) ? cardBudget : null;
@@ -712,61 +895,7 @@
             plMetrics.map(([key,label]) => [label,...months.map(item => item[key])])))
       ];
     },
-    finance_cashflow({months,bridgeMonth,steps,history}) {
-      const sourceKeys = months.map(item => item.month);
-      const keys = [];
-      const gaps = new Map();
-      for (const key of sourceKeys) {
-        if (keys.length && index(key) > index(latest(keys))+1) {
-          const first = monthKey(index(latest(keys))+1);
-          const last = monthKey(index(key)-1);
-          gaps.set(keys.length,first === last ? period(first) : span([first,last]));
-          keys.push(null);
-        }
-        keys.push(key);
-      }
-      const plotMonths = byMonth(months,keys);
-      const bridgeLabels = ['期首','生活','投資','財務','未分類','調整','期末'];
-      const end = latest(months);
-      const overview = () => [
-        h('div',{class:'sv-kpis finance-kpis finance-cf-kpis'},
-          kpi(period(end.month) + ' 分類済み純CF',amount(end.net),missing(end.net) || sign(end.net)),
-          kpi(period(bridgeMonth) + ' 期初資金',amount(steps[0].amount),missing(steps[0].amount)),
-          kpi(period(bridgeMonth) + ' 期末資金',amount(latest(steps).amount),missing(latest(steps).amount))),
-        split(graph('月次キャッシュフロー · ' + span(sourceKeys),{
-          ...yens,labels:keys.map((key,i) => key || gaps.get(i)),short:keys.map(key => key ? shortMonth(key) : ''),
-          gapSlots:[...gaps.keys()],stacked:true,
-          bars:[series(plotMonths,'operating','生活CF',blue),series(plotMonths,'investing','投資CF','#985114'),
-            series(plotMonths,'financing','財務CF','#764781'),series(plotMonths,'unclassified','未分類CF','#227179')],
-          lines:[series(plotMonths,'net','分類済み純増減',ink)]
-        },{note:gaps.size ? '網掛けは省略した欠測期間　' + [...gaps.values()].join('、') : ''}),
-        graph(period(bridgeMonth) + 'の資金増減 · 管理対象銀行',{
-          ...yens,labels:steps.map(item => item.step),short:bridgeLabels,steps,allLabels:true
-        })),
-        table(bridgeLabels,[steps.map(item => ({
-          value:item.kind.startsWith('Balance') ? amount(item.amount) : delta(item.amount,amount),
-          className:missing(item.amount) || (item.kind.startsWith('Balance') ? '' : sign(item.amount))}))],[0,1,2,3,4,5,6])
-      ];
-      if (!history) return overview();
-      return chooser('表示',['グラフ','月次CF明細','資金増減明細'].map((name,i) => [String(i),name]),selected => {
-        if (selected === '0') return overview();
-        if (selected === '1') return panel(span(months.map(item => item.month)),
-          pagedTable(['月',...cashNames.map(([,name]) => name)],months.slice().reverse().map(item =>
-            [item.month,...cashNames.map(([key]) => amount(item[key]))]),cashNames.map((_,i) => i+1)));
-        return monthChoices('資金増減の月',history,item => {
-          const keys = ['opening','operating','investing','financing','unclassified','adjustment','ending'];
-          const entries = bridgeSteps.map(([step,order,kind],i) => ({step,order,kind,amount:item[keys[i]]}));
-          return [
-            h('h2',{},'管理対象銀行 · 月次'),
-            fieldsGrid([['集計日',showText(item.periodDate)],['開始日',showText(item.startDate)],['終了日',showText(item.endDate)],
-              ...bridgeNames.map(([key,name]) => [name,amount(item[key])])]),
-            graph(period(item.month) + 'の資金増減',{
-              ...yens,labels:entries.map(entry => entry.step),short:bridgeLabels,steps:entries,allLabels:true
-            })
-          ];
-        });
-      });
-    },
+    finance_cashflow:renderCashflow,
     finance_pickup({month,items,periods}) {
       const breakdown = ({summary,changes = {},items}) => {
         const analysis = summary ? h('section',{class:'finance-pickup-summary'},
