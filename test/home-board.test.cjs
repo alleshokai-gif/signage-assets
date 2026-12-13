@@ -127,16 +127,16 @@ test('formats both wallet signals and units', () => {
   assert.deepEqual(walletParts('🔴 目安/日 500円')[1].signal, ['sv-negative', '赤']);
 });
 
-test('renders the TOP schedule and life columns, paginates both lists, and maintains warning and Paruru behavior', () => {
+test('renders independent family and school pages, warnings, and the parent pose message', () => {
   const nodes = new Map();
   const listeners = new Map();
-  let frame;
-  let lifeText = [];
+  const poses = [];
   let checkPose;
   const amounts = [];
   const walletSegments = [];
   const board = {hidden: false};
-  let maximumScheduleItems = 100;
+  let maximumFamilyItems = 100;
+  let maximumSchoolItems = 100;
   let pending;
   let render;
   let data;
@@ -153,23 +153,24 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
       getBoundingClientRect: () => ({height: 30}), get textContent() {
       return children.flat(Infinity).map(item => item?.textContent ?? (item || '')).join('');
     }};
-    if (attrs.class === 'schedule-paruru') {
-      frame = node;
-      node.getBoundingClientRect = () => ({height: 170, width: 100, top: 460, left: 550, right: 650, bottom: 630});
-    }
     if (attrs.class === 'wallet-amount') amounts.push(node.textContent);
     if (attrs.class === 'wallet-segment') walletSegments.push(node.textContent);
     if (attrs.id) nodes.set(attrs.id, node);
     return node;
   }
   const window = {
+    location: {origin: 'https://signage.example'},
+    parent: {postMessage(message, origin) {
+      assert.equal(origin, 'https://signage.example');
+      assert.equal(message.type, 'SIGNAGE_HOME_PARURU_POSE');
+      poses.push(message.pose);
+    }},
     addEventListener(name, callback) { listeners.set(name, [...(listeners.get(name) || []), callback]); },
     setTimeout(callback, delay) { pending = {callback, delay}; return pending; },
     setInterval(callback, delay) { assert.equal(delay, 60_000); checkPose = callback; },
     clearTimeout(timer) { if (pending === timer) pending = undefined; },
     SignageView: {
       h,
-      textRects: () => lifeText,
       load(options) {
         assert.equal(options.view, 'home_board');
         assert.equal(options.errorTitle, '家族予定を取得できません');
@@ -194,7 +195,7 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
       }
     },
     document: {
-      addEventListener(name, callback) { listeners.set(name, callback); },
+      addEventListener(name, callback) { listeners.set(name, [...(listeners.get(name) || []), callback]); },
       querySelector(selector) {
         assert.equal(selector, '.sv-board');
         return board;
@@ -204,11 +205,11 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
           children: id === 'life' ? [this.getElementById('briefs')] : [],
           appendChild(child) { this.children.push(child); },
           replaceChildren(...children) { this.children = children.filter(Boolean); },
-          get clientHeight() { return maximumScheduleItems; },
+          get clientHeight() { return id === 'school-body' ? maximumSchoolItems : maximumFamilyItems; },
           get scrollHeight() {
             const countItems = node => Number(node.tag === 'li') + (node.children || [])
               .filter(child => typeof child === 'object').reduce((total, child) => total + countItems(child), 0);
-            return countItems(nodes.get('family-list')) + countItems(nodes.get('school-days'));
+            return countItems(nodes.get(id === 'school-body' ? 'school-days' : 'family-list'));
           },
           getBoundingClientRect: () => ({height: 400, top: 240, left: 30, right: 670, bottom: 640}),
           classList: {toggle: (name, enabled) => { nodes.get(id).warning = [name, enabled]; }}
@@ -240,16 +241,19 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   assert.equal(visible('weather-update'), '天気取得 10:30 / 11:05');
   assert.equal(visible('climate-update'), '室温/外気 測定 欠測 / 欠測');
   assert.equal(nodes.get('weather').children.length, 6);
-  assert.deepEqual(nodes.get('life').children, [nodes.get('briefs'), frame]);
+  assert.deepEqual(window.document.getElementById('life').children, [nodes.get('briefs')]);
   assert.match(visible('weather'), /リビング 実測欠測 — g\/m³外気 実測欠測 — g\/m³$/);
   assert.match(visible('briefs'), /ゴミ—/);
-  assert.match(visible('school-days'), /今日小学校.*登校日　下校 14:10.*予定なし高校.*13:00〜14:30 合奏の合わせ.*大学/);
+  assert.match(visible('school-days'), /今日ひかり小学校登校日　下校 14:10.*予定なし高校.*13:00〜14:30 合奏の合わせ.*大学/);
   assert.match(visible('school-days'), /時刻未定 フィールド実習 中止 実習/);
+  const schoolLabels = nodes.get('school-days').children.filter(node => node.tag === 'section')
+    .map(node => node.children[0].textContent);
+  assert.deepEqual(schoolLabels, ['ひかり小学校', '高校青空高校', '大学さざなみ大学']);
   assert.doesNotMatch(visible('school-days'), /明日|合唱練習|地域交流会/);
   assert.doesNotMatch(visible('briefs'), /学校日|登校日なし|校内イベント|合唱練習/);
   assert.match(visible('briefs'), /ひとこと🐧 /);
   assert.doesNotMatch(visible('briefs'), /今日のメッセージ|架空のメッセージ本文/);
-  assert.equal(frame.firstChild.firstChild, undefined);
+  assert.equal(poses.at(-1), null);
   assert.equal(typeof checkPose, 'function');
   assert.match(visible('hub-update'), /HUB更新.*10:\d{2}:\d{2} · 朝/);
   assert.match(visible('briefs'), /●.*1,280円\/日.*●.*2,400円\/日/);
@@ -260,7 +264,7 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   assert.equal(nodes.get('content').hidden, false);
   assert.equal(nodes.get('family-warning').hidden, false);
 
-  maximumScheduleItems = 4;
+  maximumFamilyItems = 2;
   listeners.get('resize').forEach(callback => callback());
   const titles = familyRows(data.board).map(row => row.value);
   const remainingText = visible('family-list');
@@ -271,7 +275,7 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   board.hidden = true;
   pending.callback();
   listeners.get('resize').forEach(callback => callback());
-  listeners.get('touchstart')();
+  listeners.get('touchstart').forEach(callback => callback());
   assert.equal(visible('family-list'), remainingText);
   assert.equal(nodes.get('remaining-page').textContent, `1 / ${pageCount}`);
   assert.equal(pending.delay, 20_000);
@@ -279,7 +283,7 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   pending.callback();
   assert.ok(titles.slice(2, 4).every(title => visible('family-list').includes(title)));
   assert.equal(nodes.get('remaining-page').textContent, `2 / ${pageCount}`);
-  listeners.get('touchstart')();
+  listeners.get('touchstart').forEach(callback => callback());
   assert.equal(pending.delay, 60_000);
   data.message = {text: '今日の文', today: true, dateKey: 'D20261212'};
   data.hub.weather_tachikawa = 'くもり　最高 15℃ / 最低 12℃　降水 20%';
@@ -287,8 +291,8 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
     generatedAt: '2026-12-12T00:05:00Z', now});
   assert.equal(nodes.get('status').textContent, '09:05');
   assert.match(visible('weather'), /立川 くもり　最高 15℃ \/ 最低 12℃　降水 20%/);
-  frame.firstChild.firstChild.events.get('load')();
-  assert.equal(frame['is-visible'], true, 'ぱるる stays in くらし while the family list pages');
+  assert.equal(poses.at(-1), 'action_memo');
+  assert.deepEqual(window.document.getElementById('life').children, [nodes.get('briefs')], 'ぱるる belongs to the parent screen');
   assert.doesNotMatch(visible('briefs'), /今日のメッセージ|今日の文/);
   assert.equal(pending.delay, 60_000);
   const shownPages = [remainingText, visible('family-list')];
@@ -315,29 +319,14 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   assert.equal(visible('family-list'), '');
   assert.equal(nodes.get('remaining-page').hidden, true);
   assert.equal(pending, undefined);
-  const image = frame.firstChild.firstChild;
-  assert.equal(image.attrs.alt, 'ぱるる');
-  assert.equal(image.src, '../assets/characters/paruru/bust_happy.png');
-  assert.equal(frame['is-visible'], false);
-  image.events.get('load')();
-  assert.equal(frame['is-visible'], true);
-  lifeText = [{left: 75, right: 530, bottom: 500}];
-  listeners.get('resize').forEach(callback => callback());
-  assert.equal(frame['is-visible'], true, 'brief text on the left has room');
-  lifeText[0].right = 580;
-  listeners.get('resize').forEach(callback => callback());
-  assert.equal(frame['is-visible'], false, 'text reaches the image area');
-  lifeText = [];
-  listeners.get('resize').forEach(callback => callback());
-  assert.equal(frame['is-visible'], true);
-  image.events.get('error')();
-  assert.equal(frame['is-visible'], false);
+  assert.equal(poses.at(-1), 'bust_happy');
   render(data, {source: 'fixture', warning: true, statusText: '更新失敗', now});
-  assert.equal(frame.firstChild.firstChild, undefined);
+  assert.equal(poses.at(-1), null);
   assert.equal(nodes.get('schedule-empty').hidden, true);
   assert.equal(nodes.get('family-warning').hidden, false);
 
-  maximumScheduleItems = 100;
+  maximumFamilyItems = 100;
+  maximumSchoolItems = 100;
   const showAt = time => render(data, {source: 'fixture', warning: false, statusText: '更新',
     now: new Date(`2026-12-12T${time}+09:00`)});
   showAt('14:59:59');
@@ -348,17 +337,21 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   assert.equal(nodes.get('school-days').warning[1], true);
   assert.doesNotMatch(visible('school-days'), /合唱練習|地域交流会/);
 
-  maximumScheduleItems = 2;
+  maximumSchoolItems = 2;
   listeners.get('resize').forEach(callback => callback());
+  assert.equal(nodes.get('remaining-page').hidden, true);
+  const schoolPageCount = Number(nodes.get('school-page').textContent.split(' / ')[1]);
+  assert.ok(schoolPageCount > 1);
   const schoolPages = [visible('school-days')];
-  for (let index = 1; index < Number(nodes.get('remaining-page').textContent.split(' / ')[1]); index++) {
+  for (let index = 1; index < schoolPageCount; index++) {
     pending.callback();
     schoolPages.push(visible('school-days'));
   }
   for (const title of ['合奏の合わせ', '部活動 休み', 'フィールド実習', '英語の口頭試験', 'ほか 3 件']) {
     assert.equal(schoolPages.filter(text => text.includes(title)).length, 1, title);
   }
-  maximumScheduleItems = 100;
+  maximumFamilyItems = 100;
+  maximumSchoolItems = 100;
 
   for (const [state, expected] of [
     ['ready', '予定なし'], ['stale', '古いデータ'], ['not_published', '未公開'], ['unavailable', '取得できません']
@@ -368,7 +361,7 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
     for (const group of data.schools.days[0].groups) group.events = [];
     showAt('14:59:59');
     const sections = nodes.get('school-days').children.filter(node => node.tag === 'section');
-    assert.deepEqual(sections.map(node => node.attrs['aria-label']), ['小学校', '高校', '大学']);
+    assert.deepEqual(sections.map(node => node.attrs['aria-label']), ['ひかり小学校', '高校', '大学']);
     assert.ok(sections.every(node => node.textContent.includes(expected)), state);
   }
   data.schools = {state: 'unavailable', days: []};
@@ -384,6 +377,14 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   render(data, {source: 'live', warning: false, statusText: '更新', now: new Date(liveNow)});
   assert.equal(pending.delay, 1000);
   assert.doesNotMatch(visible('school-days'), /明日/);
+  checkPose();
+  assert.equal(poses.at(-1), 'bust_happy');
+  const nextDate = liveNow + 24 * 60 * 60 * 1000;
+  const today = liveNow;
+  liveNow = nextDate;
+  checkPose();
+  assert.equal(poses.at(-1), null);
+  liveNow = today;
   liveNow += 1000;
   pending.callback();
   assert.match(visible('school-days'), /今日明日/);
@@ -457,11 +458,13 @@ test('uses the available schedule height with no manual scrolling and keeps mone
   assert.doesNotMatch(css, /\.(schedule-body|school-events)\s*\{[^}]*overflow-y:\s*(auto|scroll)/);
   assert.doesNotMatch(css, /\.briefs\s*\{[^}]*overflow-y:\s*(auto|scroll)/);
   assert.match(css, /\.wallet-amount\s*\{[^}]*white-space:\s*nowrap/);
-  assert.match(css, /\(prefers-reduced-motion: reduce\)[^{]*\{[^}]*\.schedule-paruru\.is-visible img\s*\{\s*animation: none/);
 });
 
-test('keeps update labels in a common footer and Paruru opaque in her reserved space', () => {
+test('uses three TOP cards and a common footer, with Paruru in the parent', () => {
   const html = fs.readFileSync(path.join(__dirname, '../home/index.html'), 'utf8');
+  const cards = [...html.matchAll(/<section[^>]+class="home-panel home-card [^"]+"[^>]*aria-labelledby="([^"]+)"/g)];
+  assert.deepEqual(cards.map(match => match[1]), ['schedule-title', 'school-title', 'life-title']);
+  assert.doesNotMatch(html, /paruru/i);
   const weather = html.match(/<section[^>]*weather-panel[^>]*>([\s\S]*?)<\/section>/)[1];
   const life = html.match(/<section id="life"[^>]*>([\s\S]*?)<\/section>/)[1];
   const footer = html.match(/<\/section>\s*<footer class="home-updates">([\s\S]*?)<\/footer>/)[1];
@@ -469,10 +472,9 @@ test('keeps update labels in a common footer and Paruru opaque in her reserved s
   assert.doesNotMatch(life, /hub-update|status|<footer/);
   assert.match(footer, /id="weather-update"[\s\S]*id="climate-update"[\s\S]*id="hub-update"[\s\S]*ホーム更新.*id="status"/);
 
-  const css = fs.readFileSync(path.join(__dirname, '../home/home-board.css'), 'utf8');
-  const frame = css.match(/\.schedule-paruru\s*\{([^}]+)\}/)[1];
-  assert.match(frame, /opacity:\s*1\s*;/);
-  assert.doesNotMatch(frame, /position:\s*absolute|filter|mix-blend/);
-  const motion = css.slice(css.indexOf('@keyframes paruru-enter'), css.indexOf('@media (prefers-reduced-motion'));
-  assert.doesNotMatch(motion, /opacity|filter|mix-blend/);
+  const portal = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+  assert.match(portal, /<img id="homeParuru" alt="" hidden>/);
+  const style = portal.match(/#homeParuru\s*\{([^}]+)\}/)[1];
+  assert.match(style, /pointer-events:\s*none\s*;/);
+  assert.doesNotMatch(style, /opacity|filter|mix-blend|background|border/);
 });

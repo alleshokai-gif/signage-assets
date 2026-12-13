@@ -79,7 +79,7 @@ test('family uses the shared read-only view, displaying every event and both sch
   assert.equal(family.children.length,fixture.family.count);
   for (const event of fixture.family.events) assert.ok(family.textContent.includes(event.title));
   assert.match(family.textContent,/あおい09:00〜09:30図書館へ本を返す 済/);
-  assert.match(el('school-days').textContent,/今日明日小学校.*予定なし.*高校.*合奏の合わせ.*休み.*大学.*中止.*英語の口頭試験/);
+  assert.match(el('school-days').textContent,/今日明日ひかり小学校.*予定なし.*高校.*合奏の合わせ.*休み.*大学.*中止.*英語の口頭試験/);
   assert.equal(el('family-update').find('time')[0].attributes.datetime,fixture.family.fetchedAt);
   assert.equal(el('school-update').find('time')[0].attributes.datetime,fixture.schools.generatedAt);
   assert.equal(el('status').textContent,'サンプル');

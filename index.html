@@ -473,6 +473,31 @@
       :root{ --icon-size: 82px; --menu-h: 125px; --menu-gap: 12px; }
     }
 
+    #homeParuru {
+      position: fixed;
+      z-index: 150;
+      pointer-events: none;
+    }
+
+    #homeParuru:not([hidden]) {
+      animation: home-paruru-enter .6s ease-out both, home-paruru-idle 7s ease-in-out infinite;
+    }
+
+    @keyframes home-paruru-enter {
+      from { translate: 0 3px; }
+      to { translate: 0 0; }
+    }
+
+    @keyframes home-paruru-idle {
+      0%, 100% { transform: translateY(0); }
+      25% { transform: translateY(-3px); }
+      75% { transform: translateY(3px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #homeParuru:not([hidden]) { animation: none; }
+    }
+
     .appVersion{
       position: fixed;
       right: 8px;
@@ -529,6 +554,7 @@
   </div>
 
   <iframe id="view" class="view active" src="about:blank"></iframe>
+  <img id="homeParuru" alt="" hidden>
 
 
   <!-- デバッグ -->
@@ -890,6 +916,14 @@
       });
     });
     const toast = document.getElementById('toast');
+    const homePath = new URL(PAGES.home.url, location.href).pathname;
+    const homeParuru = document.getElementById('homeParuru');
+    const appVersion = document.querySelector('.appVersion');
+    // Alpha margins in the checked-in action and bust PNGs, in source pixels.
+    const paruruAssetMargins = new Map([
+      ['action_coffee', 3], ['action_memo', 3], ['action_tablet', 3],
+      ['bust_happy', 7], ['bust_normal', 7], ['bust_sleepy', 7], ['bust_smile', 7],
+    ]);
     const menu = document.getElementById('menu');
     const menuWrap   = document.getElementById('menuWrap');
     const menuHandle = document.getElementById('menuHandle');
@@ -943,6 +977,49 @@
     // ====== state ======
     let currentPage = null;
     let navToken = 0;
+    let homeParuruActive = false;
+    let homeParuruPose;
+
+    function isHomeFrame(){
+      return [homePath, homePath + 'index.html'].includes(view.contentDocument?.location.pathname);
+    }
+
+    function fitHomeParuru(){
+      homeParuru.hidden = true;
+      if (!homeParuruActive || !homeParuru.complete || !homeParuru.naturalWidth) return;
+      const margin = paruruAssetMargins.get(homeParuruPose);
+      const menuGap = 8;
+      const edgeGap = 12;
+      const minHeight = 80;
+      const right = document.documentElement.clientWidth - edgeGap;
+      const menuTop = document.documentElement.clientHeight - menuWrap.offsetHeight;
+      const bottom = Math.min(menuHandle.getBoundingClientRect().top, appVersion.getBoundingClientRect().top) - 4;
+      const width = homeParuru.naturalWidth - 2 * margin;
+      const height = homeParuru.naturalHeight - 2 * margin;
+      const scale = Math.min((right - menu.getBoundingClientRect().right - menuGap) / width,
+                             (bottom - menuTop - 4) / height);
+      if (height * scale < minHeight) return;
+      homeParuru.style.width = homeParuru.naturalWidth * scale + 'px';
+      homeParuru.style.right = edgeGap - margin * scale + 'px';
+      homeParuru.style.bottom = document.documentElement.clientHeight - bottom - margin * scale + 'px';
+      homeParuru.hidden = false;
+    }
+
+    function showHomeParuru(pose){
+      if (pose === homeParuruPose) return;
+      homeParuruPose = pose;
+      homeParuru.hidden = true;
+      if (pose) homeParuru.src = 'assets/characters/paruru/' + pose + '.png';
+      else homeParuru.removeAttribute('src');
+    }
+
+    homeParuru.addEventListener('load', fitHomeParuru);
+    homeParuru.addEventListener('error', () => showHomeParuru(null));
+    window.addEventListener('resize', fitHomeParuru);
+    new ResizeObserver(fitHomeParuru).observe(menu);
+    view.addEventListener('load', () => {
+      if (!isHomeFrame()) showHomeParuru(null);
+    });
 
     let autoTimer = null;
     let autoIndex = 0;
@@ -1073,6 +1150,10 @@
     window.addEventListener('message', (event)=>{
       if (event?.data?.type === 'SIGNAGE_CLOSE_IFRAME') {
         goHome({ reason:'iframe-message' });
+      } else if (event?.data?.type === 'SIGNAGE_HOME_PARURU_POSE') {
+        if (!homeParuruActive || event.origin !== location.origin || event.source !== view.contentWindow || !isHomeFrame()) return;
+        const {pose} = event.data;
+        if (pose === null || paruruAssetMargins.has(pose)) showHomeParuru(pose);
       } else if (event?.data?.type === 'SIGNAGE_NAVIGATE_ADMIN') {
         navigate('admin', {reason: 'manual'});
       }
@@ -1188,6 +1269,8 @@
       const immersive = !!pageDef.immersive;
 
       document.body.classList.toggle('contentFrameActive', !!pageDef.contentFrame);
+      homeParuruActive = page === 'home';
+      if (!homeParuruActive) showHomeParuru(null);
       rtClock.style.display = (page === 'home') ? 'block' : 'none';
       if (page !== 'home') closeClockVoiceMenu();
 
