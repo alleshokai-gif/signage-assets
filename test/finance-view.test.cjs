@@ -118,7 +118,7 @@ for (const page of pages) {
       assert.equal(content.find('tr').length,16);
     }
     if (page === 'utility') assert.equal(content.find('svg').length,1);
-    if (page === 'spend-rank') assert.equal(content.find('tr').length,fixture.items.length + 1);
+    if (page === 'spend-rank') assert.equal(content.find('tr').length,fixture.months.at(-1).items.length + 1);
     if (page === 'pickup') assert.equal(content.find('tr').length,11);
   });
 }
@@ -541,7 +541,8 @@ test('shows each waterfall label at widths where the chart normally skips labels
 });
 
 for (const [page,height,counter] of [
-  ['vendor-rank',152,'.finance-table-page-count']
+  ['vendor-rank',152,'.finance-table-page-count'],
+  ['spend-rank',152,'.finance-table-page-count']
 ]) {
   test(page + ' keeps its page during an error and resumes when shown', () => {
     const {options,fixture,content,scheduled,setHidden} = harness(page,{height});
@@ -568,6 +569,7 @@ for (const [page,height,counter] of [
 
 test('colors spending increases red and decreases green and labels missing rates', () => {
   const {options,fixture,content} = harness('spend-rank');
+  delete fixture.months;
   fixture.items[0].change = 10;
   fixture.items[0].changeRate = null;
   fixture.items[1].change = -10;
@@ -575,11 +577,48 @@ test('colors spending increases red and decreases green and labels missing rates
   options.render(fixture,{source:'fixture',statusText:'更新',warning:false});
   assert.match(content.textContent,/▲ 支出増.*▼ 支出減/);
   const cells = content.find('td');
-  assert.equal(cells[4].textContent,'▲10円');
-  assert.match(cells[4].attributes.class,/sv-negative/);
-  assert.equal(cells[5].textContent,'—');
-  assert.equal(cells[10].textContent,'▼10円');
-  assert.match(cells[10].attributes.class,/sv-positive/);
+  assert.equal(cells[5].textContent,'▲10円');
+  assert.match(cells[5].attributes.class,/sv-negative/);
+  assert.equal(cells[6].textContent,'—');
+  assert.equal(cells[12].textContent,'▼10円');
+  assert.match(cells[12].attributes.class,/sv-positive/);
+});
+
+test('spend ranking switches period, compares only matching actual months and distinguishes zero from missing', () => {
+  const {options,fixture,content} = harness('spend-rank');
+  const group = (month,food,home) => ({month,items:[
+    {category:'食費',amount:food},{category:'住居',amount:home}
+  ]});
+  fixture.months = [group('2025-01',10,0),group('2025-03',20,0),group('2025-11',500,500),
+    group('2026-01',20,5),group('2026-03',0,30)];
+  assert.equal(options.validate(fixture,{now}),true);
+  assert.equal(options.validate({...fixture,months:[...fixture.months,group('2026-12',1,1)]},{now}),false);
+  options.render(fixture,{source:'fixture',statusText:'更新',warning:false,now});
+  const button = text => content.find('button').find(node => node.textContent === text);
+  const select = label => content.find('select').find(node => node.attributes['aria-label'] === label);
+  const rows = () => content.find('tr').slice(1).map(row => row.find('td').map(cell => cell.textContent));
+  assert.equal(button('月').attributes['aria-pressed'],'true');
+  assert.equal(select('対象月').value,'2026-03');
+  assert.match(content.textContent,/2026年3月の支出ランク/);
+  assert.deepEqual(rows(),[
+    ['1','住居','30円','100%','0円','▲30円','—'],
+    ['2','食費','0円','0%','20円','▼20円','▼100%']]);
+  change(select('対象月'),'2025-01');
+  assert.match(content.textContent,/比較対象なし（欠測月 2024-01）/);
+  assert.deepEqual(rows()[1],['2','住居','0円','0%','比較対象なし','—','—']);
+  button('年').onclick();
+  assert.equal(select('対象年').value,'2026');
+  assert.match(content.textContent,/2026年1月〜3月の支出ランク/);
+  assert.match(content.textContent,/集計から除外した欠測月（2026-02）/);
+  assert.match(content.textContent,/比較対象 2025年1月〜3月/);
+  assert.deepEqual(rows(),[
+    ['1','住居','35円','63.6%','0円','▲35円','—'],
+    ['2','食費','20円','36.4%','30円','▼10円','▼33.3%']]);
+  change(select('対象年'),'2025');
+  assert.match(content.textContent,/比較対象なし（欠測月 2024-01、2024-03、2024-11）/);
+  button('全期間').onclick();
+  assert.match(content.textContent,/全期間の比較対象なし/);
+  assert.deepEqual(rows(),[['1','食費','550円','50.7%'],['2','住居','535円','49.3%']]);
 });
 
 test('shows the recent aggregate first and identifies the final monthly source period', () => {
@@ -657,8 +696,6 @@ test('cashflow starts in the latest year and filters the plotted values, period 
   const cf = cashflowHarness();
   const {fixture,content} = cf;
   fixture.months[0].operating = 100000000;
-  fixture.history.unshift({month:'2024-12',opening:10},{month:'2025-03',opening:30},
-    {month:'2025-12',opening:55,ending:65},{month:'2026-01',opening:70});
   assert.equal(cf.options.validate(fixture,{now}),true);
   cf.render();
   assert.deepEqual(content.querySelector('.finance-cf-presets').find('button').map(node => node.textContent),
@@ -674,11 +711,12 @@ test('cashflow starts in the latest year and filters the plotted values, period 
   assert.notDeepEqual(axis(),yearAxis);
   assert.equal(new Set(svg().find('title').map(node => node.textContent.split(' / ')[0])).size,fixture.months.length);
   assert.equal(cf.kpis().length,3);
-  assert.equal(cf.kpis()[1][0],'2026年11月 期初資金');
+  assert.equal(content.querySelector('.finance-cf-summary').find('h2')[0].textContent,'2024年12月〜2026年11月の集計');
+  assert.equal(cf.kpis()[1][0],'期初資金');
   cf.button('2025年').onclick();
   assert.equal(cf.title(),'月次キャッシュフロー · 2025年1月〜2025年12月');
-  assert.equal(content.find('svg')[1].attributes['aria-label'],'2025年12月の資金増減 · 管理対象銀行');
-  assert.equal(content.find('td')[0].textContent,'55円');
+  assert.equal(content.find('svg')[1].attributes['aria-label'],'2025年1月〜12月の資金増減 · 管理対象銀行');
+  assert.equal(content.find('caption')[0].textContent,'2025年1月〜12月の資金増減 · 管理対象銀行');
   cf.button('期間指定').onclick();
   assert.equal(content.querySelector('.finance-cf-dates').hidden,false);
   assert.deepEqual(cf.select('開始年月').find('option').map(node => node.attributes.value),fixture.months.map(row => row.month));
@@ -692,41 +730,83 @@ test('cashflow starts in the latest year and filters the plotted values, period 
   assert.equal(cf.select('表示'),display);
   assert.ok(content.find('tr').slice(1).every(row => row.find('td')[0].textContent.startsWith('2026-')));
   change(display,'2');
-  assert.deepEqual(cf.select('資金増減の月').find('option').map(node => node.attributes.value),['2026-11','2026-01']);
+  assert.deepEqual(cf.select('資金増減の月').find('option').map(node => node.attributes.value),
+    fixture.history.filter(row => row.month.startsWith('2026')).map(row => row.month).reverse());
+  assert.equal(content.find('svg')[0].attributes['aria-label'],'2026年1月〜11月の資金増減 · 管理対象銀行');
+  change(cf.select('資金増減の月'),'2026-01');
+  assert.equal(content.find('svg')[0].attributes['aria-label'],'2026年1月〜11月の資金増減 · 管理対象銀行');
 });
 
-test('cashflow totals measured net including zero, shades gaps and uses exact endpoint balances', () => {
+test('cashflow builds the year, all and custom waterfalls from the same period history', () => {
   const cf = cashflowHarness();
+  const row = (month,opening,operating,investing,financing,unclassified,adjustment,ending,checkDiff = 0) =>
+    ({month,opening,operating,investing,financing,unclassified,adjustment,ending,checkDiff});
+  cf.fixture.history = [row('2025-12',100,10,0,0,0,0,110),
+    ...Array.from({length:9},(_,i) => row('2026-0' + (i+1),110,0,0,0,0,0,110)),
+    row('2026-10',110,20,-5,-2,5,2,130,-2),
+    row('2026-11',130,30,-15,10,2,3,160)];
+  cf.fixture.months = cf.fixture.history.map(({month,operating}) => ({month,net:operating}));
+  assert.equal(cf.options.validate(cf.fixture,{now}),true);
+  cf.render();
+  const table = () => cf.content.find('td').map(node => node.textContent);
+  assert.equal(cf.content.find('svg')[1].attributes['aria-label'],'2026年1月〜11月の資金増減 · 管理対象銀行');
+  assert.deepEqual(table(),['110円','▲50円','▼20円','▲8円','▲7円','▲5円','160円']);
+  assert.deepEqual(cf.kpis(),[['分類済み純CF合計','50円'],
+    ['期初資金','110円'],['期末資金','160円']]);
+  assert.match(cf.content.textContent,/月次照合差額あり（2026-10）/);
+  assert.doesNotMatch(cf.content.textContent,/照合差異/);
+  cf.button('全期間').onclick();
+  assert.equal(cf.content.find('svg')[1].attributes['aria-label'],'2025年12月〜2026年11月の資金増減 · 管理対象銀行');
+  assert.deepEqual(table(),['100円','▲60円','▼20円','▲8円','▲7円','▲5円','160円']);
+  cf.button('期間指定').onclick();
+  change(cf.select('開始年月'),'2026-10');
+  assert.equal(cf.content.find('svg')[1].attributes['aria-label'],'2026年10月〜11月の資金増減 · 管理対象銀行');
+  assert.equal(cf.content.find('caption')[0].textContent,'2026年10月〜11月の資金増減 · 管理対象銀行');
+
+  cf.fixture.history.at(-1).ending = 161;
+  cf.render();
+  assert.doesNotMatch(cf.content.textContent,/照合差異/);
+  cf.fixture.history.at(-1).ending = 157;
+  cf.render();
+  assert.match(cf.content.textContent,/照合差異 -3円/);
+  assert.deepEqual(table(),['110円','▲50円','▼20円','▲8円','▲7円','▲5円','157円']);
+});
+
+test('cashflow keeps the monthly chart and reports missing history without a waterfall', () => {
+  const cf = cashflowHarness();
+  const all = cf.fixture.history;
   cf.fixture.months = [{month:'2026-07',net:150},{month:'2026-09',net:null},
     {month:'2026-10',net:0},{month:'2026-11',net:-20}];
-  cf.fixture.history.unshift({month:'2026-06',opening:999},{month:'2026-07',opening:70});
-  cf.fixture.history.at(-1).ending = 88;
+  cf.fixture.history = all.filter(row => ['2026-07','2026-11'].includes(row.month));
+  cf.fixture.history[0].opening = 70;
+  cf.fixture.history[1].ending = 88;
   cf.render();
-  assert.deepEqual(cf.kpis(),[['選択期間 分類済み純CF合計','130円','欠測2か月を除く'],
-    ['2026年11月 分類済み純CF','-20円'],['2026年7月 期初資金','70円'],['2026年11月 期末資金','88円']]);
+  assert.deepEqual(cf.kpis(),[['分類済み純CF合計','130円','欠測2か月を除く'],
+    ['期初資金','70円'],['期末資金','88円']]);
   assert.match(cf.content.textContent,/網掛けは省略した欠測期間　2026年8月/);
+  assert.match(cf.content.textContent,/欠測月あり（2026-08〜2026-10）: 完全なブリッジを作れません/);
+  assert.equal(cf.content.find('svg').length,1);
   assert.equal(cf.content.find('svg')[0].find('rect').length,2);
+  assert.equal(cf.content.find('table').length,0);
   cf.button('期間指定').onclick();
-  assert.ok(!cf.select('開始年月').find('option').some(node => node.attributes.value === '2026-08'));
   change(cf.select('開始年月'),'2026-09');
   change(cf.select('終了年月'),'2026-09');
-  assert.deepEqual(cf.kpis(),[['選択期間 分類済み純CF合計','未取得','欠測1か月を除く'],
-    ['2026年9月 分類済み純CF','未取得'],['2026年9月 期初資金','未取得'],['2026年9月 期末資金','未取得']]);
-  assert.match(cf.content.textContent,/この期間の資金増減はありません/);
-  assert.equal(cf.content.find('svg').length,1);
+  assert.match(cf.content.textContent,/欠測月あり（2026-09）/);
+  assert.doesNotMatch(cf.content.textContent,/2026-08/);
 });
 
-test('cashflow uses legacy bridge steps only inside the selected range and never for range KPIs', () => {
+test('cashflow retains legacy month details and reports missing history in the period view', () => {
   const cf = cashflowHarness();
   delete cf.fixture.history;
   cf.fixture.bridgeMonth = '2026-10';
   cf.render();
-  assert.deepEqual(cf.kpis().slice(-2),[['2026年1月 期初資金','未取得'],['2026年11月 期末資金','未取得']]);
-  assert.equal(cf.content.find('svg')[1].attributes['aria-label'],'2026年10月の資金増減 · 管理対象銀行');
+  assert.match(cf.content.textContent,/欠測月あり（2026-01〜2026-11）/);
+  assert.equal(cf.content.find('svg').length,1);
   change(cf.select('表示'),'2');
   assert.deepEqual(cf.select('資金増減の月').find('option').map(node => node.attributes.value),['2026-10']);
+  assert.equal(cf.content.find('svg').length,0);
   cf.button('2025年').onclick();
-  assert.match(cf.content.textContent,/この期間の資金増減はありません/);
+  assert.match(cf.content.textContent,/欠測月あり（2025-01〜2025-12）/);
   assert.equal(cf.select('資金増減の月'),undefined);
 });
 
@@ -782,14 +862,12 @@ test('cashflow remains selectable across storage exceptions and refreshes', () =
   assert.equal(cf.title(),'月次キャッシュフロー · 2025年1月〜2025年12月');
 });
 
-test('cashflow all-period keeps the legacy bridge month and a restored choice stays pressed', () => {
+test('cashflow restores all periods and includes history endpoints absent from the monthly chart', () => {
   const cf = cashflowHarness({storage:{getItem:() => JSON.stringify({mode:'all',year:2025})}});
   cf.fixture.months = cf.fixture.months.filter(row => row.month !== '2026-11');
-  cf.fixture.history.unshift({month:'2026-10',opening:40,ending:50});
   cf.render();
   assert.equal(cf.button('全期間').attributes['aria-pressed'],'true');
-  assert.equal(cf.content.find('svg')[1].attributes['aria-label'],
-    cf.fixture.bridgeMonth.replace(/^(\d{4})-0?(\d+)$/,'$1年$2月') + 'の資金増減 · 管理対象銀行');
+  assert.equal(cf.content.find('svg')[1].attributes['aria-label'],'2024年12月〜2026年11月の資金増減 · 管理対象銀行');
 });
 
 test('shows pickup reasons, explicit source gaps and previous-month amounts', () => {

@@ -149,5 +149,2010 @@
       "change": null,
       "changeRate": null
     }
+  ],
+  "months": [
+    {
+      "month": "2025-01",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 140120
+        },
+        {
+          "category": "食費",
+          "amount": 111678
+        },
+        {
+          "category": "交通費",
+          "amount": 95054
+        },
+        {
+          "category": "教育費",
+          "amount": 51337
+        },
+        {
+          "category": "日用品",
+          "amount": 50601
+        },
+        {
+          "category": "光熱費",
+          "amount": 68752
+        },
+        {
+          "category": "通信費",
+          "amount": 54863
+        },
+        {
+          "category": "保険料",
+          "amount": 46336
+        },
+        {
+          "category": "医療費",
+          "amount": 26383
+        },
+        {
+          "category": "娯楽費",
+          "amount": 44200
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 44405
+        },
+        {
+          "category": "家具・家電",
+          "amount": 36181
+        },
+        {
+          "category": "交際費",
+          "amount": 26657
+        },
+        {
+          "category": "書籍",
+          "amount": 23897
+        },
+        {
+          "category": "旅行",
+          "amount": 39338
+        },
+        {
+          "category": "スポーツ",
+          "amount": 0
+        },
+        {
+          "category": "定期サービス",
+          "amount": 26219
+        },
+        {
+          "category": "衛生用品",
+          "amount": 18196
+        },
+        {
+          "category": "修繕費",
+          "amount": 27027
+        },
+        {
+          "category": "その他",
+          "amount": 31640
+        },
+        {
+          "category": "架空分類 追加",
+          "amount": 12300
+        }
+      ]
+    },
+    {
+      "month": "2025-02",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 148878
+        },
+        {
+          "category": "食費",
+          "amount": 118572
+        },
+        {
+          "category": "交通費",
+          "amount": 100850
+        },
+        {
+          "category": "教育費",
+          "amount": 54430
+        },
+        {
+          "category": "日用品",
+          "amount": 53613
+        },
+        {
+          "category": "光熱費",
+          "amount": 72796
+        },
+        {
+          "category": "通信費",
+          "amount": 58053
+        },
+        {
+          "category": "保険料",
+          "amount": 48999
+        },
+        {
+          "category": "医療費",
+          "amount": 27882
+        },
+        {
+          "category": "娯楽費",
+          "amount": 46683
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 46872
+        },
+        {
+          "category": "家具・家電",
+          "amount": 38169
+        },
+        {
+          "category": "交際費",
+          "amount": 28106
+        },
+        {
+          "category": "書籍",
+          "amount": 25182
+        },
+        {
+          "category": "旅行",
+          "amount": 41431
+        },
+        {
+          "category": "スポーツ",
+          "amount": 0
+        },
+        {
+          "category": "定期サービス",
+          "amount": 27584
+        },
+        {
+          "category": "衛生用品",
+          "amount": 19134
+        },
+        {
+          "category": "修繕費",
+          "amount": 28406
+        },
+        {
+          "category": "その他",
+          "amount": 33238
+        },
+        {
+          "category": "架空分類 追加",
+          "amount": 12915
+        }
+      ]
+    },
+    {
+      "month": "2025-03",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 157635
+        },
+        {
+          "category": "食費",
+          "amount": 125465
+        },
+        {
+          "category": "交通費",
+          "amount": 106646
+        },
+        {
+          "category": "教育費",
+          "amount": 57522
+        },
+        {
+          "category": "日用品",
+          "amount": 56625
+        },
+        {
+          "category": "光熱費",
+          "amount": 76841
+        },
+        {
+          "category": "通信費",
+          "amount": 61242
+        },
+        {
+          "category": "保険料",
+          "amount": 51662
+        },
+        {
+          "category": "医療費",
+          "amount": 29381
+        },
+        {
+          "category": "娯楽費",
+          "amount": 49166
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 49339
+        },
+        {
+          "category": "家具・家電",
+          "amount": 40157
+        },
+        {
+          "category": "交際費",
+          "amount": 29554
+        },
+        {
+          "category": "書籍",
+          "amount": 26467
+        },
+        {
+          "category": "旅行",
+          "amount": 43523
+        },
+        {
+          "category": "スポーツ",
+          "amount": 0
+        },
+        {
+          "category": "定期サービス",
+          "amount": 28950
+        },
+        {
+          "category": "衛生用品",
+          "amount": 20072
+        },
+        {
+          "category": "修繕費",
+          "amount": 20684
+        },
+        {
+          "category": "その他",
+          "amount": 24290
+        },
+        {
+          "category": "架空分類 追加",
+          "amount": 9471
+        }
+      ]
+    },
+    {
+      "month": "2025-04",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 166392
+        },
+        {
+          "category": "食費",
+          "amount": 132359
+        },
+        {
+          "category": "交通費",
+          "amount": 112442
+        },
+        {
+          "category": "教育費",
+          "amount": 60615
+        },
+        {
+          "category": "日用品",
+          "amount": 59637
+        },
+        {
+          "category": "光熱費",
+          "amount": 80885
+        },
+        {
+          "category": "通信費",
+          "amount": 64432
+        },
+        {
+          "category": "保険料",
+          "amount": 54325
+        },
+        {
+          "category": "医療費",
+          "amount": 30880
+        },
+        {
+          "category": "娯楽費",
+          "amount": 51650
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 51806
+        },
+        {
+          "category": "家具・家電",
+          "amount": 42145
+        },
+        {
+          "category": "交際費",
+          "amount": 31003
+        },
+        {
+          "category": "書籍",
+          "amount": 19272
+        },
+        {
+          "category": "旅行",
+          "amount": 31805
+        },
+        {
+          "category": "スポーツ",
+          "amount": 0
+        },
+        {
+          "category": "定期サービス",
+          "amount": 21303
+        },
+        {
+          "category": "衛生用品",
+          "amount": 14820
+        },
+        {
+          "category": "修繕費",
+          "amount": 22063
+        },
+        {
+          "category": "その他",
+          "amount": 25888
+        },
+        {
+          "category": "架空分類 追加",
+          "amount": 10086
+        }
+      ]
+    },
+    {
+      "month": "2025-05",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 175150
+        },
+        {
+          "category": "食費",
+          "amount": 139253
+        },
+        {
+          "category": "交通費",
+          "amount": 118238
+        },
+        {
+          "category": "教育費",
+          "amount": 63708
+        },
+        {
+          "category": "日用品",
+          "amount": 62649
+        },
+        {
+          "category": "光熱費",
+          "amount": 84929
+        },
+        {
+          "category": "通信費",
+          "amount": 67622
+        },
+        {
+          "category": "保険料",
+          "amount": 56988
+        },
+        {
+          "category": "医療費",
+          "amount": 22486
+        },
+        {
+          "category": "娯楽費",
+          "amount": 37744
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 37991
+        },
+        {
+          "category": "家具・家電",
+          "amount": 31012
+        },
+        {
+          "category": "交際費",
+          "amount": 22890
+        },
+        {
+          "category": "書籍",
+          "amount": 20557
+        },
+        {
+          "category": "旅行",
+          "amount": 33898
+        },
+        {
+          "category": "スポーツ",
+          "amount": 0
+        },
+        {
+          "category": "定期サービス",
+          "amount": 22668
+        },
+        {
+          "category": "衛生用品",
+          "amount": 15758
+        },
+        {
+          "category": "修繕費",
+          "amount": 23442
+        },
+        {
+          "category": "その他",
+          "amount": 27486
+        },
+        {
+          "category": "架空分類 追加",
+          "amount": 10701
+        }
+      ]
+    },
+    {
+      "month": "2025-06",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 183908
+        },
+        {
+          "category": "食費",
+          "amount": 146146
+        },
+        {
+          "category": "交通費",
+          "amount": 124034
+        },
+        {
+          "category": "教育費",
+          "amount": 46389
+        },
+        {
+          "category": "日用品",
+          "amount": 45782
+        },
+        {
+          "category": "光熱費",
+          "amount": 62281
+        },
+        {
+          "category": "通信費",
+          "amount": 49759
+        },
+        {
+          "category": "保険料",
+          "amount": 42075
+        },
+        {
+          "category": "医療費",
+          "amount": 23985
+        },
+        {
+          "category": "娯楽費",
+          "amount": 40227
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 40458
+        },
+        {
+          "category": "家具・家電",
+          "amount": 33000
+        },
+        {
+          "category": "交際費",
+          "amount": 24339
+        },
+        {
+          "category": "書籍",
+          "amount": 21842
+        },
+        {
+          "category": "旅行",
+          "amount": 35990
+        },
+        {
+          "category": "スポーツ",
+          "amount": 0
+        },
+        {
+          "category": "定期サービス",
+          "amount": 24034
+        },
+        {
+          "category": "衛生用品",
+          "amount": 16696
+        },
+        {
+          "category": "修繕費",
+          "amount": 24821
+        },
+        {
+          "category": "その他",
+          "amount": 29084
+        },
+        {
+          "category": "架空分類 追加",
+          "amount": 11316
+        }
+      ]
+    },
+    {
+      "month": "2025-07",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 134866
+        },
+        {
+          "category": "食費",
+          "amount": 107542
+        },
+        {
+          "category": "交通費",
+          "amount": 91577
+        },
+        {
+          "category": "教育費",
+          "amount": 49482
+        },
+        {
+          "category": "日用品",
+          "amount": 48794
+        },
+        {
+          "category": "光熱費",
+          "amount": 66326
+        },
+        {
+          "category": "通信費",
+          "amount": 52949
+        },
+        {
+          "category": "保険料",
+          "amount": 44738
+        },
+        {
+          "category": "医療費",
+          "amount": 25484
+        },
+        {
+          "category": "娯楽費",
+          "amount": 42710
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 42925
+        },
+        {
+          "category": "家具・家電",
+          "amount": 34988
+        },
+        {
+          "category": "交際費",
+          "amount": 25788
+        },
+        {
+          "category": "書籍",
+          "amount": 23126
+        },
+        {
+          "category": "旅行",
+          "amount": 38083
+        },
+        {
+          "category": "スポーツ",
+          "amount": 0
+        },
+        {
+          "category": "定期サービス",
+          "amount": 25399
+        },
+        {
+          "category": "衛生用品",
+          "amount": 17633
+        },
+        {
+          "category": "修繕費",
+          "amount": 26200
+        },
+        {
+          "category": "その他",
+          "amount": 30682
+        },
+        {
+          "category": "架空分類 追加",
+          "amount": 11931
+        }
+      ]
+    },
+    {
+      "month": "2025-08",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 143623
+        },
+        {
+          "category": "食費",
+          "amount": 114435
+        },
+        {
+          "category": "交通費",
+          "amount": 97373
+        },
+        {
+          "category": "教育費",
+          "amount": 52574
+        },
+        {
+          "category": "日用品",
+          "amount": 51806
+        },
+        {
+          "category": "光熱費",
+          "amount": 70370
+        },
+        {
+          "category": "通信費",
+          "amount": 56139
+        },
+        {
+          "category": "保険料",
+          "amount": 47401
+        },
+        {
+          "category": "医療費",
+          "amount": 26983
+        },
+        {
+          "category": "娯楽費",
+          "amount": 45193
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 45392
+        },
+        {
+          "category": "家具・家電",
+          "amount": 36976
+        },
+        {
+          "category": "交際費",
+          "amount": 27236
+        },
+        {
+          "category": "書籍",
+          "amount": 24411
+        },
+        {
+          "category": "旅行",
+          "amount": 40175
+        },
+        {
+          "category": "スポーツ",
+          "amount": 0
+        },
+        {
+          "category": "定期サービス",
+          "amount": 26765
+        },
+        {
+          "category": "衛生用品",
+          "amount": 18571
+        },
+        {
+          "category": "修繕費",
+          "amount": 27579
+        },
+        {
+          "category": "その他",
+          "amount": 32280
+        },
+        {
+          "category": "架空分類 追加",
+          "amount": 12546
+        }
+      ]
+    },
+    {
+      "month": "2025-09",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 152380
+        },
+        {
+          "category": "食費",
+          "amount": 121329
+        },
+        {
+          "category": "交通費",
+          "amount": 103169
+        },
+        {
+          "category": "教育費",
+          "amount": 55667
+        },
+        {
+          "category": "日用品",
+          "amount": 54817
+        },
+        {
+          "category": "光熱費",
+          "amount": 74414
+        },
+        {
+          "category": "通信費",
+          "amount": 59328
+        },
+        {
+          "category": "保険料",
+          "amount": 50064
+        },
+        {
+          "category": "医療費",
+          "amount": 28482
+        },
+        {
+          "category": "娯楽費",
+          "amount": 47676
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 47859
+        },
+        {
+          "category": "家具・家電",
+          "amount": 38964
+        },
+        {
+          "category": "交際費",
+          "amount": 28685
+        },
+        {
+          "category": "書籍",
+          "amount": 25696
+        },
+        {
+          "category": "旅行",
+          "amount": 42267
+        },
+        {
+          "category": "スポーツ",
+          "amount": 0
+        },
+        {
+          "category": "定期サービス",
+          "amount": 28130
+        },
+        {
+          "category": "衛生用品",
+          "amount": 19509
+        },
+        {
+          "category": "修繕費",
+          "amount": 28958
+        },
+        {
+          "category": "その他",
+          "amount": 33878
+        },
+        {
+          "category": "架空分類 追加",
+          "amount": 13161
+        }
+      ]
+    },
+    {
+      "month": "2025-10",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 161138
+        },
+        {
+          "category": "食費",
+          "amount": 128223
+        },
+        {
+          "category": "交通費",
+          "amount": 108965
+        },
+        {
+          "category": "教育費",
+          "amount": 58759
+        },
+        {
+          "category": "日用品",
+          "amount": 57829
+        },
+        {
+          "category": "光熱費",
+          "amount": 78458
+        },
+        {
+          "category": "通信費",
+          "amount": 62518
+        },
+        {
+          "category": "保険料",
+          "amount": 52727
+        },
+        {
+          "category": "医療費",
+          "amount": 29981
+        },
+        {
+          "category": "娯楽費",
+          "amount": 50160
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 50326
+        },
+        {
+          "category": "家具・家電",
+          "amount": 40952
+        },
+        {
+          "category": "交際費",
+          "amount": 30134
+        },
+        {
+          "category": "書籍",
+          "amount": 26981
+        },
+        {
+          "category": "旅行",
+          "amount": 44360
+        },
+        {
+          "category": "スポーツ",
+          "amount": 0
+        },
+        {
+          "category": "定期サービス",
+          "amount": 20483
+        },
+        {
+          "category": "衛生用品",
+          "amount": 14257
+        },
+        {
+          "category": "修繕費",
+          "amount": 21236
+        },
+        {
+          "category": "その他",
+          "amount": 24929
+        },
+        {
+          "category": "架空分類 追加",
+          "amount": 9717
+        }
+      ]
+    },
+    {
+      "month": "2025-11",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 175150
+        },
+        {
+          "category": "食費",
+          "amount": 137874
+        },
+        {
+          "category": "交通費",
+          "amount": 115920
+        },
+        {
+          "category": "教育費",
+          "amount": 61852
+        },
+        {
+          "category": "日用品",
+          "amount": 60239
+        },
+        {
+          "category": "光熱費",
+          "amount": 80885
+        },
+        {
+          "category": "通信費",
+          "amount": 63794
+        },
+        {
+          "category": "保険料",
+          "amount": 53260
+        },
+        {
+          "category": "医療費",
+          "amount": 29981
+        },
+        {
+          "category": "娯楽費",
+          "amount": 49663
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 49339
+        },
+        {
+          "category": "家具・家電",
+          "amount": 39759
+        },
+        {
+          "category": "交際費",
+          "amount": 28975
+        },
+        {
+          "category": "書籍",
+          "amount": 25696
+        },
+        {
+          "category": "旅行",
+          "amount": 41849
+        },
+        {
+          "category": "スポーツ",
+          "amount": 0
+        },
+        {
+          "category": "定期サービス",
+          "amount": 27311
+        },
+        {
+          "category": "衛生用品",
+          "amount": 18759
+        },
+        {
+          "category": "修繕費",
+          "amount": 27579
+        },
+        {
+          "category": "その他",
+          "amount": 31960
+        },
+        {
+          "category": "架空分類 追加",
+          "amount": 12300
+        }
+      ]
+    },
+    {
+      "month": "2025-12",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 178653
+        },
+        {
+          "category": "食費",
+          "amount": 142010
+        },
+        {
+          "category": "交通費",
+          "amount": 120557
+        },
+        {
+          "category": "教育費",
+          "amount": 64945
+        },
+        {
+          "category": "日用品",
+          "amount": 63853
+        },
+        {
+          "category": "光熱費",
+          "amount": 86547
+        },
+        {
+          "category": "通信費",
+          "amount": 47846
+        },
+        {
+          "category": "保険料",
+          "amount": 40478
+        },
+        {
+          "category": "医療費",
+          "amount": 23085
+        },
+        {
+          "category": "娯楽費",
+          "amount": 38737
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 38978
+        },
+        {
+          "category": "家具・家電",
+          "amount": 31807
+        },
+        {
+          "category": "交際費",
+          "amount": 23470
+        },
+        {
+          "category": "書籍",
+          "amount": 21071
+        },
+        {
+          "category": "旅行",
+          "amount": 34735
+        },
+        {
+          "category": "スポーツ",
+          "amount": 0
+        },
+        {
+          "category": "定期サービス",
+          "amount": 23214
+        },
+        {
+          "category": "衛生用品",
+          "amount": 16133
+        },
+        {
+          "category": "修繕費",
+          "amount": 23994
+        },
+        {
+          "category": "その他",
+          "amount": 28125
+        },
+        {
+          "category": "架空分類 追加",
+          "amount": 10947
+        }
+      ]
+    },
+    {
+      "month": "2026-01",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 124000
+        },
+        {
+          "category": "食費",
+          "amount": 98086
+        },
+        {
+          "category": "交通費",
+          "amount": 81474
+        },
+        {
+          "category": "教育費",
+          "amount": 69918
+        },
+        {
+          "category": "日用品",
+          "amount": 61415
+        },
+        {
+          "category": "光熱費",
+          "amount": 54896
+        },
+        {
+          "category": "通信費",
+          "amount": 49739
+        },
+        {
+          "category": "保険料",
+          "amount": 45558
+        },
+        {
+          "category": "医療費",
+          "amount": 42099
+        },
+        {
+          "category": "娯楽費",
+          "amount": 39190
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 36710
+        },
+        {
+          "category": "家具・家電",
+          "amount": 34571
+        },
+        {
+          "category": "交際費",
+          "amount": 32706
+        },
+        {
+          "category": "書籍",
+          "amount": 31067
+        },
+        {
+          "category": "旅行",
+          "amount": 29614
+        },
+        {
+          "category": "スポーツ",
+          "amount": 28318
+        },
+        {
+          "category": "定期サービス",
+          "amount": 27154
+        },
+        {
+          "category": "衛生用品",
+          "amount": 26103
+        },
+        {
+          "category": "修繕費",
+          "amount": 25149
+        },
+        {
+          "category": "その他",
+          "amount": 24280
+        }
+      ]
+    },
+    {
+      "month": "2026-02",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 131750
+        },
+        {
+          "category": "食費",
+          "amount": 104141
+        },
+        {
+          "category": "交通費",
+          "amount": 86442
+        },
+        {
+          "category": "教育費",
+          "amount": 74130
+        },
+        {
+          "category": "日用品",
+          "amount": 65071
+        },
+        {
+          "category": "光熱費",
+          "amount": 58125
+        },
+        {
+          "category": "通信費",
+          "amount": 52631
+        },
+        {
+          "category": "保険料",
+          "amount": 48176
+        },
+        {
+          "category": "医療費",
+          "amount": 44491
+        },
+        {
+          "category": "娯楽費",
+          "amount": 41392
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 38750
+        },
+        {
+          "category": "家具・家電",
+          "amount": 36470
+        },
+        {
+          "category": "交際費",
+          "amount": 34484
+        },
+        {
+          "category": "書籍",
+          "amount": 32737
+        },
+        {
+          "category": "旅行",
+          "amount": 31189
+        },
+        {
+          "category": "スポーツ",
+          "amount": 29808
+        },
+        {
+          "category": "定期サービス",
+          "amount": 28568
+        },
+        {
+          "category": "衛生用品",
+          "amount": 27448
+        },
+        {
+          "category": "修繕費",
+          "amount": 26432
+        },
+        {
+          "category": "その他",
+          "amount": 25506
+        }
+      ]
+    },
+    {
+      "month": "2026-03",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 139500
+        },
+        {
+          "category": "食費",
+          "amount": 110196
+        },
+        {
+          "category": "交通費",
+          "amount": 91410
+        },
+        {
+          "category": "教育費",
+          "amount": 78342
+        },
+        {
+          "category": "日用品",
+          "amount": 68726
+        },
+        {
+          "category": "光熱費",
+          "amount": 61354
+        },
+        {
+          "category": "通信費",
+          "amount": 55523
+        },
+        {
+          "category": "保険料",
+          "amount": 50794
+        },
+        {
+          "category": "医療費",
+          "amount": 46883
+        },
+        {
+          "category": "娯楽費",
+          "amount": 43594
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 40789
+        },
+        {
+          "category": "家具・家電",
+          "amount": 38370
+        },
+        {
+          "category": "交際費",
+          "amount": 36261
+        },
+        {
+          "category": "書籍",
+          "amount": 34407
+        },
+        {
+          "category": "旅行",
+          "amount": 32764
+        },
+        {
+          "category": "スポーツ",
+          "amount": 31298
+        },
+        {
+          "category": "定期サービス",
+          "amount": 29982
+        },
+        {
+          "category": "衛生用品",
+          "amount": 28794
+        },
+        {
+          "category": "修繕費",
+          "amount": 19246
+        },
+        {
+          "category": "その他",
+          "amount": 18639
+        }
+      ]
+    },
+    {
+      "month": "2026-04",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 147250
+        },
+        {
+          "category": "食費",
+          "amount": 116250
+        },
+        {
+          "category": "交通費",
+          "amount": 96378
+        },
+        {
+          "category": "教育費",
+          "amount": 82554
+        },
+        {
+          "category": "日用品",
+          "amount": 72382
+        },
+        {
+          "category": "光熱費",
+          "amount": 64583
+        },
+        {
+          "category": "通信費",
+          "amount": 58414
+        },
+        {
+          "category": "保険料",
+          "amount": 53412
+        },
+        {
+          "category": "医療費",
+          "amount": 49275
+        },
+        {
+          "category": "娯楽費",
+          "amount": 45795
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 42828
+        },
+        {
+          "category": "家具・家電",
+          "amount": 40269
+        },
+        {
+          "category": "交際費",
+          "amount": 38038
+        },
+        {
+          "category": "書籍",
+          "amount": 25054
+        },
+        {
+          "category": "旅行",
+          "amount": 23943
+        },
+        {
+          "category": "スポーツ",
+          "amount": 22952
+        },
+        {
+          "category": "定期サービス",
+          "amount": 22062
+        },
+        {
+          "category": "衛生用品",
+          "amount": 21259
+        },
+        {
+          "category": "修繕費",
+          "amount": 20530
+        },
+        {
+          "category": "その他",
+          "amount": 19865
+        }
+      ]
+    },
+    {
+      "month": "2026-05",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 155000
+        },
+        {
+          "category": "食費",
+          "amount": 122305
+        },
+        {
+          "category": "交通費",
+          "amount": 101346
+        },
+        {
+          "category": "教育費",
+          "amount": 86766
+        },
+        {
+          "category": "日用品",
+          "amount": 76038
+        },
+        {
+          "category": "光熱費",
+          "amount": 67812
+        },
+        {
+          "category": "通信費",
+          "amount": 61306
+        },
+        {
+          "category": "保険料",
+          "amount": 56031
+        },
+        {
+          "category": "医療費",
+          "amount": 35880
+        },
+        {
+          "category": "娯楽費",
+          "amount": 33466
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 31408
+        },
+        {
+          "category": "家具・家電",
+          "amount": 29632
+        },
+        {
+          "category": "交際費",
+          "amount": 28084
+        },
+        {
+          "category": "書籍",
+          "amount": 26724
+        },
+        {
+          "category": "旅行",
+          "amount": 25518
+        },
+        {
+          "category": "スポーツ",
+          "amount": 24443
+        },
+        {
+          "category": "定期サービス",
+          "amount": 23477
+        },
+        {
+          "category": "衛生用品",
+          "amount": 22604
+        },
+        {
+          "category": "修繕費",
+          "amount": 21813
+        },
+        {
+          "category": "その他",
+          "amount": 21092
+        }
+      ]
+    },
+    {
+      "month": "2026-06",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 162750
+        },
+        {
+          "category": "食費",
+          "amount": 128360
+        },
+        {
+          "category": "交通費",
+          "amount": 106314
+        },
+        {
+          "category": "教育費",
+          "amount": 63179
+        },
+        {
+          "category": "日用品",
+          "amount": 55566
+        },
+        {
+          "category": "光熱費",
+          "amount": 49729
+        },
+        {
+          "category": "通信費",
+          "amount": 45112
+        },
+        {
+          "category": "保険料",
+          "amount": 41368
+        },
+        {
+          "category": "医療費",
+          "amount": 38272
+        },
+        {
+          "category": "娯楽費",
+          "amount": 35668
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 33447
+        },
+        {
+          "category": "家具・家電",
+          "amount": 31532
+        },
+        {
+          "category": "交際費",
+          "amount": 29862
+        },
+        {
+          "category": "書籍",
+          "amount": 28394
+        },
+        {
+          "category": "旅行",
+          "amount": 27093
+        },
+        {
+          "category": "スポーツ",
+          "amount": 25933
+        },
+        {
+          "category": "定期サービス",
+          "amount": 24891
+        },
+        {
+          "category": "衛生用品",
+          "amount": 23950
+        },
+        {
+          "category": "修繕費",
+          "amount": 23096
+        },
+        {
+          "category": "その他",
+          "amount": 22318
+        }
+      ]
+    },
+    {
+      "month": "2026-07",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 119350
+        },
+        {
+          "category": "食費",
+          "amount": 94453
+        },
+        {
+          "category": "交通費",
+          "amount": 78494
+        },
+        {
+          "category": "教育費",
+          "amount": 67391
+        },
+        {
+          "category": "日用品",
+          "amount": 59222
+        },
+        {
+          "category": "光熱費",
+          "amount": 52958
+        },
+        {
+          "category": "通信費",
+          "amount": 48004
+        },
+        {
+          "category": "保険料",
+          "amount": 43987
+        },
+        {
+          "category": "医療費",
+          "amount": 40664
+        },
+        {
+          "category": "娯楽費",
+          "amount": 37869
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 35486
+        },
+        {
+          "category": "家具・家電",
+          "amount": 33431
+        },
+        {
+          "category": "交際費",
+          "amount": 31640
+        },
+        {
+          "category": "書籍",
+          "amount": 30064
+        },
+        {
+          "category": "旅行",
+          "amount": 28669
+        },
+        {
+          "category": "スポーツ",
+          "amount": 27423
+        },
+        {
+          "category": "定期サービス",
+          "amount": 26305
+        },
+        {
+          "category": "衛生用品",
+          "amount": 25295
+        },
+        {
+          "category": "修繕費",
+          "amount": 24379
+        },
+        {
+          "category": "その他",
+          "amount": 23544
+        }
+      ]
+    },
+    {
+      "month": "2026-08",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 127100
+        },
+        {
+          "category": "食費",
+          "amount": 100508
+        },
+        {
+          "category": "交通費",
+          "amount": 83462
+        },
+        {
+          "category": "教育費",
+          "amount": 71603
+        },
+        {
+          "category": "日用品",
+          "amount": 62877
+        },
+        {
+          "category": "光熱費",
+          "amount": 56187
+        },
+        {
+          "category": "通信費",
+          "amount": 50896
+        },
+        {
+          "category": "保険料",
+          "amount": 46605
+        },
+        {
+          "category": "医療費",
+          "amount": 43056
+        },
+        {
+          "category": "娯楽費",
+          "amount": 40071
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 37526
+        },
+        {
+          "category": "家具・家電",
+          "amount": 35331
+        },
+        {
+          "category": "交際費",
+          "amount": 33417
+        },
+        {
+          "category": "書籍",
+          "amount": 31735
+        },
+        {
+          "category": "旅行",
+          "amount": 30244
+        },
+        {
+          "category": "スポーツ",
+          "amount": 28914
+        },
+        {
+          "category": "定期サービス",
+          "amount": 27719
+        },
+        {
+          "category": "衛生用品",
+          "amount": 26641
+        },
+        {
+          "category": "修繕費",
+          "amount": 25662
+        },
+        {
+          "category": "その他",
+          "amount": 24770
+        }
+      ]
+    },
+    {
+      "month": "2026-09",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 134850
+        },
+        {
+          "category": "食費",
+          "amount": 106563
+        },
+        {
+          "category": "交通費",
+          "amount": 88430
+        },
+        {
+          "category": "教育費",
+          "amount": 75815
+        },
+        {
+          "category": "日用品",
+          "amount": 66533
+        },
+        {
+          "category": "光熱費",
+          "amount": 59416
+        },
+        {
+          "category": "通信費",
+          "amount": 53787
+        },
+        {
+          "category": "保険料",
+          "amount": 49223
+        },
+        {
+          "category": "医療費",
+          "amount": 45448
+        },
+        {
+          "category": "娯楽費",
+          "amount": 42273
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 39565
+        },
+        {
+          "category": "家具・家電",
+          "amount": 37230
+        },
+        {
+          "category": "交際費",
+          "amount": 35194
+        },
+        {
+          "category": "書籍",
+          "amount": 33405
+        },
+        {
+          "category": "旅行",
+          "amount": 31819
+        },
+        {
+          "category": "スポーツ",
+          "amount": 30404
+        },
+        {
+          "category": "定期サービス",
+          "amount": 29134
+        },
+        {
+          "category": "衛生用品",
+          "amount": 27986
+        },
+        {
+          "category": "修繕費",
+          "amount": 26945
+        },
+        {
+          "category": "その他",
+          "amount": 25996
+        }
+      ]
+    },
+    {
+      "month": "2026-10",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 142600
+        },
+        {
+          "category": "食費",
+          "amount": 112617
+        },
+        {
+          "category": "交通費",
+          "amount": 93397
+        },
+        {
+          "category": "教育費",
+          "amount": 80027
+        },
+        {
+          "category": "日用品",
+          "amount": 70188
+        },
+        {
+          "category": "光熱費",
+          "amount": 62646
+        },
+        {
+          "category": "通信費",
+          "amount": 56679
+        },
+        {
+          "category": "保険料",
+          "amount": 51841
+        },
+        {
+          "category": "医療費",
+          "amount": 47840
+        },
+        {
+          "category": "娯楽費",
+          "amount": 44474
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 41605
+        },
+        {
+          "category": "家具・家電",
+          "amount": 39130
+        },
+        {
+          "category": "交際費",
+          "amount": 36972
+        },
+        {
+          "category": "書籍",
+          "amount": 35075
+        },
+        {
+          "category": "旅行",
+          "amount": 33394
+        },
+        {
+          "category": "スポーツ",
+          "amount": 31895
+        },
+        {
+          "category": "定期サービス",
+          "amount": 21214
+        },
+        {
+          "category": "衛生用品",
+          "amount": 20452
+        },
+        {
+          "category": "修繕費",
+          "amount": 19760
+        },
+        {
+          "category": "その他",
+          "amount": 19130
+        }
+      ]
+    },
+    {
+      "month": "2026-11",
+      "items": [
+        {
+          "category": "住居費",
+          "amount": 155000
+        },
+        {
+          "category": "食費",
+          "amount": 121094
+        },
+        {
+          "category": "交通費",
+          "amount": 99359
+        },
+        {
+          "category": "教育費",
+          "amount": 84239
+        },
+        {
+          "category": "日用品",
+          "amount": 73113
+        },
+        {
+          "category": "光熱費",
+          "amount": 64583
+        },
+        {
+          "category": "通信費",
+          "amount": 57836
+        },
+        {
+          "category": "保険料",
+          "amount": 52365
+        },
+        {
+          "category": "医療費",
+          "amount": 47840
+        },
+        {
+          "category": "娯楽費",
+          "amount": 44034
+        },
+        {
+          "category": "衣服・美容",
+          "amount": 40789
+        },
+        {
+          "category": "家具・家電",
+          "amount": 37990
+        },
+        {
+          "category": "交際費",
+          "amount": 35550
+        },
+        {
+          "category": "書籍",
+          "amount": 33405
+        },
+        {
+          "category": "旅行",
+          "amount": 31504
+        },
+        {
+          "category": "スポーツ",
+          "amount": 29808
+        },
+        {
+          "category": "定期サービス",
+          "amount": 28285
+        },
+        {
+          "category": "衛生用品",
+          "amount": 26910
+        },
+        {
+          "category": "修繕費",
+          "amount": 25662
+        },
+        {
+          "category": "その他",
+          "amount": 24525
+        }
+      ]
+    }
   ]
 }
