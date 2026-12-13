@@ -336,6 +336,34 @@ main{padding:8px;}
 }
 .small{font-size:12px;color:var(--muted)}
 .cell, .weekTable, .modalBox{ box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+
+@media (min-width: 1100px) and (orientation: landscape){
+  body{height:100vh;display:flex;flex-direction:column}
+  header,#nowBar{flex:none}
+  main{flex:1;min-height:0}
+  #viewMonth,.month{height:100%}
+  .month{
+    grid-template-columns:repeat(7,minmax(0,1fr));
+    grid-template-rows:28px;
+    grid-auto-rows:minmax(0,1fr);
+  }
+  .cell{height:auto;padding:4px 6px}
+  .day{margin-bottom:3px}
+  .day .badges{min-width:0;flex-wrap:wrap}
+  .badgeHol{white-space:normal}
+  .items{gap:2px}
+  .month .item{padding-block:0;line-height:1.18;overflow-wrap:anywhere}
+  .weekTable td{height:clamp(56px,8.6vh,74px)}
+  .weekTable th,.weekTable .item{white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
+  .modalBox.is-paged{
+    height:80vh;display:flex;flex-direction:column;overflow:hidden
+  }
+  .modalBox.is-paged #modalList{flex:1;min-height:0}
+  .modalRow{overflow-wrap:anywhere}
+}
+.modalPages{display:flex;justify-content:center;align-items:center;gap:12px}
+.modalPages[hidden]{display:none}
+.modalPages button{min-width:48px;min-height:48px;color:var(--text)}
 </style>
 </head>
 <body>
@@ -367,6 +395,11 @@ main{padding:8px;}
       <div id="modalClose" class="modalClose">閉じる</div>
     </div>
     <div id="modalList"></div>
+    <div id="modalPages" class="modalPages" hidden>
+      <button id="modalPrevious" class="btn" type="button" aria-label="前のページ">‹</button>
+      <span id="modalPageNumber" aria-live="polite"></span>
+      <button id="modalNext" class="btn" type="button" aria-label="次のページ">›</button>
+    </div>
   </div>
 </div>
 
@@ -514,8 +547,61 @@ const elNowBar = document.getElementById("nowBar");
 const dayModal = document.getElementById("dayModal");
 const modalTitle = document.getElementById("modalTitle");
 const modalList = document.getElementById("modalList");
-document.getElementById("modalClose").onclick = ()=>dayModal.style.display="none";
-dayModal.onclick = (e)=>{ if(e.target===dayModal) dayModal.style.display="none"; };
+const modalBox = dayModal.querySelector(".modalBox");
+const modalPager = document.getElementById("modalPages");
+const modalLandscape = matchMedia("(min-width: 1100px) and (orientation: landscape)");
+const modalPageDuration = 12000;
+let modalRows = [];
+let modalPages = [];
+let modalPage = 0;
+let modalTimer;
+
+function closeDayModal(){
+  clearTimeout(modalTimer);
+  dayModal.style.display = "none";
+}
+
+function showModalPage(step = 0){
+  clearTimeout(modalTimer);
+  modalPage = (modalPage + step + modalPages.length) % modalPages.length;
+  modalList.replaceChildren(...modalPages[modalPage]);
+  document.getElementById("modalPageNumber").textContent = (modalPage + 1) + " / " + modalPages.length;
+  modalTimer = setTimeout(() => showModalPage(1), modalPageDuration);
+}
+
+function layoutDayModal(){
+  clearTimeout(modalTimer);
+  modalPager.hidden = true;
+  modalBox.classList.remove("is-paged");
+  modalList.replaceChildren(...modalRows);
+  if (!modalLandscape.matches || modalBox.scrollHeight <= modalBox.clientHeight + 1) return;
+  modalBox.classList.add("is-paged");
+  modalPager.hidden = false;
+  modalPages = [];
+  modalPage = 0;
+  let group = [];
+  let used = 0;
+  for (const row of modalRows) {
+    const height = row.getBoundingClientRect().height + (parseFloat(getComputedStyle(row).marginBottom) || 0);
+    if (group.length && used + height > modalList.clientHeight) {
+      modalPages.push(group);
+      group = [];
+      used = 0;
+    }
+    group.push(row);
+    used += height;
+  }
+  modalPages.push(group);
+  showModalPage();
+}
+
+document.getElementById("modalClose").onclick = closeDayModal;
+document.getElementById("modalPrevious").onclick = () => showModalPage(-1);
+document.getElementById("modalNext").onclick = () => showModalPage(1);
+dayModal.onclick = e => { if (e.target === dayModal) closeDayModal(); };
+window.addEventListener("resize", () => {
+  if (dayModal.style.display === "flex") layoutDayModal();
+});
 
 document.getElementById("btnMonth").onclick = ()=>switchMode("month");
 document.getElementById("btnWeek").onclick  = ()=>switchMode("week");
@@ -614,6 +700,8 @@ function openDayModal(dayKey){
   }).join("") : `<div class="small">予定なし</div>`;
 
   dayModal.style.display = "flex";
+  modalRows = Array.from(modalList.children);
+  layoutDayModal();
 }
 
 function isTrashTitle(title){

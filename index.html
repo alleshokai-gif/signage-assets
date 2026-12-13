@@ -4,11 +4,23 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Signage Portal</title>
+  <script src="assets/signage-preview.js"></script>
   <script src="assets/version.js?v=2026.10.22.1300"></script>
   <script>
     (() => {
       const version = window.APP_VERSION || "dev";
       const url = new URL(location.href);
+      const preview = window.SignagePreview;
+      const storage = () => window.localStorage;
+      if (preview) {
+        if (window.top === window && url.searchParams.get('full') === '1' && preview.isDesktop(window)) {
+          preview.write(storage, {full: true});
+        }
+        if (preview.shouldPreview(window, url, preview.read(storage))) {
+          location.replace(preview.portalUrl(url, 'preview/'));
+          return;
+        }
+      }
       if (url.searchParams.get("v") !== version) {
         url.searchParams.set("v", version);
         location.replace(url.toString());
@@ -365,6 +377,16 @@
       -webkit-tap-highlight-color: transparent;
       transform: translateZ(0);
     }
+
+    @media (max-height: 850px) and (min-width: 1000px) {
+      .subPanel { box-sizing: border-box; }
+      .subGrid { gap: 14px; }
+      .subItem { height: min(180px, calc((100vh - 150px) / 3)); aspect-ratio: auto; }
+      .subIconImg { width: auto; max-width: 65%; }
+    }
+    .settingsInfo { color: #e8edf3; font: 14px/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
+    .settingsActions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+    .settingsActions button { min-height: 48px; padding: 0 16px; font: 600 16px system-ui, sans-serif; }
     
     /* 押したとき */
     .subItem:active{
@@ -469,7 +491,20 @@
 
   <!-- デバッグ -->
   <div id="toast">boot...</div>
-  <button id="adminGearButton" class="adminGearButton" type="button" aria-label="管理メニュー" title="管理メニュー">⚙</button>
+  <button id="adminGearButton" class="adminGearButton" type="button" aria-label="設定" title="設定" aria-haspopup="dialog">⚙</button>
+  <div id="settingsModal" class="subModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" aria-hidden="true">
+    <div class="subPanel">
+      <div class="subHead">
+        <div id="settingsTitle" class="subTitle">設定</div>
+        <button id="settingsClose" type="button" class="subClose" aria-label="閉じる">×</button>
+      </div>
+      <div class="settingsInfo">表示情報 <output id="displayInfo"></output></div>
+      <div class="settingsActions">
+        <button id="settingsAdmin" type="button">管理メニュー</button>
+        <button id="settingsPreview" type="button" hidden>シャオ美プレビューに戻す</button>
+      </div>
+    </div>
+  </div>
   <section id="radioQueue1830Diagnostic" class="radioQueue1830Diagnostic" aria-label="無音キュー診断" hidden>
     <button id="radioQueue1830DiagnosticButton" type="button">18:30取得確認（無音）</button>
     <output id="radioQueue1830DiagnosticResult" aria-live="polite" hidden></output>
@@ -479,22 +514,22 @@
   <div id="menuWrap">
     <div id="menu" aria-label="menu">
       <button class="mBtn" data-page="home"   aria-label="home">
-        <img src="https://alleshokai-gif.github.io/signage-assets/assets/icons/ICON_HOME.png" alt="home">
+        <img src="assets/icons/ICON_HOME.png" alt="home">
       </button>
       <button class="mBtn" data-page="finance" aria-label="finance">
-        <img src="https://alleshokai-gif.github.io/signage-assets/assets/icons/ICON_FINANCE.png" alt="finance">
+        <img src="assets/icons/ICON_FINANCE.png" alt="finance">
       </button>
       <button class="mBtn" data-page="schedule" aria-label="schedule">
-        <img src="https://alleshokai-gif.github.io/signage-assets/assets/icons/ICON_SCHEDULE.png" alt="schedule">
+        <img src="assets/icons/ICON_SCHEDULE.png" alt="schedule">
       </button>
       <button class="mBtn" data-page="school" aria-label="school">
-        <img src="https://alleshokai-gif.github.io/signage-assets/assets/icons/ICON_SCHOOL.png" alt="school">
+        <img src="assets/icons/ICON_SCHOOL.png" alt="school">
       </button>
       <button class="mBtn" data-page="game"  aria-label="game">
-        <img src="https://alleshokai-gif.github.io/signage-assets/assets/icons/ICON_GAME.png" alt="game">
+        <img src="assets/icons/ICON_GAME.png" alt="game">
       </button>
       <button class="mBtn" data-page="alert" aria-label="アラート" title="アラート">
-        <img src="https://alleshokai-gif.github.io/signage-assets/assets/icons/ICON_alert.png" alt="アラート">
+        <img src="assets/icons/ICON_alert.png" alt="アラート">
       </button>
     </div>
   </div>
@@ -754,10 +789,11 @@
       school:  { url: withVersionParam_('school/lunch/'), auto:true, immersive:true },
       finance: { url: withVersionParam_('finance/dashboard/'), auto:true, immersive:true },
       energy:  { url: withVersionParam_('climate/energy/'), auto:true, immersive:true },
-      schedule:{ url: 'https://alleshokai-gif.github.io/signage-assets/calendar', auto:true, immersive:true }, // ★ここ
-      game:    { url: 'https://alleshokai-gif.github.io/signage-assets/games/hissan', auto:false, immersive:true },
+      schedule:{ url: withVersionParam_('calendar/'), auto:true, immersive:true },
+      game:    { url: withVersionParam_('games/hissan/'), auto:false, immersive:true },
       alert:   { url: withVersionParam_('admin/alert/'), auto:false, immersive:true },
       admin:   { url: withVersionParam_('admin/index.html'), auto:false, immersive:true },
+      setup:   { url: withVersionParam_('wi59-canary/setup/'), auto:false, immersive:true },
       admin_energy: { url: 'admin/energy/index.html', auto:false, immersive:true },
     };
     
@@ -799,6 +835,18 @@
 
     // ====== DOM ======
     const view = document.getElementById('view');
+    const setupPath = new URL(PAGES.setup.url, location.href).pathname;
+    view.addEventListener('load', () => {
+      view.contentDocument?.addEventListener('click', event => {
+        const link = event.target.closest?.('a[target="_top"][href]');
+        if (!link) return;
+        const url = new URL(link.href);
+        if (url.origin !== location.origin || ![setupPath, setupPath + 'index.html'].includes(url.pathname)) return;
+        event.preventDefault();
+        url.searchParams.set('v', APP_VERSION);
+        openContentFrame(url.href, '端末認証', {pageKey: 'setup'});
+      });
+    });
     const toast = document.getElementById('toast');
     const menu = document.getElementById('menu');
     const menuWrap   = document.getElementById('menuWrap');
@@ -934,17 +982,57 @@
 
     clockVoiceMenu.addEventListener('pointerdown', (e)=> e.stopPropagation());
 
-    adminGearButton?.addEventListener('pointerdown', (e)=>{
-      e.preventDefault();
-      e.stopPropagation();
-      location.assign(withVersionParam_('admin/index.html'));
+    const settingsModal = document.getElementById('settingsModal');
+    const settingsClose = document.getElementById('settingsClose');
+    const settingsPreview = document.getElementById('settingsPreview');
+    const previewMode = window.SignagePreview;
+    settingsPreview.hidden = window.top !== window || !previewMode?.isDesktop(window);
+
+    function updateDisplayInfo(){
+      const viewport = window.visualViewport;
+      document.getElementById('displayInfo').textContent = [
+        `viewport ${innerWidth}×${innerHeight}`,
+        `DPR ${devicePixelRatio}`,
+        `screen ${screen.width}×${screen.height}`,
+        viewport && `scale ${viewport.scale}`,
+      ].filter(Boolean).join(' / ');
+    }
+
+    function closeSettings(){
+      settingsModal.classList.remove('show');
+      settingsModal.setAttribute('aria-hidden', 'true');
+      adminGearButton.focus();
+    }
+
+    adminGearButton.addEventListener('click', () => {
+      updateDisplayInfo();
+      settingsModal.classList.add('show');
+      settingsModal.setAttribute('aria-hidden', 'false');
+      settingsClose.focus();
+    });
+    settingsClose.addEventListener('click', closeSettings);
+    settingsModal.addEventListener('click', event => {
+      if (event.target === settingsModal) closeSettings();
+    });
+    settingsModal.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closeSettings();
+    });
+    window.addEventListener('resize', updateDisplayInfo);
+    window.visualViewport?.addEventListener('resize', updateDisplayInfo);
+    document.getElementById('settingsAdmin').addEventListener('click', () => {
+      closeSettings();
+      navigate('admin', {reason: 'manual'});
+    });
+    settingsPreview.addEventListener('click', () => {
+      previewMode.write(() => localStorage, {full: false});
+      location.assign(previewMode.portalUrl(new URL(location.href), 'preview/'));
     });
 
     window.addEventListener('message', (event)=>{
       if (event?.data?.type === 'SIGNAGE_CLOSE_IFRAME') {
         goHome({ reason:'iframe-message' });
       } else if (event?.data?.type === 'SIGNAGE_NAVIGATE_ADMIN') {
-        location.assign(withVersionParam_('admin/index.html'));
+        navigate('admin', {reason: 'manual'});
       }
     });
 
@@ -1047,6 +1135,7 @@
       if (!adminGearButton) return;
       const pageDef = PAGES[page] || {};
       const show = page === 'home' && !pageDef.contentFrame && !pageDef.immersive;
+      if (!show && settingsModal.classList.contains('show')) closeSettings();
       adminGearButton.classList.toggle('hidden', !show);
       adminGearButton.setAttribute('aria-hidden', show ? 'false' : 'true');
       adminGearButton.tabIndex = show ? 0 : -1;
@@ -1950,14 +2039,14 @@ function bindLocalClock1830Test_(button,output,requestRadioItems){
       school: [
         { label:'給食/予定',  iconImg:'ICON_schoolTOP.png', page:'school' },      // 既存PAGES.school
         { label:'家族予定', iconImg:'ICON_schoolTOP.png', url:'https://alleshokai-gif.github.io/paruru-mini/?familyScheduleSignage=1' },
-        { label:'成長曲線', iconImg:'ICON_schoolGROWTH.png', url:'https://alleshokai-gif.github.io/signage-assets/growth/' },
+        { label:'成長曲線', iconImg:'ICON_schoolGROWTH.png', url:withVersionParam_('growth/') },
         { label:'学級閉鎖', iconImg:'ICON_shoolclose.png', url:'https://kawasaki-infection-watch.pages.dev/signage/?view=closures' },
         { label:'閉鎖マップ', iconImg:'ICON_schoolcloseMAP.png', url:'https://kawasaki-infection-watch.pages.dev/signage/?view=map&layer=schools' },
       ],
       game: [
         { label:'九九', iconImg:'ICON_gameKUKU.png',  url:'https://alleshokai-gif.github.io/kuku-game/' },
         { label:'筆算', iconImg:'ICON_gameHS.png',  page:'game' },            // 既存PAGES.game(筆算)
-        { label:'オセロ', iconImg:'ICON_gamesOTHERO.png',  url:'https://alleshokai-gif.github.io/signage-assets/games/othello/' },
+        { label:'オセロ', iconImg:'ICON_gamesOTHERO.png',  url:withVersionParam_('games/othello/') },
       ],
       finance: [
         { label:'家計ダッシュ', iconImg:'ICON_financeTOP.png', page:'finance' },  // 既存PAGES.finance
@@ -1983,7 +2072,7 @@ function bindLocalClock1830Test_(button,output,requestRadioItems){
     console.log('PAGES keys:', Object.keys(PAGES).sort());
 
 
-    const ICON_BASE = 'https://alleshokai-gif.github.io/signage-assets/assets/icons/';
+    const ICON_BASE = 'assets/icons/';
     // --- 子メニューDOM ---
     const subModal = document.getElementById('subModal');
     const subGrid  = document.getElementById('subGrid');

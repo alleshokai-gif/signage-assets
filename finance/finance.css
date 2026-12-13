@@ -1,4 +1,5 @@
 .finance-board .sv-content {
+  position: relative;
   display: flex;
   flex-direction: column;
   padding: .8rem var(--sv-gutter) 1rem;
@@ -235,11 +236,8 @@
 [data-finance-view="finance_vendor_rank"] .finance-table td { vertical-align: top; }
 [data-finance-view="finance_vendor_rank"] td.numeric { white-space: nowrap; }
 .finance-vendor-name {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  max-height: 2.4em;
+  display: block;
+  overflow-wrap: anywhere;
 }
 [data-finance-view="finance_spend_rank"] td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -273,8 +271,28 @@
   cursor: pointer;
   font-weight: 650;
 }
-.finance-details[open] > summary { margin-bottom: .5em; }
-.finance-details > .finance-panel + .finance-panel { margin-top: 1.2em; }
+.finance-details[open] > summary { flex: none; margin-bottom: .5em; }
+.finance-details[open] {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  padding: .8rem var(--sv-gutter) 1rem;
+  background: var(--sv-background);
+}
+.finance-detail-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.finance-detail-panel > .finance-panel { flex: 1; }
+.finance-details[open]::details-content {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
 
 .finance-dashboard-top {
   display: grid;

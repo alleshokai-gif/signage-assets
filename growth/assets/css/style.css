@@ -660,3 +660,25 @@ h1 {
     grid-template-columns: 1fr;
   }
 }
+
+@media (min-width: 1000px) and (orientation: landscape) {
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    padding-block: 14px;
+  }
+
+  .chart-panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .chart-wrap {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+  }
+}

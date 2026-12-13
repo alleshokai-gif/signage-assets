@@ -57,7 +57,7 @@
       </div>
     </header>
 
-    <section class="panel">
+    <section class="panel alert-editor">
       <form id="alertForm" class="form">
         <label class="field">
           <span>カテゴリ</span>
@@ -132,7 +132,7 @@
       </form>
     </section>
 
-    <section class="panel">
+    <section class="panel alert-reservations">
       <div class="list-head">
         <h2>現在の予約一覧</h2>
         <div class="list-tools">
@@ -144,6 +144,11 @@
         </div>
       </div>
       <div id="alertList" class="list"></div>
+      <div id="alertPageControls" class="alert-pages" hidden>
+        <button id="alertPrevious" type="button" aria-label="前のページ">‹</button>
+        <span id="alertPageNumber" aria-live="polite"></span>
+        <button id="alertNext" type="button" aria-label="次のページ">›</button>
+      </div>
     </section>
   </main>
   <div class="appVersion">v<span id="appVersionText"></span></div>

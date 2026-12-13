@@ -289,9 +289,12 @@
   }
 
   function pagedTable(headings, rows, numeric, intro) {
-    const grid = table(headings,rows,numeric);
-    if (!rows.length) return h('div',{},intro,grid);
+    return paginateTable(table(headings,rows,numeric),intro);
+  }
+
+  function paginateTable(grid, intro) {
     const body = grid.querySelector('tbody');
+    if (!body) return h('div',{},intro,grid);
     const tableRows = Array.from(body.rows);
     const viewport = h('div',{class:'finance-table-page-body'},intro,grid);
     const counter = h('span',{class:'finance-table-page-count','aria-live':'polite'});
@@ -348,7 +351,7 @@
 
     previous.onclick = () => { move(-1); scheduleTablePages(touchPauseMs); };
     next.onclick = () => { move(1); scheduleTablePages(touchPauseMs); };
-    tablePagers.set(pager,{fit,move,multiple:() => starts.length > 1});
+    tablePagers.set(pager,{fit,move,multiple:() => viewport.clientHeight > 0 && starts.length > 1});
     draw();
     return pager;
   }
@@ -433,7 +436,23 @@
         number(share) ? percent.format(share) : '—']),[0,2,3]);
   }
   function details(title, children) {
-    return h('details',{class:'finance-details'},h('summary',{},title),children);
+    const tables = [].concat(children);
+    const paginate = child => {
+      const grid = child.querySelector('table');
+      return grid ? panel(child.querySelector('h2').textContent,paginateTable(grid)) : paginateTable(child);
+    };
+    const entries = tables.length === 1 ? [] : tables.map((item,i) => [String(i),item.querySelector('h2').textContent]);
+    const pages = tables.map(paginate);
+    const content = pages.length === 1 ? pages[0] : chooser('明細',entries,selected => {
+      pages.forEach((page,i) => { page.hidden = i !== Number(selected); });
+      return pages;
+    });
+    const detail = h('details',{class:'finance-details'},h('summary',{},title),
+      h('div',{class:'finance-detail-panel'},content));
+    detail.ontoggle = () => {
+      if (detail.open) layoutTablePages(detail);
+    };
+    return detail;
   }
   function moneyTable(headings, values) {
     return table(headings,values.map(([label,...amounts]) => [label,...amounts.map(compactAmount)]),
@@ -523,6 +542,11 @@
       timer = window.setTimeout(() => {
         timer = undefined;
         if (board.hidden) return;
+        if (display.querySelector('details[open]')) {
+          pagingState.changedAt = Date.now();
+          schedule();
+          return;
+        }
         pagingState.index = (pagingState.index + 1) % pages.length;
         pagingState.changedAt = Date.now();
         show();

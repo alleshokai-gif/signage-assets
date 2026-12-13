@@ -18,21 +18,22 @@
         <div class="weather-update" id="weather-update"></div>
       </section>
       <section id="schedule" class="home-panel schedule" aria-labelledby="schedule-title">
-        <div class="schedule-heading">
-          <h2 id="schedule-title">予定</h2>
-          <span id="remaining-page" hidden></span>
+        <div id="schedule-body" class="schedule-body">
+          <section class="family-plans" aria-labelledby="schedule-title">
+            <div class="schedule-heading">
+              <h2 id="schedule-title">家族の予定 <small>これからの予定</small></h2>
+              <span id="remaining-page" aria-label="予定のページ" hidden></span>
+            </div>
+            <p id="family-warning" class="schedule-note sv-warning" hidden>古いデータ（家族予定）</p>
+            <p id="schedule-empty" class="schedule-note" hidden>今日のこれからの予定はありません</p>
+            <ul id="family-list" aria-label="誰が・何時・何を"></ul>
+            <p id="family-continuation" class="schedule-continuation event-note" hidden>別のページに表示</p>
+          </section>
+          <section class="school-events" aria-labelledby="school-title">
+            <h2 id="school-title">学校の予定</h2>
+            <div id="school-days" class="school-days"></div>
+          </section>
         </div>
-        <div id="day-events" hidden></div>
-        <p id="schedule-empty" class="schedule-empty" hidden>予定なし</p>
-        <div id="focus" hidden></div>
-        <section id="remaining-section" class="remaining" aria-labelledby="remaining-title" hidden>
-          <h3 id="remaining-title">残りの予定</h3>
-          <ul id="remaining"></ul>
-        </section>
-        <section class="school-events" aria-labelledby="school-title">
-          <h3 id="school-title">学校</h3>
-          <div class="school-days" id="school-days"></div>
-        </section>
       </section>
       <section class="home-panel life-panel" aria-labelledby="life-title">
         <h2 id="life-title">くらし</h2>
