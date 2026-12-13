@@ -5,10 +5,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ホーム</title>
-  <link rel="stylesheet" href="../assets/signage-view/base.css">
-  <link rel="stylesheet" href="home-board.css">
-  <script defer src="../assets/signage-view/client.js"></script>
-  <script defer src="home-board.js"></script>
+  <script>
+    (() => {
+      // Use the iframe's release key for every stylesheet and deferred script in this page.
+      const version = encodeURIComponent(new URLSearchParams(location.search).get('v') || window.APP_VERSION || Date.now());
+      document.write('<link rel="stylesheet" href="../assets/signage-view/base.css?v=' + version + '">');
+      document.write('<link rel="stylesheet" href="home-board.css?v=' + version + '">');
+      document.write('<script defer src="../assets/signage-view/client.js?v=' + version + '"><\/script>');
+      document.write('<script defer src="home-board.js?v=' + version + '"><\/script>');
+    })();
+  </script>
 </head>
 <body>
   <main class="sv-board home-board">
