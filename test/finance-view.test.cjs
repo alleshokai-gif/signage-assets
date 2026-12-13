@@ -289,6 +289,21 @@ test('wallet budget displays spending separately from balance and handles all pu
   assert.equal(wallet.querySelector('.finance-wallet-budget-track'),undefined);
   fixture.wallet.budget = {...good,used:'38000'};
   assert.equal(options.validate(fixture,{now}),false);
+  // Calendar-sourced budget (HUB reads the weekly 「家計/週予算」 events).
+  const week = (start,state,weekly = 1000) => ({start,end:start,days:7,weekly:state === 'ok' ? weekly : null,state});
+  const weeks = [week('2026-11-29T15:00:00.000Z','ok'), week('2026-12-06T15:00:00.000Z','ok')];
+  wallet = render({...good,source:'calendar',weeks,sources:{calendar:2,default:0,none:0}});
+  assert.match(wallet.textContent,/集計済み.*カレンダーの週予算から算出/);
+  assert.doesNotMatch(wallet.textContent,/重複|未登録/);
+  wallet = render({state:'missing_week',source:'calendar',month:good.month,used:good.used,
+    weeks:[weeks[0],week('2026-12-06T15:00:00.000Z','missing')],sources:{calendar:1,default:0,none:1}});
+  assert.match(wallet.textContent,/週予算の予定がない週があります.*12\/7〜の週 未登録/);
+  assert.equal(wallet.querySelector('.finance-wallet-budget-track'),undefined);
+  wallet = render({state:'conflict',source:'calendar',weeks:[week('2026-11-29T15:00:00.000Z','conflict')],
+    sources:{calendar:0,default:0,none:1}});
+  assert.match(wallet.textContent,/週予算の予定が重複している週があります.*11\/30〜の週 重複/);
+  fixture.wallet.budget = {...good,source:'other'};
+  assert.equal(options.validate(fixture,{now}),false);
 });
 
 function testStorage() {
