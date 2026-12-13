@@ -240,8 +240,8 @@
   "climate": {
     "state": "ok",
     "rooms": [
-      {"room": "リビング", "tempC": 21.4, "humidityPct": 49, "at": "2026-12-12T01:12:00Z", "stale": false},
-      {"room": "外気", "tempC": 8.7, "humidityPct": null, "at": "2026-12-12T00:50:00Z", "stale": true}
+      {"room": "リビング", "tempC": 21.4, "humidityPct": 49, "absHumidity": 9.2, "at": "2026-12-12T01:12:00Z", "stale": false},
+      {"room": "外気", "tempC": 8.7, "humidityPct": null, "absHumidity": null, "at": "2026-12-12T00:50:00Z", "stale": true}
     ]
   },
   "schools": {

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>家族予定</title>
+  <link rel="stylesheet" href="../assets/signage-view/base.css">
+  <link rel="stylesheet" href="../home/home-board.css">
+  <link rel="stylesheet" href="family.css">
+  <script defer src="../assets/signage-view/client.js"></script>
+  <script defer src="../home/home-board.js" data-shared></script>
+  <script defer src="family.js"></script>
+</head>
+<body>
+  <main class="sv-board home-board family-board">
+    <div class="sv-content family-content" id="content" hidden>
+      <header class="family-header">
+        <h1>家族予定</h1>
+        <time id="board-date"></time>
+        <span class="sv-status" id="status" role="status" hidden></span>
+      </header>
+      <div class="schedule-body schedule" id="schedule-body">
+        <section class="home-panel family-plans" aria-labelledby="family-title">
+          <div class="schedule-heading">
+            <h2 id="family-title">今日の家族予定</h2>
+            <span id="remaining-page" aria-label="予定のページ" hidden></span>
+          </div>
+          <p id="family-state" class="schedule-note" hidden></p>
+          <ul id="family-list" aria-label="誰が・何時・何を"></ul>
+          <p id="family-continuation" class="schedule-continuation event-note" hidden>別のページに表示</p>
+        </section>
+        <section class="home-panel school-events" aria-labelledby="school-title">
+          <h2 id="school-title">学校の予定</h2>
+          <div id="school-days" class="school-days"></div>
+        </section>
+      </div>
+      <footer class="family-updates">
+        <span id="family-update"></span>
+        <span id="school-update"></span>
+      </footer>
+    </div>
+  </main>
+</body>
+</html>

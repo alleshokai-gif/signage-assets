@@ -33,14 +33,19 @@
     return {ticks, y:value => low - ((value / step) - start) * height / (end - start)};
   }
 
+  const barSlot = (item, index, stacked) => item?.stack ?? (stacked ? 0 : index);
+
   function columnSegments(series, size, stacked) {
     return Array.from({length:size}, (_, i) => {
-      const totals = {positive:0, negative:0};
+      const stacks = new Map();
       return series.flatMap((item, index) => {
         const value = item.values[i];
         if (!Number.isFinite(value)) return [];
+        const slot = barSlot(item, index, stacked);
+        if (!stacks.has(slot)) stacks.set(slot, {positive:0, negative:0});
+        const totals = stacks.get(slot);
         const direction = value < 0 ? 'negative' : 'positive';
-        const from = stacked ? totals[direction] : 0;
+        const from = totals[direction];
         const to = from + value;
         totals[direction] = to;
         return [{from,to,index,color:item.color,value,label:item.label,
@@ -115,7 +120,7 @@
       title, labels, bars = [], lines = [], steps, stacked = false, unit = '', rightUnit,
       short = labels, narrowLabels, compact = false, format = axisFormat.format, scaleBy = 1, allLabels = false,
       axisSize, tight = false, maxBarSlot = 116, overview = false, highlight, gapSlots = [],
-      gapLabel, gapTitle = '欠測', monthNotes = []
+      gapLabel, gapTitle = '欠測', monthNotes = [], stackNotes
     } = options;
     const n = labels.length;
     const width = host.clientWidth;
@@ -124,7 +129,8 @@
     host.replaceChildren();
     const fontSize = axisSize || (narrowLabels && width < 430 ? 14 :
       Math.max(17, Math.min(24, (window.innerWidth || 1280) * 0.0126)));
-    const attributes = {viewBox:'0 0 ' + width + ' ' + height, class:'finance-svg sv-chart',role:'img','aria-label':title};
+    const attributes = {viewBox:'0 0 ' + width + ' ' + height, class:'finance-svg sv-chart',
+      role:stackNotes ? 'group' : 'img','aria-label':title};
     if (axisSize || narrowLabels) attributes.style = 'font-size:' + fontSize + 'px';
     const root = svg(host, 'svg', attributes);
     const textWidth = label => Array.from(label).reduce((total, ch) =>
@@ -177,15 +183,29 @@
       }
     }
     const slot = Math.min(band * 0.8, maxBarSlot);
-    const barWidth = slot / Math.max(1, stacked ? 1 : bars.length);
+    const slots = [...new Set(bars.map((item, index) => barSlot(item, index, stacked)))];
+    const barWidth = slot / Math.max(1, slots.length);
+    const barX = (month, slotIndex) => x(month) - slot / 2 + slotIndex * barWidth;
     segments.forEach((month, i) => {
+      stackNotes?.forEach((notes, slotIndex) => {
+        const label = notes[i];
+        if (!label) return;
+        const target = svg(root, 'rect', {x:barX(i,slotIndex),y:top,width:barWidth,height:bottom-top,
+          fill:'transparent',tabindex:0,role:'img','aria-label':label});
+        svg(target,'title',{},label);
+      });
       for (const bar of month) {
-        const at = x(i) - slot / 2 + (stacked ? 0 : bar.index * barWidth);
+        const item = bars[bar.index];
+        const slotIndex = steps ? 0 : slots.indexOf(barSlot(item, bar.index, stacked));
+        const at = barX(i,slotIndex);
+        const label = (item?.labels?.[i] ?? labels[i]) + ' / ' + (bar.caption || bar.label) + ' / ' + format(bar.value);
+        const note = stackNotes?.[slotIndex]?.[i];
+        const description = note ? label + ' / ' + note : label;
         const rect = svg(root, 'rect', {x:at + 0.5, y:y(Math.max(bar.to,bar.from)),
           width:Math.max(1, barWidth - 1), height:Math.max(1, Math.abs(y(bar.to)-y(bar.from))),fill:bar.color,
-          'fill-opacity':bar.opacity ?? 1});
-        svg(rect,'title',{},(bars[bar.index]?.labels?.[i] ?? labels[i]) + ' / ' + (bar.caption || bar.label) +
-          ' / ' + format(bar.value));
+          'fill-opacity':bar.opacity ?? 1,
+          ...(stackNotes ? {tabindex:0,role:'img','aria-label':description} : {})});
+        svg(rect,'title',{},description);
         if (steps && segments[i + 1]?.length) svg(root, 'line', {
           x1:at + barWidth,x2:at + band,y1:y(bar.to),y2:y(bar.to),stroke:muted,'stroke-dasharray':'4 3'
         });

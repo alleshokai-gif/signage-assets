@@ -53,13 +53,18 @@ test('validates optional family and climate views, including unavailable and old
   }
   assert.equal(validate({...fixture, family: {...fixture.family, state: 'stale', fetchedAt: null}}, {now}), true);
   assert.equal(validate({...fixture, climate: {state: 'ok', rooms: []}}, {now}), true);
+  const legacyClimate = structuredClone(fixture);
+  delete legacyClimate.climate.rooms[0].absHumidity;
+  assert.equal(validate(legacyClimate, {now}), true);
   for (const mutate of [
     data => { data.family.events[0].status = 'unknown'; },
     data => { data.family.events[0].start = '13:70'; },
     data => { data.family.events[0].personLabel = null; },
     data => { data.family.fetchedAt = 'invalid'; },
     data => { data.climate.rooms[0].at = 'not a time'; },
-    data => { data.climate.rooms[0].tempC = '21.4'; }
+    data => { data.climate.rooms[0].tempC = '21.4'; },
+    data => { data.climate.rooms[0].absHumidity = '9.2'; },
+    data => { data.climate.rooms[0].absHumidity = Infinity; }
   ]) {
     const data = structuredClone(fixture);
     mutate(data);
@@ -236,7 +241,7 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   assert.equal(visible('climate-update'), '室温/外気 測定 欠測 / 欠測');
   assert.equal(nodes.get('weather').children.length, 6);
   assert.deepEqual(nodes.get('life').children, [nodes.get('briefs'), frame]);
-  assert.match(visible('weather'), /リビング 実測欠測外気 実測欠測$/);
+  assert.match(visible('weather'), /リビング 実測欠測 — g\/m³外気 実測欠測 — g\/m³$/);
   assert.match(visible('briefs'), /ゴミ—/);
   assert.match(visible('school-days'), /今日小学校.*登校日　下校 14:10.*予定なし高校.*13:00〜14:30 合奏の合わせ.*大学/);
   assert.match(visible('school-days'), /時刻未定 フィールド実習 中止 実習/);
@@ -397,18 +402,30 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   ]);
   assert.equal(rows[3].attrs.class, 'family-row is-done');
   assert.equal(rows[4].attrs.class, 'family-row is-now');
-  assert.match(visible('weather'), /リビング 実測21\.4℃外気 実測8\.7℃$/);
+  assert.match(visible('weather'), /リビング 実測21\.4℃ 9\.2 g\/m³外気 実測8\.7℃ — g\/m³$/);
   assert.equal(visible('climate-update'), '室温/外気 測定 10:12 / 09:50 古い');
-  assert.equal(nodes.get('weather').children[5].attrs.class, 'weather-measured is-stale');
+  const outdoor = nodes.get('weather').children[5];
+  assert.equal(outdoor.attrs.class, 'weather-measured is-stale');
+  assert.equal(outdoor.children[1].children[2].attrs.title, '絶対湿度 欠測');
+  assert.doesNotMatch(visible('weather'), /49%|10:12|09:50/);
+  data.climate.rooms[1].absHumidity = 4;
+  showAt('16:00:00');
+  assert.match(visible('weather'), /外気 実測8\.7℃ 4\.0 g\/m³$/);
+  delete data.climate.rooms[1].absHumidity;
+  data.climate.rooms[1].humidityPct = 61;
+  showAt('16:00:00');
+  assert.match(visible('weather'), /外気 実測8\.7℃ — g\/m³$/);
+  assert.doesNotMatch(visible('weather'), /61%/);
 
   data.family.state = 'stale';
   data.climate.rooms[0].tempC = null;
+  data.climate.rooms[0].absHumidity = null;
   data.climate.rooms.pop();
   showAt('16:00:00');
   assert.equal(nodes.get('family-warning').textContent, '更新遅れ 10:10');
   assert.equal(nodes.get('family-warning').hidden, false);
   assert.match(visible('family-list'), /図書館へ本を返す 済/);
-  assert.match(visible('weather'), /リビング 実測欠測外気 実測欠測$/);
+  assert.match(visible('weather'), /リビング 実測欠測 — g\/m³外気 実測欠測 — g\/m³$/);
   assert.equal(visible('climate-update'), '室温/外気 測定 欠測 / 欠測');
 
   data.climate = {state: 'unavailable'};
@@ -419,7 +436,7 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
     assert.equal(nodes.get('schedule-empty').textContent, '予定を取得できません');
     assert.equal(nodes.get('schedule-empty').hidden, false);
     assert.equal(nodes.get('family-warning').hidden, true);
-    assert.match(visible('weather'), /リビング 実測欠測外気 実測欠測$/);
+    assert.match(visible('weather'), /リビング 実測欠測 — g\/m³外気 実測欠測 — g\/m³$/);
   }
   data.family = {...fixture.family, events: [], count: 0};
   showAt('16:00:00');

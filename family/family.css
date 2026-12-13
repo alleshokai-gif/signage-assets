@@ -1,0 +1,59 @@
+.family-board {
+  --home-clock-space: 0px;
+  --home-menu-space: 24px;
+  padding-top: var(--home-pad);
+}
+
+.family-content {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--home-gap);
+  padding-inline: var(--sv-gutter);
+}
+.family-content :where(h2, h3, ul) { margin: 0; }
+.family-content ul { padding: 0; list-style: none; }
+
+.family-header, .family-updates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .2em .9em;
+}
+.family-header h1 { margin: 0; font-size: clamp(27px, 4.1vh, 48px); }
+.family-header time { color: var(--sv-muted); }
+.family-header .sv-status { white-space: normal; }
+
+.family-board .schedule-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--home-gap);
+}
+.family-board .home-panel { min-height: 100%; }
+.family-board .school-events {
+  margin: 0;
+  border-top: 3px solid var(--home-accent);
+  --home-accent: #b5e1ff;
+}
+.family-board .family-row {
+  grid-template-columns: 6em 6.15em minmax(0, 1fr);
+  font-size: clamp(20px, 2.85vh, 34px);
+  line-height: 1.24;
+}
+.family-board .family-row > span { font-size: .9em; }
+.family-board .family-row .event-time { white-space: nowrap; }
+.family-board .school-row { gap: .4em; }
+.family-updates {
+  border-top: 1px solid var(--sv-rule);
+  padding-block: .25em;
+  color: var(--sv-muted);
+  font-size: clamp(13px, 1.7vh, 19px);
+  line-height: 1.35;
+}
+
+@media (max-width: 650px) {
+  .family-board .schedule-body { grid-template-columns: minmax(0, 1fr); }
+  .family-board .home-panel { min-height: 0; }
+  .family-board .family-row { font-size: clamp(16px, 2.65vh, 20px); }
+  .family-board .school-days { font-size: clamp(14px, 2.35vh, 17px); }
+}

@@ -33,7 +33,8 @@
   const schoolTypes = [['elementary', '小学校'], ['high_school', '高校'], ['university', '大学']];
   const schoolStates = new Map([
     ['waiting', '更新待ち'], ['ready', '予定なし'], ['stale', '古いデータ'],
-    ['not_published', '未公開'], ['unavailable', '取得できません']
+    ['not_published', '未公開'], ['error', '取得に失敗しました'],
+    ['unavailable', '取得できません'], ['missing', '未取得']
   ]);
   const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
   const isoStamp = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
@@ -76,14 +77,15 @@
     if (climate === undefined || climate?.state === 'unavailable') return true;
     return climate?.state === 'ok' && Array.isArray(climate.rooms) && climate.rooms.every(reading =>
       reading && rooms.includes(reading.room) && isoStamp(reading.at) && typeof reading.stale === 'boolean' &&
-      [reading.tempC, reading.humidityPct].every(value => value === null || Number.isFinite(value)));
+      [reading.tempC, reading.humidityPct, reading.absHumidity ?? null]
+        .every(value => value === null || Number.isFinite(value)));
   }
 
   function validate(data, {now}) {
-    if (!data || data.date !== dateKey(now) || !Array.isArray(data.board) ||
+    if (!validateSchedule(data, {now}) || !Array.isArray(data.board) ||
         !data.board.length || data.board.length > BOARD_SOURCE_LIMIT || !data.hub) return false;
-    const {board, hub, family, climate} = data;
-    if (!validateFamily(family) || !validateClimate(climate)) return false;
+    const {board, hub, climate} = data;
+    if (!validateClimate(climate)) return false;
     const {message} = data;
     if (message != null && (typeof message.text !== 'string' || !message.text.trim() ||
         typeof message.dateKey !== 'string' || !/^D\d{8}$/.test(message.dateKey) ||
@@ -102,7 +104,12 @@
     return Number.isFinite(stamp.getTime()) && stamp <= now && dateKey(stamp) === data.date;
   }
 
+  function validateSchedule(data, {now}) {
+    return Boolean(data && data.date === dateKey(now) && validateFamily(data.family));
+  }
+
   const familyOrder = row => row.allDay ? '' : row.start || row.end || '24:00';
+  const orderFamilyRows = rows => [...rows].sort((a, b) => familyOrder(a).localeCompare(familyOrder(b)));
   const titleKey = title => String(title || '').replace(/\s/g, '');
 
   function schoolTitlesToday(schools, date) {
@@ -117,17 +124,15 @@
     // school snapshot has the very same title today; similar but different events are kept.
     const known = schoolTitlesToday(schools);
     const calendarSchool = row => /^school_[1-3]$/.test(row.key) && !known.has(titleKey(row.value));
-    return board.filter(row => (familySlots.has(row.key) || /^rest_\d+$/.test(row.key) || calendarSchool(row)) &&
-        hasValue(row))
-      .sort((a, b) => familyOrder(a).localeCompare(familyOrder(b)));
+    return orderFamilyRows(board.filter(row =>
+      (familySlots.has(row.key) || /^rest_\d+$/.test(row.key) || calendarSchool(row)) && hasValue(row)));
   }
 
   function fullDayFamilyRows({family, schools, date}) {
     const known = schoolTitlesToday(schools, date);
-    return family.events.filter(event => event.category !== 'trash' &&
+    return orderFamilyRows(family.events.filter(event => event.category !== 'trash' &&
       !(event.category === 'school' && known.has(titleKey(event.title))))
-      .map(event => ({...event, allDay: event.allDay || event.category === 'school'}))
-      .sort((a, b) => familyOrder(a).localeCompare(familyOrder(b)));
+      .map(event => ({...event, allDay: event.allDay || event.category === 'school'})));
   }
 
   function personLabel(person) {
@@ -147,6 +152,29 @@
     return hasText(row.sub) && normalize(row.sub) !== normalize(familyTime({...row, allDay: false})) ? row.sub : '';
   }
 
+  function renderFamilyItems(rows, legacy = false) {
+    const {h} = window.SignageView;
+    return rows.map(row => {
+      const note = legacy ? familyNote(row) : '';
+      const status = row.status === 'done' ? '済' : row.status === 'now' ? 'いま' : '';
+      return h('li', {class: status ? 'family-row is-' + row.status : 'family-row'},
+        h('span', {}, personLabel(legacy ? row.person : row.personLabel)),
+        h('span', {class: 'event-time'}, familyTime(row)),
+        h('div', {}, h('span', {class: row.key === 'holiday' ? 'family-title sv-holiday' : 'family-title'},
+          legacy ? row.value : row.title, note && [' ', h('span', {class: 'event-note'}, note)]),
+        status && [' ', h('small', {class: 'family-status'}, status)]));
+    });
+  }
+
+  const familyStaleLabel = family => '更新遅れ' + (isoStamp(family.fetchedAt)
+    ? ' ' + tokyoTime.format(new Date(family.fetchedAt)) : '');
+
+  function updateTime(value) {
+    return isoStamp(value)
+      ? window.SignageView.h('time', {datetime: value}, tokyoUpdate.format(new Date(value)))
+      : '未取得';
+  }
+
   function schoolTime({startTime, endTime, timeStatus}) {
     if (timeStatus === 'specified' && clockTime.test(startTime) && clockTime.test(endTime)) {
       return startTime + '〜' + endTime;
@@ -158,9 +186,9 @@
     return '時刻未定';
   }
 
-  function renderSchools(container, {date, schools}, now) {
+  function renderSchools(container, {date, schools}, now, {bothDays = false} = {}) {
     const {h} = window.SignageView;
-    const showTomorrow = hourInTokyo(now) >= TOMORROW_HOUR;
+    const showTomorrow = bothDays || hourInTokyo(now) >= TOMORROW_HOUR;
     // Advance the JST calendar key independently of the browser's time zone.
     const nextDate = new Date(date + 'T00:00:00Z');
     nextDate.setUTCDate(nextDate.getUTCDate() + 1);
@@ -180,7 +208,7 @@
           const validGroup = Array.isArray(group?.events) && group.events.every(event =>
             event && typeof event.title === 'string');
           const reported = day?.state ?? schools?.state;
-          let state = schools === undefined ? 'waiting' : 'unavailable';
+          let state = bothDays ? 'missing' : schools === undefined ? 'waiting' : 'unavailable';
           if (schoolStates.has(reported) && reported !== 'waiting' && (reported !== 'ready' || validGroup)) {
             state = reported;
           }
@@ -204,7 +232,7 @@
           });
           if (truncated) items.push(h('li', {class: 'event-note'}, 'ほか ' + group.truncated + ' 件'));
           lists.push({list, items});
-          const stateClass = state === 'stale' || state === 'unavailable' ? 'sv-warning' : 'event-note';
+          const stateClass = ['stale', 'error', 'unavailable'].includes(state) ? 'sv-warning' : 'event-note';
           return h('div', {class: 'school-cell', role: 'group', 'aria-label': dayLabel},
             (dayLabelText || dismissal) && h('p', {class: 'school-day-label'}, dayLabelText,
               dayLabelText && dismissal && '　', dismissal && '下校 ' + dismissal),
@@ -333,7 +361,7 @@
     }
 
     function fitPages() {
-      if (board.hidden) return;
+      if (board.hidden || !family) return;
       for (const {list, items} of schools) list.replaceChildren(...items);
       family.list.replaceChildren(...family.items);
       let tallest;
@@ -408,7 +436,7 @@
     el('family-heading').textContent = legacy ? 'これからの予定' : '今日の予定';
     const warning = el('family-warning');
     warning.textContent = family?.state === 'stale'
-      ? '更新遅れ' + (family.fetchedAt ? ' ' + tokyoTime.format(new Date(family.fetchedAt)) : '')
+      ? familyStaleLabel(family)
       : legacy && meta.warning ? '古いデータ（家族予定）' : '';
     warning.hidden = !warning.textContent;
     const empty = el('schedule-empty');
@@ -417,16 +445,7 @@
       : !fullDay ? '予定を取得できません'
       : family.events.length || family.count > 0 || family.truncated ? '表示する予定はありません' : '今日の予定はありません';
     el('family-continuation').hidden = rows.length === 0;
-    const familyItems = rows.map(row => {
-      const note = legacy ? familyNote(row) : '';
-      const status = row.status === 'done' ? '済' : row.status === 'now' ? 'いま' : '';
-      return h('li', {class: status ? 'family-row is-' + row.status : 'family-row'},
-        h('span', {}, personLabel(legacy ? row.person : row.personLabel)),
-        h('span', {class: 'event-time'}, familyTime(row)),
-        h('div', {}, h('span', {class: row.key === 'holiday' ? 'family-title sv-holiday' : 'family-title'},
-          legacy ? row.value : row.title, note && [' ', h('span', {class: 'event-note'}, note)]),
-        status && [' ', h('small', {class: 'family-status'}, status)]));
-    });
+    const familyItems = renderFamilyItems(rows, legacy);
 
     const weatherTimes = new Set();
     const measuredTimes = [];
@@ -453,7 +472,9 @@
         h('div', {class: 'weather-reading'}, range, ' ', precipitation));
     }), ...rooms.map((room, index) => {
       const reading = climate?.state === 'ok' ? climate.rooms.find(entry => entry.room === room) : undefined;
-      const available = Number.isFinite(reading?.tempC);
+      const temperature = Number.isFinite(reading?.tempC) ? reading.tempC + '℃' : null;
+      const humidity = Number.isFinite(reading?.absHumidity) ? reading.absHumidity.toFixed(1) + ' g/m³' : null;
+      const available = temperature !== null || humidity !== null;
       const id = 'measured-at-' + index;
       const missingReading = () => h('span', {class: 'sv-missing'}, '欠測');
       measuredTimes.push(h('span', {id}, available
@@ -463,7 +484,8 @@
       return h('li', {class: available && reading.stale ? 'weather-measured is-stale' : 'weather-measured',
         'aria-describedby': id},
         h('div', {class: 'weather-reading'}, h('strong', {}, room), ' ', h('small', {}, '実測')),
-        h('div', {class: 'weather-reading'}, available ? reading.tempC + '℃' : missingReading()));
+        h('div', {class: 'weather-reading weather-measurements'}, temperature ?? missingReading(), ' ',
+          humidity ?? h('span', {class: 'sv-missing', title: '絶対湿度 欠測'}, '— g/m³')));
     }));
     el('weather-update').replaceChildren('天気取得 ', ...(weatherTimes.size
       ? [...weatherTimes].flatMap((time, index) => [
@@ -519,10 +541,17 @@
     paruru.update(data, meta, rows.some(row => row.status !== 'done'));
   }
 
+  const schedule = {validateSchedule, orderFamilyRows, renderFamilyItems, renderSchools, createRemainingPager,
+    familyStaleLabel, updateTime};
+  function loadHomeBoard(options) {
+    window.SignageView.load({view: VIEW, maxCacheAgeMs: MAX_CACHE_AGE_MS,
+      errorTitle: '家族予定を取得できません', ...options});
+  }
+
   if (typeof module === 'object' && module.exports) {
-    module.exports = {validate, familyRows, personLabel, familyTime, walletParts, paruruPose, render};
+    module.exports = {validate, familyRows, personLabel, familyTime, walletParts, paruruPose, render, ...schedule};
   } else {
-    window.SignageView.load({view: VIEW, maxCacheAgeMs: MAX_CACHE_AGE_MS, validate, render,
-      errorTitle: '家族予定を取得できません'});
+    window.SignageHomeBoard = {...schedule, loadHomeBoard};
+    if (!window.document.currentScript?.hasAttribute('data-shared')) loadHomeBoard({validate, render});
   }
 })(typeof window === 'undefined' ? undefined : window);

@@ -11,6 +11,7 @@
     year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const dashboardDay = new Intl.DateTimeFormat('ja-JP', {timeZone:'Asia/Tokyo',
     year:'numeric',month:'numeric',day:'numeric'});
+  const budgetDay = new Intl.DateTimeFormat('ja-JP', {timeZone:'Asia/Tokyo',month:'numeric',day:'numeric'});
   const maxCacheAgeMs = 24 * 60 * 60 * 1000;
   const moneyScale = 10000;
   const pageIntervalMs = 20 * 1000;
@@ -18,7 +19,9 @@
   const cashflowRangeKey = 'signage-finance-cashflow-range-v1';
   const utilityYearKey = 'signage-finance-utility-year-v1';
   const tuitionRangeKey = 'signage-finance-tuition-range-v1';
-  const utilityCategories = ['ガス','水道','電気'];
+  const utilityCategories = [
+    ['電気','#236aa0','#a9c6dc'], ['水道','#287c65','#a6cdc2'], ['ガス','#a95322','#e2b99f']
+  ];
   const popioImageSrc = '../../assets/characters/popio/finance.png';
   const popioRisks = new Map([
     ['🔴',['赤字に注意','sv-negative']],
@@ -122,8 +125,9 @@
 
   const count = value => Number.isSafeInteger(value) && value >= 0;
   const walletBudgetStates = new Map([
-    ['unset','予算未設定'],['stale','予算未更新（今月分なし）'],
-    ['error','予算を取得できません'],['not_published','予算を取得できません'],['unavailable','予算を取得できません']
+    ['unset','予算未設定'],['stale','予算が更新されていません'],
+    ['error','予算の計算に失敗しました'],['not_published','毎朝8時の家計LINE送信時に更新（未更新）'],
+    ['unavailable','予算を取得できません']
   ]);
   function walletBudget(value) {
     const fields = {month:nullable(isMonth),budget:nullable(nonnegative),used:nullable(number),
@@ -518,18 +522,20 @@
     const ok = state === 'ok';
     const status = ok ? budget.over ? '予算超過' : '集計済み' :
       walletBudgetStates.get(state) || walletBudgetStates.get('unavailable');
+    const previous = state === 'stale' && budget.computedAt && Number.isFinite(Date.parse(budget.computedAt))
+      ? '（前回 ' + budgetDay.format(new Date(budget.computedAt)) + '）' : '';
     const progress = ok ? decimal.format(budget.ratio * 100) + '%' : '';
     return h('div',{class:'finance-wallet-budget'},
       h('div',{class:'finance-dashboard-budget-heading'},
         h('strong',{},'おさいふ予算'),
-        h('span',{class:ok && budget.over ? 'sv-negative' : 'finance-dashboard-meta'},status)),
+        h('span',{class:ok && budget.over ? 'sv-negative' : 'finance-dashboard-meta'},status + previous)),
       ok ? h('div',{class:'finance-wallet-budget-track',role:'img','aria-label':'おさいふ予算の消化率 ' + progress},
         h('div',{class:budget.over ? 'is-over' : '',style:'width:' + Math.max(0,Math.min(budget.ratio * 100,100)) + '%'})) : null,
       ok ? h('div',{class:'finance-dashboard-budget-totals'},
         h('span',{},'予算 ' + amount(budget.budget)),
         h('span',{},'使用 ' + amount(budget.used)),
         h('strong',{class:budget.over ? 'sv-negative' : ''},
-          budget.over ? '超過 ¥' + whole.format(Math.abs(budget.remaining)) : '残り ' + amount(budget.remaining))) : null,
+          budget.over ? '超過 ' + amount(Math.abs(budget.remaining)) : '残り ' + amount(budget.remaining))) : null,
       ok && budget.sources.default > 0 ? h('small',{class:'finance-dashboard-meta'},'既定の週予算を含む') : null);
   }
 
@@ -788,110 +794,183 @@
       gapLabel:'未取得',gapTitle:'未取得'};
   }
 
-  const utilityAccent = '#236aa0';
-  const utilityPrior = '#aac6dc';
   let utilityYear;
-  function utilityCharts(months, groups, through, year) {
+  function utilityChart(months, groups, through, year) {
     const labels = periodMonths(year,1);
     const prior = periodMonths(year-1,1);
-    const monthIndex = new Map(months.map((key,i) => [key,i]));
-    return [
-      h('div',{class:'finance-subhead finance-comparison-key'},
-        legend([{label:year + '年',color:utilityAccent},{label:(year-1) + '年',color:utilityPrior}]),
-        h('span',{class:'finance-source-note'},'棒なしは請求なし／網掛けは当年の未取得')),
-      h('div',{class:'finance-grid finance-utility-grid'},utilityCategories.map(category => {
-        const points = groups.find(item => item.category === category)?.points;
-        const values = keys => keys.map(key => points?.[monthIndex.get(key)]?.amount ?? null);
-        // A series with no record in either year is unrecorded, not "no bill": say when it was last recorded.
-        const recorded = months.filter((key,i) => points?.[i]?.amount != null);
-        const last = recorded[recorded.length - 1];
-        const shown = [...values(labels),...values(prior)].some(value => value != null);
-        const title = shown ? category : category + (last
-          ? '（' + yearOf(last) + '年' + monthNumber(last) + '以降の記録なし）' : '（記録なし）');
-        return graph(title,{...monthlyComparison(labels,through),axisSize:14,
-          bars:[{label:year + '年',color:utilityAccent,values:values(labels)},
-            {label:(year-1) + '年',color:utilityPrior,values:values(prior),labels:prior}]},{showLegend:false});
-      }))
-    ];
+    const displayed = [...labels,...prior];
+    const categories = utilityCategories.map(([label,color,pale]) => {
+      const points = groups.find(item => item.category === label)?.points;
+      const amounts = new Map(months.flatMap((key,i) => number(points?.[i]?.amount) ? [[key,points[i].amount]] : []));
+      return {label,color,pale,amounts};
+    });
+    const [,,gas] = categories;
+    const gasShown = displayed.some(key => gas.amounts.has(key));
+    const active = gasShown ? categories : categories.filter(category => category !== gas);
+    const notes = ['網掛けは対象年の未取得'];
+    if (!gasShown) {
+      const last = latest([...gas.amounts.keys()]);
+      notes.push('ガス：' + (last ? period(last) + '以降の記録なし' : '記録なし'));
+    }
+    const water = categories[1];
+    const firstWater = water.amounts.keys().next().value;
+    const waterGap = key => firstWater && key >= firstWater && key <= through && !water.amounts.has(key);
+    if (displayed.some(waterGap)) notes.push('水道は隔月請求');
+
+    const bars = [labels,prior].flatMap((keys,stack) => active.map(category => ({
+      label:category.label, color:stack === 0 ? category.color : category.pale, labels:keys, stack,
+      values:keys.map(key => category.amounts.get(key) || null)
+    })));
+    const stackNotes = [labels,prior].map(keys => keys.map(key => {
+      if (!through || key > through) return period(key) + ' / 未取得';
+      const details = categories.flatMap(({label,amounts}) => {
+        if (amounts.has(key)) return amounts.get(key) === 0 ? [label + ' 0円'] : [];
+        return [label + (label === water.label && waterGap(key) ? ' 請求なし' : ' 記録なし')];
+      });
+      return details.length ? period(key) + ' / ' + details.join('・') : '';
+    }));
+    return graph('月別光熱費', {...monthlyComparison(labels,through),bars,stackNotes},
+      {note:notes.join(' ／ '),legendItems:bars.map(bar => ({
+        color:bar.color,label:yearOf(bar.labels[0]) + '年 ' + bar.label
+      }))});
   }
 
   const tuitionPeriodYear = (key,mode) => yearOf(key) - (mode === 'fiscal' && Number(key.slice(5)) < 4 ? 1 : 0);
+  const sumTuitionMonths = (months,keys) => keys.reduce((sum,key) => sum + (months[key] ?? 0),0);
+  const addTuitionAmounts = values => values.reduce((a,b) => a+b,0);
+  const tuitionColor = i => categoryColors[i % categoryColors.length];
   let tuitionRange;
   function renderTuition({through,firstMonth,persons,others,refunds}) {
-    const modes = [['fiscal','年度'],['calendar','暦年']];
+    const modes = [['fiscal','年度'],['calendar','暦年'],['total','累計']];
+    const firstTuition = persons.flatMap(({months}) => Object.keys(months)).sort()[0];
     const years = mode => {
       const end = tuitionPeriodYear(through,mode);
       const start = tuitionPeriodYear(firstMonth || through,mode);
       return Array.from({length:end-start+1},(_,i) => end-i);
     };
     if (tuitionRange === undefined) tuitionRange = readSelection(tuitionRangeKey);
-    let mode = tuitionRange?.mode === 'calendar' ? 'calendar' : 'fiscal';
-    let year = years(mode).includes(tuitionRange?.year) ? tuitionRange.year : years(mode)[0];
+    const back = tuitionRange?.mode === 'total' ? tuitionRange.back : tuitionRange;
+    let periodMode = back?.mode === 'calendar' ? 'calendar' : 'fiscal';
+    let mode = tuitionRange?.mode === 'total' ? 'total' : periodMode;
+    let year = years(periodMode).includes(back?.year) ? back.year : years(periodMode)[0];
     const yearLabel = value => value + (mode === 'fiscal' ? '年度' : '年');
     const content = h('div',{class:'finance-tuition-grid'});
+    const rangeNote = h('span',{class:'finance-source-note'});
     const picker = yearPicker(yearLabel, next => select(mode,next));
     const buttons = modes.map(([key,label]) => {
       const button = h('button',{type:'button'},label);
       button.onclick = () => {
-        if (mode !== key) select(key,year === years(mode)[0] || !years(key).includes(year) ? years(key)[0] : year);
+        if (mode === key) return;
+        const useLatest = key !== periodMode && (year === years(periodMode)[0] || !years(key).includes(year));
+        select(key,key === 'total' || !useLatest ? year : years(key)[0]);
       };
       return button;
     });
     function select(nextMode,nextYear) {
-      if (!years(nextMode).includes(nextYear)) return;
+      if (nextMode !== 'total') {
+        if (!years(nextMode).includes(nextYear)) return;
+        periodMode = nextMode;
+        year = nextYear;
+      }
       mode = nextMode;
-      year = nextYear;
-      tuitionRange = {mode,year};
+      tuitionRange = mode === 'total' ? {mode,back:{mode:periodMode,year}} : {mode,year};
       saveSelection(tuitionRangeKey,tuitionRange);
       sync();
     }
-    function sync() {
-      picker.sync(years(mode),year);
-      buttons.forEach((button,i) => button.setAttribute('aria-pressed',modes[i][0] === mode));
+    function show(totals,observed,details,chart) {
+      const currentTotal = addTuitionAmounts(totals);
+      const card = (label,value,color,notes) => h('section',
+        {class:'finance-tuition-card',style:'--tuition-color:' + color},
+        h('div',{},h('h2',{},label),h('strong',{},amount(value))),
+        h('div',{class:'finance-source-note'},notes));
+      const cards = persons.map(({person},i) => {
+        const value = totals[i];
+        const share = currentTotal !== 0 ? decimal.format(value / currentTotal * 100) + '%' : '—';
+        return card(person,value,tuitionColor(i),[...details(value,i),h('span',{},'構成比 ' + share)]);
+      });
+      const otherTotal = addTuitionAmounts(others.map(({months}) => sumTuitionMonths(months,observed)));
+      content.replaceChildren(
+        h('div',{class:'finance-tuition-cards'},cards,
+          card(persons.length + '人合計',observed.length ? currentTotal : null,ink,details(currentTotal,persons.length))),
+        h('div',{class:'finance-tuition-chart'},chart,
+          h('div',{class:'finance-tuition-reference finance-source-note'},
+            h('span',{},'学費以外の教育費（共通・未分類） ',h('strong',{},amount(observed.length ? otherTotal : null))),
+            h('span',{},'教育費還付 ',h('strong',{},amount(observed.length ? sumTuitionMonths(refunds,observed) : null))))));
+    }
+    function showPeriod() {
       const start = mode === 'fiscal' ? 4 : 1;
       const labels = periodMonths(year,start);
       const prior = periodMonths(year-1,start);
       const observed = labels.filter(key => key <= through);
-      const sum = (months,keys) => keys.reduce((total,key) => total + (months[key] ?? 0),0);
-      const totals = persons.map(({months}) => sum(months,observed));
+      const totals = persons.map(({months}) => sumTuitionMonths(months,observed));
       // Compare like with like: the same months of the previous period while this period is still in progress.
       const priorSame = prior.slice(0,observed.length);
       const priorName = observed.length < labels.length ? '前年同期' : '前期';
-      const priorTotals = persons.map(({months}) => sum(months,priorSame));
-      const total = values => values.reduce((a,b) => a+b,0);
-      const currentTotal = total(totals);
-      const showShare = value => currentTotal !== 0 ? decimal.format(value / currentTotal * 100) + '%' : '—';
-      const card = (label,value,previous,color,share) => h('section',
-        {class:'finance-tuition-card',style:'--tuition-color:' + color},
-        h('div',{},h('h2',{},label),h('strong',{},amount(value))),
-        h('div',{class:'finance-source-note'},h('span',{},priorName + ' ' + amount(previous)),
-          h('span',{},'差 ' + delta(value-previous,amount)),share ? h('span',{},'構成比 ' + share) : null));
+      const priorTotals = persons.map(({months}) => sumTuitionMonths(months,priorSame));
+      priorTotals.push(addTuitionAmounts(priorTotals));
+      const details = (value,i) => [h('span',{},priorName + ' ' + amount(priorTotals[i])),
+        h('span',{},'差 ' + delta(value-priorTotals[i],amount))];
       const bars = persons.map(({person,months},i) => ({
-        label:person,color:categoryColors[i % categoryColors.length],
+        label:person,color:tuitionColor(i),
         values:labels.map(key => key <= through ? months[key] ?? 0 : null)
       }));
-      const priorLabel = yearLabel(year-1) + ' 合計';
+      show(totals,observed,details,graph(yearLabel(year) + 'の月別学費',{
+        ...monthlyComparison(labels,through),axisSize:15,stacked:true,bars,
+        monthNotes:labels.map((key,i) => key <= through && bars.every(bar => bar.values[i] === 0)
+          ? '支払いなし' : ''),
+        lines:[{label:yearLabel(year-1) + ' 合計',color:muted,dash:'5 4',labels:prior,
+          values:prior.map(key => addTuitionAmounts(persons.map(({months}) => months[key] ?? 0)))}]
+      },{note:'– は支払いなし · 網掛けは未取得'}));
+    }
+    function showTotal() {
+      if (!firstTuition) {
+        show(persons.map(() => null),[],() => [],panel('学費の記録なし',[]));
+        return;
+      }
+      const firstYear = yearOf(firstTuition);
+      const periods = Array.from({length:yearOf(through)-firstYear+1},(_,i) =>
+        periodMonths(firstYear+i,1).filter(key => key >= firstTuition && key <= through));
+      const labels = periods.map((_,i) => firstYear+i + '年');
+      const observed = periods.flat();
+      const totals = persons.map(({months}) => sumTuitionMonths(months,observed));
+      const bars = persons.map(({person,months},i) => ({
+        label:person,color:tuitionColor(i),values:periods.map(keys => sumTuitionMonths(months,keys))
+      }));
+      let cumulative = 0;
+      const running = labels.map((_,i) => {
+        cumulative += addTuitionAmounts(bars.map(bar => bar.values[i]));
+        return cumulative / moneyScale;
+      });
+      const recordLength = [Math.floor(observed.length/12),observed.length%12];
+      const detail = '記録 ' + (recordLength[0] ? recordLength[0] + '年' : '') +
+        (recordLength[1] ? recordLength[1] + 'か月' : '');
+      const notes = ['記録期間内の未計上月は0円'];
+      if (firstTuition.slice(5) !== '01') notes.push(period(firstTuition) + 'から');
+      if (through.slice(5) !== '12') notes.push(period(through) + 'まで');
+      show(totals,observed,() => [h('span',{},detail)],graph('暦年別の学費',{
+        ...yens,labels,axisSize:15,tight:true,compact:true,stacked:true,bars,rightUnit:yens.unit,
+        monthNotes:labels.map((_,i) => bars.every(bar => bar.values[i] === 0) ? '0円' : ''),
+        lines:[{label:'累計（右軸）',color:ink,secondary:true,values:running,
+          format:value => amount(value * moneyScale)}]
+      },{note:notes.join(' · ')}));
+    }
+    function sync() {
+      const totalMode = mode === 'total';
+      picker.element.hidden = totalMode;
+      if (!totalMode) picker.sync(years(mode),year);
+      buttons.forEach((button,i) => button.setAttribute('aria-pressed',modes[i][0] === mode));
+      rangeNote.textContent = totalMode
+        ? firstTuition ? '累計 ' + period(firstTuition) + '〜' + period(through) + '（記録開始以前は含まない）' : '累計対象の記録なし'
+        : '取得済み ' + period(through) + 'まで';
       plots = [];
-      content.replaceChildren(
-        h('div',{class:'finance-tuition-cards'},persons.map(({person},i) =>
-          card(person,totals[i],priorTotals[i],bars[i].color,showShare(totals[i]))),
-          card(persons.length + '人合計',currentTotal,total(priorTotals),ink)),
-        h('div',{class:'finance-tuition-chart'},
-          graph(yearLabel(year) + 'の月別学費',{...monthlyComparison(labels,through),axisSize:15,stacked:true,bars,
-            monthNotes:labels.map((key,i) => key <= through && bars.every(bar => bar.values[i] === 0)
-              ? '支払いなし' : ''),
-            lines:[{label:priorLabel,color:muted,dash:'5 4',labels:prior,
-              values:prior.map(key => total(persons.map(({months}) => months[key] ?? 0)))}]
-          },{note:'– は支払いなし · 網掛けは未取得'}),
-          h('div',{class:'finance-tuition-reference finance-source-note'},
-            h('span',{},'学費以外の教育費（共通・未分類） ',h('strong',{},amount(total(others.map(({months}) => sum(months,observed)))))),
-            h('span',{},'教育費還付 ',h('strong',{},amount(sum(refunds,observed)))))));
+      if (totalMode) showTotal();
+      else showPeriod();
       plots.forEach(draw => draw());
     }
     sync();
     return [h('div',{class:'finance-cf-range finance-comparison-range'},
       h('div',{class:'finance-cf-presets',role:'group','aria-label':'集計区分'},buttons),picker.element,
-      h('span',{class:'finance-source-note'},'取得済み ' + period(through) + 'まで')),content];
+      rangeNote),content];
   }
 
   const renderers = {
@@ -972,7 +1051,7 @@
       const display = choiceControl('表示',entries,view => {
         if (view === 'trend') return [
           h('div',{class:'finance-comparison-range finance-utility-range'},picker.element),
-          ...utilityCharts(months,groups,through,year)
+          utilityChart(months,groups,through,year)
         ];
         if (view === 'table') return summary();
         return monthChoices('請求月',billedMonths,({bills}) => chooser('請求',bills.map((item,i) =>
