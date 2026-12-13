@@ -219,6 +219,31 @@
     "dateKey": "D20261211",
     "today": false
   },
+  "family": {
+    "state": "ok",
+    "fetchedAt": "2026-12-12T01:10:00Z",
+    "calendarRef": "synthetic-family",
+    "count": 8,
+    "truncated": false,
+    "skipped": 0,
+    "events": [
+      {"person": "child", "personLabel": "みどり", "allDay": false, "start": "17:30", "end": "18:15", "title": "紙のランタンを作る", "category": "family", "status": "upcoming"},
+      {"person": "", "personLabel": "", "allDay": true, "start": "", "end": "", "title": "合奏の　合わせ", "category": "school", "status": "allday"},
+      {"person": "parent", "personLabel": "あおい", "allDay": false, "start": "09:00", "end": "09:30", "title": "図書館へ本を返す", "category": "family", "status": "done"},
+      {"person": "", "personLabel": "", "allDay": true, "start": "", "end": "", "title": "合奏の準備", "category": "school", "status": "allday"},
+      {"person": "", "personLabel": "", "allDay": true, "start": "", "end": "", "title": "資源ごみ", "category": "trash", "status": "allday"},
+      {"person": "", "personLabel": "共通", "allDay": true, "start": "", "end": "", "title": "読み聞かせ週間", "category": "board", "status": "allday"},
+      {"person": "child", "personLabel": "みどり", "allDay": false, "start": "15:45", "end": "16:30", "title": "木の実を集める", "category": "family", "status": "now"},
+      {"person": "", "personLabel": "", "allDay": false, "start": "19:30", "end": "", "title": "明日の持ち物を用意", "category": "family", "status": "upcoming"}
+    ]
+  },
+  "climate": {
+    "state": "ok",
+    "rooms": [
+      {"room": "リビング", "tempC": 21.4, "humidityPct": 49, "at": "2026-12-12T01:12:00Z", "stale": false},
+      {"room": "外気", "tempC": 8.7, "humidityPct": null, "at": "2026-12-12T00:50:00Z", "stale": true}
+    ]
+  },
   "schools": {
     "state": "ready",
     "generatedAt": "2026-12-12T01:00:00Z",

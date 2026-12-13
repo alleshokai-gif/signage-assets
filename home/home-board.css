@@ -32,7 +32,7 @@ body {
 
 .home-content {
   display: grid;
-  grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-rows: clamp(72px, 9.5vh, 120px) minmax(0, 1fr);
   gap: var(--home-gap);
   padding: 0 var(--sv-gutter);
@@ -81,7 +81,14 @@ body {
   .schedule-paruru.is-visible img { animation: none; }
 }
 .weather-panel { --home-accent: #b5e1ff; }
-.life-panel { --home-accent: #d6ecad; }
+.life-panel { --home-accent: #d6ecad; position: relative; }
+/* ぱるる sits at the top right of くらし, beside the short brief values; the overlap check hides her otherwise. */
+.life-panel { --paruru-w: 11vh; }
+.life-panel .schedule-paruru { top: var(--home-pad); bottom: auto; width: var(--paruru-w); height: 18vh; }
+.life-panel .schedule-paruru-motion { width: 100%; }
+.life-panel .schedule-paruru img { width: 100%; height: 100%; object-fit: contain; object-position: right bottom; }
+/* The first briefs wrap before ぱるる's slot instead of running under her. */
+.life-panel .brief:nth-child(-n+3) dd { padding-inline-end: calc(var(--paruru-w) + 8px); }
 
 .home-content h2,
 .home-content h3,
@@ -117,6 +124,16 @@ body {
 }
 .event-time, .event-note, .school-name, .school-day-heading, .brief-secondary { color: var(--sv-muted); }
 .family-title { font-weight: 700; }
+.family-row.is-done, .family-row.is-done .event-time { color: var(--sv-missing); }
+.family-row.is-now { background: #284151; }
+.family-status {
+  display: inline-block;
+  padding-inline: .3em;
+  border: 1px solid currentColor;
+  border-radius: .3em;
+  font-size: .75em;
+}
+.family-row.is-now .family-status { color: var(--sv-caution); }
 .event-note { font-size: .9em; }
 .schedule-continuation { margin: 0; }
 .schedule ul:not(:empty) + .schedule-continuation { display: none; }
@@ -167,13 +184,14 @@ body {
   grid-column: 1 / -1;
   flex-direction: row;
   padding-block: .22em;
+  font-size: clamp(16px, min(1.55vw, 2.5vh), 28px);
 }
 
 .weather {
   display: grid;
   flex: 1;
   min-width: 0;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
 .weather li {
@@ -187,6 +205,9 @@ body {
 }
 
 .weather strong { color: var(--home-accent); }
+.weather-measured { --home-accent: var(--sv-positive); }
+.weather-measured small, .weather-measured time { color: var(--sv-muted); font-size: .8em; }
+.weather-measured.is-stale { opacity: .72; }
 .weather-reading { white-space: nowrap; }
 .weather-update {
   display: flex;
@@ -210,12 +231,12 @@ body {
 
 .brief {
   display: grid;
-  flex: 1 0 auto;
+  flex: 0 0 auto;
   grid-template-columns: 4.2em minmax(0, 1fr);
   align-items: baseline;
   align-content: center;
   gap: .3em;
-  padding: .05em 0;
+  padding: .32em 0;
   border-top: 1px solid var(--sv-rule);
 }
 
@@ -226,19 +247,8 @@ body {
   font-weight: 700;
 }
 .brief dd { white-space: pre-wrap; }
-.brief-message {
-  grid-template-columns: minmax(5em, max-content) minmax(0, 1fr);
-  padding-bottom: .24em;
-}
-.life-panel.is-compact { padding-block: .18em; }
-.life-panel.is-compact h2 { margin-bottom: .08em; }
-.life-panel.is-compact .brief:not(.brief-message) { padding-block: 0; }
-.life-panel.is-compact .home-updates { padding-top: .14em; }
-.message-title-line { display: block; }
 .brief-secondary { display: block; }
-.message-date { color: var(--sv-muted); }
 .brief-qualifier { margin-inline-start: .3em; color: var(--sv-muted); font-size: .72em; }
-.message-date { font-size: .72em; white-space: nowrap; }
 .wallet-signal { font-size: .78em; vertical-align: .08em; }
 .wallet-segment { display: inline-block; max-width: 100%; }
 .wallet-amount { display: inline-block; white-space: nowrap; }
