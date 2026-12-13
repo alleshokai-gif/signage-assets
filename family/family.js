@@ -43,7 +43,7 @@
     status.classList.toggle('sv-warning', meta.warning);
     status.hidden = !status.textContent;
 
-    const schoolLists = renderSchools(el('school-days'), data, meta.now, {bothDays: true});
+    const schoolLists = renderSchools(el('school-days'), data, {familyView: true});
     el('content').hidden = false;
     pager ||= createRemainingPager(document.querySelector('.sv-board'), el('schedule-body'), el('remaining-page'));
     pager({list: el('family-list'), items}, schoolLists);

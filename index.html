@@ -986,11 +986,10 @@
 
     function fitHomeParuru(){
       homeParuru.hidden = true;
-      if (!homeParuruActive || !homeParuru.complete || !homeParuru.naturalWidth) return;
+      if (!homeParuruActive || !isHomeFrame() || !homeParuru.complete || !homeParuru.naturalWidth) return;
       const margin = paruruAssetMargins.get(homeParuruPose);
       const menuGap = 8;
       const edgeGap = 12;
-      const minHeight = 80;
       const right = document.documentElement.clientWidth - edgeGap;
       const menuTop = document.documentElement.clientHeight - menuWrap.offsetHeight;
       const bottom = Math.min(menuHandle.getBoundingClientRect().top, appVersion.getBoundingClientRect().top) - 4;
@@ -998,7 +997,7 @@
       const height = homeParuru.naturalHeight - 2 * margin;
       const scale = Math.min((right - menu.getBoundingClientRect().right - menuGap) / width,
                              (bottom - menuTop - 4) / height);
-      if (height * scale < minHeight) return;
+      if (scale <= 0) return;
       homeParuru.style.width = homeParuru.naturalWidth * scale + 'px';
       homeParuru.style.right = edgeGap - margin * scale + 'px';
       homeParuru.style.bottom = document.documentElement.clientHeight - bottom - margin * scale + 'px';
@@ -1009,17 +1008,15 @@
       if (pose === homeParuruPose) return;
       homeParuruPose = pose;
       homeParuru.hidden = true;
-      if (pose) homeParuru.src = 'assets/characters/paruru/' + pose + '.png';
+      if (pose) homeParuru.src = withVersionParam_('assets/characters/paruru/' + pose + '.png');
       else homeParuru.removeAttribute('src');
     }
 
     homeParuru.addEventListener('load', fitHomeParuru);
-    homeParuru.addEventListener('error', () => showHomeParuru(null));
+    homeParuru.addEventListener('error', () => showHomeParuru(homeParuruPose === 'bust_normal' ? null : 'bust_normal'));
     window.addEventListener('resize', fitHomeParuru);
     new ResizeObserver(fitHomeParuru).observe(menu);
-    view.addEventListener('load', () => {
-      if (!isHomeFrame()) showHomeParuru(null);
-    });
+    view.addEventListener('load', fitHomeParuru);
 
     let autoTimer = null;
     let autoIndex = 0;
@@ -1153,7 +1150,7 @@
       } else if (event?.data?.type === 'SIGNAGE_HOME_PARURU_POSE') {
         if (!homeParuruActive || event.origin !== location.origin || event.source !== view.contentWindow || !isHomeFrame()) return;
         const {pose} = event.data;
-        if (pose === null || paruruAssetMargins.has(pose)) showHomeParuru(pose);
+        if (pose === null || paruruAssetMargins.has(pose)) showHomeParuru(pose ?? 'bust_normal');
       } else if (event?.data?.type === 'SIGNAGE_NAVIGATE_ADMIN') {
         navigate('admin', {reason: 'manual'});
       }
@@ -1271,6 +1268,7 @@
       document.body.classList.toggle('contentFrameActive', !!pageDef.contentFrame);
       homeParuruActive = page === 'home';
       if (!homeParuruActive) showHomeParuru(null);
+      else if (!homeParuruPose) showHomeParuru('bust_normal');
       rtClock.style.display = (page === 'home') ? 'block' : 'none';
       if (page !== 'home') closeClockVoiceMenu();
 

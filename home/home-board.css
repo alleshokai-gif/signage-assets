@@ -128,7 +128,7 @@ body {
 .school-day-label, .school-state { margin: 0; }
 .school-day-label { font-weight: 600; }
 .school-cell li { padding: .1em 0; }
-.school-event .event-time { display: inline-block; }
+.school-event .event-time { display: inline-block; max-width: 100%; }
 .school-tag {
   display: inline-block;
   padding: 0 .26em;
@@ -136,7 +136,7 @@ body {
   border-radius: .3em;
   color: var(--sv-muted);
   font-size: .78em;
-  white-space: nowrap;
+  max-width: 100%;
 }
 .school-tag.is-off { color: var(--sv-caution); }
 .school-tag.is-cancelled { color: var(--sv-negative); }
@@ -217,13 +217,6 @@ body {
 }
 
 @media (max-width: 900px) {
-  .home-content {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto;
-    grid-auto-rows: minmax(22em, auto);
-    overflow-y: auto;
-  }
-  .weather { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .weather li { padding: .25em; }
   .weather-reading { white-space: normal; }
   .home-updates { min-height: 0; flex-wrap: wrap; white-space: normal; }

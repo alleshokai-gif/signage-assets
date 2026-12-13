@@ -244,12 +244,12 @@ test('renders independent family and school pages, warnings, and the parent pose
   assert.deepEqual(window.document.getElementById('life').children, [nodes.get('briefs')]);
   assert.match(visible('weather'), /リビング 実測欠測 — g\/m³外気 実測欠測 — g\/m³$/);
   assert.match(visible('briefs'), /ゴミ—/);
-  assert.match(visible('school-days'), /今日ひかり小学校登校日　下校 14:10.*予定なし高校.*13:00〜14:30 合奏の合わせ.*大学/);
+  assert.match(visible('school-days'), /今日明日ひかり小学校登校日　下校 14:10.*予定なし高校.*13:00〜14:30 合奏の合わせ.*大学/);
   assert.match(visible('school-days'), /時刻未定 フィールド実習 中止 実習/);
   const schoolLabels = nodes.get('school-days').children.filter(node => node.tag === 'section')
     .map(node => node.children[0].textContent);
   assert.deepEqual(schoolLabels, ['ひかり小学校', '高校青空高校', '大学さざなみ大学']);
-  assert.doesNotMatch(visible('school-days'), /明日|合唱練習|地域交流会/);
+  assert.doesNotMatch(visible('school-days'), /合唱練習|地域交流会|別のページに表示/);
   assert.doesNotMatch(visible('briefs'), /学校日|登校日なし|校内イベント|合唱練習/);
   assert.match(visible('briefs'), /ひとこと🐧 /);
   assert.doesNotMatch(visible('briefs'), /今日のメッセージ|架空のメッセージ本文/);
@@ -330,7 +330,7 @@ test('renders independent family and school pages, warnings, and the parent pose
   const showAt = time => render(data, {source: 'fixture', warning: false, statusText: '更新',
     now: new Date(`2026-12-12T${time}+09:00`)});
   showAt('14:59:59');
-  assert.doesNotMatch(visible('school-days'), /明日|部活動 休み/);
+  assert.match(visible('school-days'), /今日明日.*部活動 休み/);
   data.schools.days[1].groups[2].truncated = 3;
   showAt('15:00:00');
   assert.match(visible('school-days'), /今日明日.*おやすみ.*時刻未定 部活動 休み.*10:00〜11:00 英語の口頭試験 試験ほか 3 件/);
@@ -366,29 +366,22 @@ test('renders independent family and school pages, warnings, and the parent pose
   }
   data.schools = {state: 'unavailable', days: []};
   showAt('14:59:59');
-  assert.equal(visible('school-days').match(/取得できません/g).length, 3);
+  assert.equal(visible('school-days').match(/取得できません/g).length, 6);
   delete data.schools;
   showAt('14:59:59');
-  assert.equal(visible('school-days').match(/更新待ち/g).length, 3);
+  assert.equal(visible('school-days').match(/更新待ち/g).length, 6);
   assert.doesNotMatch(visible('school-days'), /予定なし/);
 
   data.schools = structuredClone(fixture.schools);
   liveNow = Date.parse('2026-12-12T14:59:59+09:00');
   render(data, {source: 'live', warning: false, statusText: '更新', now: new Date(liveNow)});
-  assert.equal(pending.delay, 1000);
-  assert.doesNotMatch(visible('school-days'), /明日/);
+  assert.equal(pending, undefined);
+  assert.match(visible('school-days'), /今日明日/);
   checkPose();
   assert.equal(poses.at(-1), 'bust_happy');
-  const nextDate = liveNow + 24 * 60 * 60 * 1000;
-  const today = liveNow;
-  liveNow = nextDate;
+  liveNow += 24 * 60 * 60 * 1000;
   checkPose();
   assert.equal(poses.at(-1), null);
-  liveNow = today;
-  liveNow += 1000;
-  pending.callback();
-  assert.match(visible('school-days'), /今日明日/);
-
   data = structuredClone(fixture);
   // Titles from tomorrow and similar spellings do not match today's snapshot.
   data.family.events.find(event => event.title === '合奏の準備').allDay = false;
@@ -458,6 +451,55 @@ test('uses the available schedule height with no manual scrolling and keeps mone
   assert.doesNotMatch(css, /\.(schedule-body|school-events)\s*\{[^}]*overflow-y:\s*(auto|scroll)/);
   assert.doesNotMatch(css, /\.briefs\s*\{[^}]*overflow-y:\s*(auto|scroll)/);
   assert.match(css, /\.wallet-amount\s*\{[^}]*white-space:\s*nowrap/);
+});
+
+test('pages an oversized school row without dropping text or breaking a grapheme', () => {
+  const idle = new Map();
+  const context = {
+    module: {exports: {}},
+    window: {
+      addEventListener() {},
+      document: {addEventListener() {}},
+      setTimeout(callback, delay) {
+        assert.equal(delay, 20_000);
+        const id = Symbol();
+        idle.set(id, callback);
+        return id;
+      },
+      clearTimeout(id) { idle.delete(id); }
+    }
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../home/home-board.js'), 'utf8'), context);
+  const {createRemainingPager} = context.module.exports;
+  const item = {textContent: '架空の予定👩‍🔬続きまで表示', cloneNode: () => ({textContent: ''})};
+  const list = {
+    children: [],
+    appendChild(node) { this.children.push(node); },
+    replaceChildren(...nodes) { this.children = nodes; }
+  };
+  const indicator = {};
+  const segmenter = new Intl.Segmenter('ja');
+  const body = {
+    clientHeight: 3,
+    get scrollHeight() {
+      return list.children.reduce((count, node) => count + [...segmenter.segment(node.textContent)].length, 0);
+    }
+  };
+  createRemainingPager({hidden: false}, body, indicator, {splitLongItems: true})(
+    null, [{list, items: [item, {...item, textContent: '次の予定'}]}]);
+
+  const pages = [];
+  const count = Number(indicator.textContent.split(' / ')[1]);
+  for (let page = 1; page <= count; page++) {
+    assert.equal(indicator.textContent, `${page} / ${count}`);
+    assert.ok(body.scrollHeight <= body.clientHeight);
+    pages.push(list.children.map(node => node.textContent).join(''));
+    const [[id, advance]] = idle;
+    idle.delete(id);
+    advance();
+  }
+  assert.deepEqual(pages, ['架空の', '予定👩‍🔬', '続きま', 'で表示', '次の予', '定']);
+  assert.equal(indicator.textContent, `1 / ${count}`);
 });
 
 test('uses three TOP cards and a common footer, with Paruru in the parent', () => {

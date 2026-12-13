@@ -8,7 +8,6 @@
   const PAGE_INTERVAL_MS = 20_000;
   const TOUCH_PAUSE_MS = 60_000;
   const CHARACTER_INTERVAL_MS = 60_000;
-  const TOMORROW_HOUR = 15;
   const tokyoDay = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit'
   });
@@ -51,7 +50,6 @@
   let remainingPager;
   let schoolPager;
   let updatePose;
-  let tomorrowTimer;
 
   function dateKey(date) {
     const parts = Object.fromEntries(tokyoDay.formatToParts(date).map(part => [part.type, part.value]));
@@ -185,16 +183,14 @@
     return '時刻未定';
   }
 
-  function renderSchools(container, {date, schools}, now, {bothDays = false, elementaryName} = {}) {
+  function renderSchools(container, {date, schools}, {familyView = false} = {}) {
     const {h} = window.SignageView;
-    const showTomorrow = bothDays || hourInTokyo(now) >= TOMORROW_HOUR;
     // Advance the JST calendar key independently of the browser's time zone.
     const nextDate = new Date(date + 'T00:00:00Z');
     nextDate.setUTCDate(nextDate.getUTCDate() + 1);
-    const days = [['今日', 'today', date]];
-    if (showTomorrow) days.push(['明日', 'tomorrow', nextDate.toISOString().slice(0, 10)]);
+    const days = [['今日', 'today', date], ['明日', 'tomorrow', nextDate.toISOString().slice(0, 10)]];
     const lists = [];
-    container.classList.toggle('has-tomorrow', showTomorrow);
+    container.classList.toggle('has-tomorrow', true);
     container.replaceChildren(
       h('div', {class: 'school-row school-day-heading'},
         days.map(([label]) => h('span', {}, label))),
@@ -204,7 +200,7 @@
         const dataName = type === 'elementary' && Array.isArray(schools?.days) ? schools.days
           .map(day => Array.isArray(day?.groups) ? day.groups.find(entry => entry?.type === type) : undefined)
           .map(group => group?.name).find(value => hasText(value) && value.trim() !== genericLabel) : undefined;
-        const schoolName = type === 'elementary' ? elementaryName || dataName : undefined;
+        const schoolName = dataName;
         const label = schoolName || genericLabel;
         let name;
         const cells = days.map(([dayLabel, which, dayDate]) => {
@@ -214,7 +210,7 @@
           const validGroup = Array.isArray(group?.events) && group.events.every(event =>
             event && typeof event.title === 'string');
           const reported = day?.state ?? schools?.state;
-          let state = bothDays ? 'missing' : schools === undefined ? 'waiting' : 'unavailable';
+          let state = familyView ? 'missing' : schools === undefined ? 'waiting' : 'unavailable';
           if (schoolStates.has(reported) && reported !== 'waiting' && (reported !== 'ready' || validGroup)) {
             state = reported;
           }
@@ -245,7 +241,7 @@
             (state !== 'ready' || !items.length) &&
               h('p', {class: 'school-state ' + stateClass}, schoolStates.get(state)),
             list,
-            items.length > 0 && h('p', {class: 'schedule-continuation event-note'}, '別のページに表示'));
+            familyView && items.length > 0 && h('p', {class: 'schedule-continuation event-note'}, '別のページに表示'));
         });
         return h('section', {class: 'school-row school-group', 'aria-label': label},
           h('h3', {}, label, name && h('small', {class: 'school-name'}, name)), cells);
@@ -279,7 +275,41 @@
     }
   }
 
-  function createRemainingPager(board, body, indicator) {
+  // Split only a row that exceeds an otherwise empty page. Ordinary rows keep their time and badges.
+  function splitSchoolItem(list, item, fits) {
+    const text = item.textContent;
+    const graphemes = typeof Intl.Segmenter === 'function'
+      ? Array.from(new Intl.Segmenter('ja').segment(text), part => part.segment)
+      : Array.from(text);
+    const fragments = [];
+    while (graphemes.length) {
+      const fragment = item.cloneNode(false);
+      list.replaceChildren(fragment);
+      let low = 1;
+      let high = graphemes.length;
+      let length = 0;
+      while (low <= high) {
+        const middle = Math.floor((low + high) / 2);
+        fragment.textContent = graphemes.slice(0, middle).join('');
+        if (fits()) {
+          length = middle;
+          low = middle + 1;
+        } else {
+          high = middle - 1;
+        }
+      }
+      if (!length) {
+        list.replaceChildren();
+        return [item];
+      }
+      fragment.textContent = graphemes.splice(0, length).join('');
+      fragments.push(fragment);
+    }
+    list.replaceChildren();
+    return fragments;
+  }
+
+  function createRemainingPager(board, body, indicator, {splitLongItems = false} = {}) {
     let family;
     let schools;
     let paging = [];
@@ -306,6 +336,8 @@
       timer = window.setTimeout(advance, PAGE_INTERVAL_MS);
     }
 
+    const fits = () => body.scrollHeight <= body.clientHeight;
+
     function fitPages() {
       if (board.hidden || !schools) return;
       for (const {list, items} of schools) list.replaceChildren(...items);
@@ -323,7 +355,7 @@
         }
         family.list.replaceChildren(...(tallest ? [tallest] : []));
         // Keep the school summary on every page if it fits alongside every family row.
-        paging = body.scrollHeight <= body.clientHeight ? [family] : [family, ...schools];
+        paging = fits() ? [family] : [family, ...schools];
       }
       clearPagingLists();
       pages = [];
@@ -336,13 +368,21 @@
           const item = items[index];
           if (!item) continue;
           list.appendChild(item);
-          if (current.length && body.scrollHeight > body.clientHeight) {
+          if (current.length && !fits()) {
             pages.push(current);
             clearPagingLists();
             list.appendChild(item);
             current = [];
           }
-          current.push({list, item});
+          if (splitLongItems && !fits()) {
+            const fragments = splitSchoolItem(list, item, fits);
+            for (const fragment of fragments.slice(0, -1)) pages.push([{list, item: fragment}]);
+            const last = fragments.at(-1);
+            list.appendChild(last);
+            current.push({list, item: last});
+          } else {
+            current.push({list, item});
+          }
         }
       }
       if (current.length) pages.push(current);
@@ -474,21 +514,11 @@
     if (!remainingPager) {
       const boardElement = window.document.querySelector('.sv-board');
       remainingPager = createRemainingPager(boardElement, el('schedule-body'), el('remaining-page'));
-      schoolPager = createRemainingPager(boardElement, el('school-body'), el('school-page'));
+      schoolPager = createRemainingPager(boardElement, el('school-body'), el('school-page'), {splitLongItems: true});
       window.setInterval(() => updatePose?.(new Date()), CHARACTER_INTERVAL_MS);
     }
     remainingPager({list: el('family-list'), items: familyItems}, []);
-    const updateSchools = now => schoolPager(null,
-      renderSchools(el('school-days'), data, now));
-    updateSchools(meta.now);
-    window.clearTimeout(tomorrowTimer);
-    const cutoff = Date.parse(data.date + 'T' + TOMORROW_HOUR + ':00:00+09:00');
-    if (meta.source !== 'fixture' && meta.now.getTime() < cutoff) {
-      tomorrowTimer = window.setTimeout(() => {
-        const now = new Date();
-        if (dateKey(now) === data.date) updateSchools(now);
-      }, cutoff - meta.now.getTime());
-    }
+    schoolPager(null, renderSchools(el('school-days'), data));
     const hasPlans = rows.some(row => row.status !== 'done');
     const poseAt = now => paruruPose(now, hasPlans, hub.is_school_day);
     updatePose = meta.source === 'fixture' ? undefined : now => {
