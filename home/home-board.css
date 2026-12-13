@@ -123,7 +123,7 @@ body {
 
 .schedule-body { flex: 1; min-height: 0; }
 .schedule-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .4em; }
-.schedule .schedule-heading h2, .schedule .school-events h2 { font-size: clamp(21px, 2.85vh, 32px); }
+.schedule .schedule-heading h2, .schedule .school-events h2, .life-panel #life-title { font-size: clamp(21px, 2.85vh, 32px); }
 .schedule-heading small, #remaining-page { color: var(--sv-muted); font-size: clamp(13px, 1.7vh, 20px); }
 #remaining-page { white-space: nowrap; }
 .schedule-note { margin: .1em 0 .25em; font-size: .83em; }
@@ -226,6 +226,7 @@ body {
 .weather-measured small { color: var(--sv-muted); font-size: .8em; }
 .weather-measured.is-stale { opacity: .72; }
 .weather-reading { white-space: nowrap; }
+.weather-measurements { font-size: .9em; }
 
 .life-panel .briefs {
   flex: none;
@@ -238,8 +239,10 @@ body {
   align-items: baseline;
   align-content: center;
   gap: .3em;
-  padding: .32em 0;
+  padding: .26em 0;
   border-top: 1px solid var(--sv-rule);
+  font-size: clamp(16px, 2.3vh, 26px);
+  line-height: 1.08;
 }
 
 .brief dt {

@@ -1,0 +1,443 @@
+{
+  "date": "2026-12-12",
+  "family": {
+    "state": "ok",
+    "fetchedAt": "2026-12-12T01:10:00Z",
+    "calendarRef": "synthetic-family",
+    "count": 32,
+    "truncated": false,
+    "skipped": 0,
+    "events": [
+      {
+        "person": "child",
+        "personLabel": "みどり",
+        "allDay": false,
+        "start": "17:30",
+        "end": "18:15",
+        "title": "紙のランタンを作る",
+        "category": "family",
+        "status": "upcoming"
+      },
+      {
+        "person": "",
+        "personLabel": "",
+        "allDay": true,
+        "start": "",
+        "end": "",
+        "title": "合奏の　合わせ",
+        "category": "school",
+        "status": "allday"
+      },
+      {
+        "person": "parent",
+        "personLabel": "あおい",
+        "allDay": false,
+        "start": "09:00",
+        "end": "09:30",
+        "title": "図書館へ本を返す",
+        "category": "family",
+        "status": "done"
+      },
+      {
+        "person": "",
+        "personLabel": "",
+        "allDay": true,
+        "start": "",
+        "end": "",
+        "title": "合奏の準備",
+        "category": "school",
+        "status": "allday"
+      },
+      {
+        "person": "",
+        "personLabel": "",
+        "allDay": true,
+        "start": "",
+        "end": "",
+        "title": "資源ごみ",
+        "category": "trash",
+        "status": "allday"
+      },
+      {
+        "person": "",
+        "personLabel": "共通",
+        "allDay": true,
+        "start": "",
+        "end": "",
+        "title": "読み聞かせ週間",
+        "category": "board",
+        "status": "allday"
+      },
+      {
+        "person": "child",
+        "personLabel": "みどり",
+        "allDay": false,
+        "start": "15:45",
+        "end": "16:30",
+        "title": "木の実を集める",
+        "category": "family",
+        "status": "now"
+      },
+      {
+        "person": "",
+        "personLabel": "",
+        "allDay": false,
+        "start": "19:30",
+        "end": "",
+        "title": "明日の持ち物を用意",
+        "category": "family",
+        "status": "upcoming"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "あおい",
+        "allDay": false,
+        "start": "08:00",
+        "end": "08:20",
+        "title": "架空の予定 01 公園で集合",
+        "category": "family",
+        "status": "done"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "みどり",
+        "allDay": false,
+        "start": "08:30",
+        "end": "08:50",
+        "title": "架空の予定 02 市民ホールで工作の材料を受け取る",
+        "category": "family",
+        "status": "done"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "あおい",
+        "allDay": false,
+        "start": "09:00",
+        "end": "09:20",
+        "title": "架空の予定 03 公園で集合",
+        "category": "family",
+        "status": "done"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "みどり",
+        "allDay": false,
+        "start": "09:30",
+        "end": "09:50",
+        "title": "架空の予定 04 市民ホールで工作の材料を受け取る",
+        "category": "family",
+        "status": "done"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "あおい",
+        "allDay": false,
+        "start": "10:00",
+        "end": "10:20",
+        "title": "架空の予定 05 公園で集合",
+        "category": "family",
+        "status": "done"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "みどり",
+        "allDay": false,
+        "start": "10:30",
+        "end": "10:50",
+        "title": "架空の予定 06 市民ホールで工作の材料を受け取る",
+        "category": "family",
+        "status": "done"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "あおい",
+        "allDay": false,
+        "start": "11:00",
+        "end": "11:20",
+        "title": "架空の予定 07 公園で集合",
+        "category": "family",
+        "status": "done"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "みどり",
+        "allDay": false,
+        "start": "11:30",
+        "end": "11:50",
+        "title": "架空の予定 08 市民ホールで工作の材料を受け取る",
+        "category": "family",
+        "status": "done"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "あおい",
+        "allDay": false,
+        "start": "12:00",
+        "end": "12:20",
+        "title": "架空の予定 09 公園で集合",
+        "category": "family",
+        "status": "done"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "みどり",
+        "allDay": false,
+        "start": "12:30",
+        "end": "12:50",
+        "title": "架空の予定 10 市民ホールで工作の材料を受け取る",
+        "category": "family",
+        "status": "done"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "あおい",
+        "allDay": false,
+        "start": "13:00",
+        "end": "13:20",
+        "title": "架空の予定 11 公園で集合",
+        "category": "family",
+        "status": "done"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "みどり",
+        "allDay": false,
+        "start": "13:30",
+        "end": "13:50",
+        "title": "架空の予定 12 市民ホールで工作の材料を受け取る",
+        "category": "family",
+        "status": "done"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "あおい",
+        "allDay": false,
+        "start": "14:00",
+        "end": "14:20",
+        "title": "架空の予定 13 公園で集合",
+        "category": "family",
+        "status": "done"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "みどり",
+        "allDay": false,
+        "start": "14:30",
+        "end": "14:50",
+        "title": "架空の予定 14 市民ホールで工作の材料を受け取る",
+        "category": "family",
+        "status": "done"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "あおい",
+        "allDay": false,
+        "start": "15:00",
+        "end": "15:20",
+        "title": "架空の予定 15 公園で集合",
+        "category": "family",
+        "status": "done"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "みどり",
+        "allDay": false,
+        "start": "15:30",
+        "end": "15:50",
+        "title": "架空の予定 16 市民ホールで工作の材料を受け取る",
+        "category": "family",
+        "status": "done"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "あおい",
+        "allDay": false,
+        "start": "16:00",
+        "end": "16:20",
+        "title": "架空の予定 17 公園で集合",
+        "category": "family",
+        "status": "upcoming"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "みどり",
+        "allDay": false,
+        "start": "16:30",
+        "end": "16:50",
+        "title": "架空の予定 18 市民ホールで工作の材料を受け取る",
+        "category": "family",
+        "status": "upcoming"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "あおい",
+        "allDay": false,
+        "start": "17:00",
+        "end": "17:20",
+        "title": "架空の予定 19 公園で集合",
+        "category": "family",
+        "status": "upcoming"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "みどり",
+        "allDay": false,
+        "start": "17:30",
+        "end": "17:50",
+        "title": "架空の予定 20 市民ホールで工作の材料を受け取る",
+        "category": "family",
+        "status": "upcoming"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "あおい",
+        "allDay": false,
+        "start": "18:00",
+        "end": "18:20",
+        "title": "架空の予定 21 公園で集合",
+        "category": "family",
+        "status": "upcoming"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "みどり",
+        "allDay": false,
+        "start": "18:30",
+        "end": "18:50",
+        "title": "架空の予定 22 市民ホールで工作の材料を受け取る",
+        "category": "family",
+        "status": "upcoming"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "あおい",
+        "allDay": false,
+        "start": "19:00",
+        "end": "19:20",
+        "title": "架空の予定 23 公園で集合",
+        "category": "family",
+        "status": "upcoming"
+      },
+      {
+        "person": "synthetic",
+        "personLabel": "みどり",
+        "allDay": false,
+        "start": "19:30",
+        "end": "19:50",
+        "title": "架空の予定 24 市民ホールで工作の材料を受け取る",
+        "category": "family",
+        "status": "upcoming"
+      }
+    ]
+  },
+  "schools": {
+    "state": "ready",
+    "generatedAt": "2026-12-12T01:00:00Z",
+    "validUntil": "2026-12-15T15:00:00Z",
+    "skipped": 0,
+    "days": [
+      {
+        "date": "2026-12-12",
+        "which": "today",
+        "state": "ready",
+        "groups": [
+          {
+            "type": "elementary",
+            "name": "ひかり小学校",
+            "day": {
+              "label": "登校日",
+              "isSchoolDay": true,
+              "dismissal": "14:10"
+            },
+            "events": []
+          },
+          {
+            "type": "high_school",
+            "name": "青空高校",
+            "day": null,
+            "events": [
+              {
+                "title": "合奏の合わせ",
+                "startTime": "13:00",
+                "endTime": "14:30",
+                "timeStatus": "specified",
+                "status": "planned",
+                "category": "部活動",
+                "allDay": false,
+                "kind": ""
+              }
+            ]
+          },
+          {
+            "type": "university",
+            "name": "さざなみ大学",
+            "day": null,
+            "events": [
+              {
+                "title": "フィールド実習",
+                "startTime": "",
+                "endTime": "",
+                "timeStatus": "undecided",
+                "status": "cancelled",
+                "category": "実習",
+                "allDay": false,
+                "kind": "実習"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "date": "2026-12-13",
+        "which": "tomorrow",
+        "state": "ready",
+        "groups": [
+          {
+            "type": "elementary",
+            "name": "ひかり小学校",
+            "day": {
+              "label": "おやすみ",
+              "isSchoolDay": false,
+              "dismissal": ""
+            },
+            "events": []
+          },
+          {
+            "type": "high_school",
+            "name": "青空高校",
+            "day": null,
+            "events": [
+              {
+                "title": "部活動",
+                "startTime": "",
+                "endTime": "",
+                "timeStatus": "not_listed",
+                "status": "off",
+                "category": "部活動",
+                "allDay": false,
+                "kind": ""
+              }
+            ]
+          },
+          {
+            "type": "university",
+            "name": "さざなみ大学",
+            "day": null,
+            "events": [
+              {
+                "title": "英語の口頭試験",
+                "startTime": "10:00",
+                "endTime": "11:00",
+                "timeStatus": "specified",
+                "status": "planned",
+                "category": "試験",
+                "allDay": false,
+                "kind": "試験"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

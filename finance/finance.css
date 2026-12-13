@@ -64,7 +64,6 @@
 
 .finance-grid { display: grid; gap: .6rem 1rem; grid-auto-rows: minmax(0,1fr); }
 .finance-grid .finance-panel { padding-top: .25rem; border-top: 1px solid var(--sv-rule); }
-.finance-utility-grid { grid-template-rows: repeat(3,minmax(0,1fr)); }
 .finance-subhead { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
 
 .finance-board .sv-table { line-height: 1.2; }
@@ -470,8 +469,7 @@
 }
 [data-finance-view="finance_dashboard"] .finance-details th:first-child { width: 13%; }
 
-.finance-comparison-range,
-.finance-comparison-key {
+.finance-comparison-range {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -484,7 +482,6 @@
   top: .8rem;
   right: var(--sv-gutter);
 }
-.finance-utility-grid .finance-panel { gap: 0; }
 .finance-tuition-grid {
   display: grid;
   flex: 1;
@@ -492,6 +489,7 @@
   grid-template-columns: minmax(355px,.82fr) minmax(0,1.55fr);
   gap: 1em;
 }
+[data-finance-view="finance_tuition"] .finance-choice-label[hidden] { display: none; }
 .finance-tuition-cards, .finance-tuition-chart {
   display: flex;
   flex-direction: column;
