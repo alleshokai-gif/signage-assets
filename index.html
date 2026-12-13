@@ -390,6 +390,14 @@
       grid-template-columns: repeat(3, 1fr); /* 3列が一番OSっぽい */
       gap: 26px;
     }
+    body:has(#subModal.finance-submenu.show) #menuWrap { visibility: hidden; }
+    @media (min-width: 1000px) {
+      #subModal.finance-submenu .subPanel { width: min(880px, 92vw); box-sizing: border-box; }
+      #subModal.finance-submenu .subGrid { grid-template-columns: repeat(8, minmax(0,1fr)); }
+      #subModal.finance-submenu .subItem { grid-column: span 2; }
+      #subModal.finance-submenu .subItem:nth-child(5) { grid-column: 2 / span 2; }
+      #subModal.finance-submenu .subLabel { font-size: 18px; line-height: 1.2; }
+    }
     
     /* タイル本体：正方形固定 */
     .subItem{
@@ -2085,11 +2093,9 @@ function bindLocalClock1830Test_(button,output,requestRadioItems){
       finance: [
         { label:'家計ダッシュ', iconImg:'ICON_financeTOP.png', page:'finance' },  // 既存PAGES.finance
         { label:'キャッシュフロー分析', iconImg:'ICON_financePIC.png', url:withVersionParam_('finance/cashflow/') },
-        { label:'ピックアップ経費', iconImg:'ICON_financePIC.png', url:withVersionParam_('finance/pickup/') },
-        { label:'経費推移1', iconImg:'ICON_financePIC.png', url:withVersionParam_('finance/trend-total/') },
-        { label:'経費推移2', iconImg:'ICON_financePIC.png', url:withVersionParam_('finance/trend-category/') },
-        { label:'経費推移3', iconImg:'ICON_financePIC.png', url:withVersionParam_('finance/trend-yoy/') },
+        { label:'収支診断', iconImg:'ICON_financePIC.png', url:withVersionParam_('finance/pickup/') },
         { label:'光熱費', iconImg:'ICON_financeUTILITY.png', url:withVersionParam_('finance/utility/') },
+        { label:'学費まとめ', iconImg:'ICON_financeTUITION.png', url:withVersionParam_('finance/tuition/') },
         { label:'ベンダーランク', iconImg:'ICON_financeVR.png', url:withVersionParam_('finance/vendor-rank/') },
         { label:'支出ランク', iconImg:'ICON_financeAmtR.png', url:withVersionParam_('finance/spend-rank/') },
       ],
@@ -2157,6 +2163,7 @@ function bindLocalClock1830Test_(button,output,requestRadioItems){
       if (!items || !items.length) return;
     
       subTitle.textContent = parentKey.toUpperCase();
+      subModal.classList.toggle('finance-submenu', parentKey === 'finance');
       subGrid.innerHTML = '';
     
       for (const it of items){

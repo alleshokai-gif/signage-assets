@@ -355,7 +355,18 @@
   },
   "wallet": {
     "balance": 18750,
-    "asOf": "2026-12-12T00:15:00.000Z"
+    "asOf": "2026-12-12T00:15:00.000Z",
+    "budget": {
+      "state": "ok",
+      "month": "2026-12",
+      "budget": 80000,
+      "used": 38000,
+      "remaining": 42000,
+      "over": false,
+      "ratio": 0.475,
+      "sources": {"calendar": 3, "default": 2, "none": 0},
+      "computedAt": "2026-12-12T09:00:00+09:00"
+    }
   },
   "cardBudget": {
     "month": "2026-12",

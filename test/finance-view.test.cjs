@@ -7,7 +7,7 @@ const {test} = require('node:test');
 const vm = require('node:vm');
 
 const root = path.join(__dirname,'..');
-const pages = ['dashboard','cashflow','pickup','trend-total','trend-category','trend-yoy','utility','vendor-rank','spend-rank'];
+const pages = ['dashboard','cashflow','pickup','utility','tuition','vendor-rank','spend-rank'];
 const finance = name => fs.readFileSync(path.join(root,'finance',name),'utf8');
 const code = ['assets/signage-view/client.js','assets/signage-view/chart.js',
   'finance/finance-charts.js'].map(name => fs.readFileSync(path.join(root,name),'utf8')).join('\n');
@@ -95,7 +95,7 @@ for (const page of pages) {
     assert.equal(options.maxCacheAgeMs,86400000);
     assert.equal(options.validate(fixture,{now}),true);
     assert.equal(options.validate({...fixture,detail:'private'},{now}),false);
-    assert.equal(options.validate(fixture,{now:new Date('2028-01-01T00:00:00+09:00')}),page === 'vendor-rank');
+    assert.equal(options.validate(fixture,{now:new Date('2028-01-01T00:00:00+09:00')}),['vendor-rank','tuition'].includes(page));
     assert.equal(options.validate(fixture,{now:new Date('2025-08-01T00:00:00+09:00')}),false);
     assert.equal(options.validate({}, {now}),false);
   });
@@ -110,17 +110,9 @@ for (const page of pages) {
       assert.equal(content.find('tr').length,32);
       assert.match(content.textContent,/サンプルマーケット/);
     }
-    if (page === 'trend-yoy') {
-      assert.ok(content.find('svg').length <= fixture.series.length);
-      assert.match(content.textContent,/中分類.*2026年 計.*2025年 計.*前年差/);
-    }
-    if (page === 'trend-category') {
-      assert.equal(content.find('svg').length,2);
-      assert.equal(content.find('td').length,(fixture.months.length + 2) * fixture.series.length);
-    }
     if (page === 'dashboard') {
       assert.equal(content.find('svg').length,2);
-      assert.match(content.textContent,/年間着地見込み.*月別収支.*累計収支.*家族のおさいふ.*カード利用料の予算達成度.*直近利用3件/);
+      assert.match(content.textContent,/年間着地見込み.*月別収支.*累計収支.*家族のおさいふ.*カード予算.*直近利用3件/);
       assert.doesNotMatch(content.textContent,/支出カテゴリ順位|収入カテゴリ順位/);
       assert.equal(content.find('li').length,3);
       assert.equal(content.find('tr').length,16);
@@ -162,7 +154,7 @@ test('dashboard accepts older cached data and displays uncollected ledger values
   assert.equal(options.validate({...fixture,recentCardUses:recentCardUses.map(({user,...item}) => item)},{now}),true);
   assert.equal(options.validate({...fixture,recentCardUses:[{...recentCardUses[0],user:42}]},{now}),false);
   options.render(cached,{source:'cache',statusText:'確認用'});
-  assert.match(content.textContent,/家族のおさいふ未取得.*カード利用料の予算達成度未取得.*直近利用3件未取得/);
+  assert.match(content.textContent,/家族のおさいふ未取得.*カード予算未取得.*直近利用3件未取得/);
 });
 
 test('dashboard keeps monthly charts when ledgers are unavailable or have no records', () => {
@@ -196,11 +188,11 @@ test('cached budget is displayed only for the device current Tokyo month', () =>
   assert.match(content.textContent,/63%.*2026年12月.*当月利用 157,500円.*月予算 250,000円/);
   assert.ok(content.querySelector('.finance-dashboard-budget-track'));
   render(fixture,'2026-12-31T15:00:00Z');
-  assert.match(content.textContent,/カード利用料の予算達成度未取得.*当月利用 未取得.*月予算 未取得/);
+  assert.match(content.textContent,/カード予算未取得.*当月利用 未取得.*月予算 未取得/);
   assert.equal(content.querySelector('.finance-dashboard-budget-track'),undefined);
   const {month,...oldBudget} = fixture.cardBudget;
   render({...fixture,cardBudget:oldBudget},'2026-12-31T14:59:59Z');
-  assert.match(content.textContent,/カード利用料の予算達成度未取得/);
+  assert.match(content.textContent,/カード予算未取得/);
   assert.equal(options.validate({...fixture,cardBudget:{...oldBudget,month:'2026-13'}},{now}),false);
 });
 
@@ -262,15 +254,184 @@ test('formats yen, signed changes and missing values separately', () => {
   assert.equal(delta(110,amount),'▲110円');
 });
 
-test('retains a break in a moving-average line and rejects nonnumeric points', () => {
-  const {options,fixture,content} = harness('trend-total');
-  options.render(fixture,{source:'fixture',statusText:'更新 9:00',warning:false});
-  const [recent,overview] = content.find('svg');
-  assert.equal(recent.find('rect').length,24);
-  assert.equal(overview.find('rect').length,fixture.months.filter(item => Number.isFinite(item.expense)).length);
-  assert.match(overview.find('path')[0].attributes.d,/^M.+M/);
-  fixture.months[0].expense='123';
+test('wallet budget displays spending separately from balance and handles all publication states', () => {
+  const {options,fixture,content} = harness('dashboard');
+  const good = fixture.wallet.budget;
+  const render = (budget,time = now) => {
+    fixture.wallet.budget = budget;
+    assert.equal(options.validate(fixture,{now:time}),true);
+    options.render(fixture,{source:'cache',now:time});
+    return content.querySelector('.finance-wallet-budget');
+  };
+  let wallet = render(good);
+  assert.match(wallet.textContent,/おさいふ予算.*集計済み.*予算 80,000円.*使用 38,000円.*残り 42,000円.*既定の週予算を含む/);
+  assert.doesNotMatch(wallet.textContent,/18,750/);
+  assert.equal(wallet.querySelector('.finance-wallet-budget-track').nodes[0].attributes.style,'width:47.5%');
+  wallet = render({...good,used:90000,remaining:-10000,over:true,ratio:1.125,sources:{calendar:5,default:0,none:0}});
+  assert.match(wallet.textContent,/予算超過.*超過 ¥10,000/);
+  assert.equal(wallet.querySelector('.finance-wallet-budget-track').nodes[0].attributes.style,'width:100%');
+  assert.doesNotMatch(wallet.textContent,/既定の週予算/);
+  for (const [state,status] of [
+    ['unset','予算未設定'], ['stale','予算未更新（今月分なし）'], ['error','予算を取得できません'],
+    ['not_published','予算を取得できません'], ['unavailable','予算を取得できません'],
+    [undefined,'予算を取得できません']
+  ]) {
+    wallet = render(state === undefined ? undefined : {state});
+    assert.ok(wallet.textContent.includes(status));
+    assert.equal(wallet.querySelector('.finance-wallet-budget-track'),undefined);
+    assert.doesNotMatch(wallet.textContent,/予算 80,000円|使用 38,000円/);
+  }
+  assert.match(render(good,new Date('2026-12-31T15:00:00Z')).textContent,/予算未更新（今月分なし）/);
+  fixture.wallet.budget = {...good,used:'38000'};
   assert.equal(options.validate(fixture,{now}),false);
+});
+
+function testStorage() {
+  const values = new Map();
+  return {getItem:key => values.get(key) ?? null,setItem:(key,value) => values.set(key,value)};
+}
+
+test('utility defaults to the latest billed year, aligns prior months, and preserves the year across reload', () => {
+  const storage = testStorage();
+  const {options,fixture,content} = harness('utility',{storage});
+  Object.assign(fixture,{
+    months:['2025-02','2025-04','2026-01','2026-02','2026-03','2026-12'],
+    series:[
+      {category:'ガス',unit:'m³',points:[{amount:4000},{},{amount:6000},{},{amount:7000},{}]},
+      {category:'水道',unit:'m³',points:[{amount:5000},{amount:5000},{},{amount:6000},{},{}]},
+      {category:'電気',unit:'kWh',points:[{amount:8000},{},{amount:9000},{amount:10000},{amount:0},{}]}
+    ],bills:[]
+  });
+  assert.equal(options.validate(fixture,{now}),true);
+  options.render(fixture,{source:'fixture',now});
+  assert.equal(content.find('svg').length,3);
+  const [,water] = content.find('svg');
+  const monthTexts = water.find('text').map(item => item.ownText).filter(value => /^\d+月$/.test(value));
+  assert.deepEqual(monthTexts,Array.from({length:12},(_,i) => i+1 + '月'));
+  assert.match(content.textContent,/2026年2025年.*請求なし.*未取得/);
+  const bills = water.find('rect').filter(node => node.find('title').length);
+  assert.deepEqual(bills.map(node => node.textContent),[
+    '2026-02 / 2026年 / 6,000円','2025-02 / 2025年 / 5,000円','2025-04 / 2025年 / 5,000円'
+  ]);
+  assert.ok(+bills[1].attributes.x > +bills[0].attributes.x);
+  assert.equal(water.find('path').length,0);
+  assert.equal(water.find('text').filter(node => node.ownText === '未取得').length,9);
+  assert.ok(content.find('svg')[2].find('rect').some(node => node.textContent.endsWith(' / 0円')));
+  const year = content.find('select').find(node => node.attributes['aria-label'] === '対象年');
+  year.value = '2025';
+  year.onchange();
+  assert.match(content.textContent,/2025年2024年/);
+  const restarted = harness('utility',{storage});
+  restarted.options.render(fixture,{source:'fixture',now});
+  assert.match(restarted.content.textContent,/2025年2024年/);
+  const tableMode = content.find('select').find(node => node.attributes['aria-label'] === '表示');
+  tableMode.value = 'table';
+  tableMode.onchange();
+  assert.match(content.textContent,/金額使用量単価/);
+});
+
+test('utility ignores empty months in the following calendar year when picking the default', () => {
+  const {options,fixture,content} = harness('utility');
+  fixture.months.push('2027-01');
+  for (const group of fixture.series) group.points.push({});
+  const now = new Date('2027-01-15T00:00:00+09:00');
+  assert.equal(options.validate(fixture,{now}),true);
+  options.render(fixture,{source:'fixture',now});
+  const picker = content.find('select').find(node => node.attributes['aria-label'] === '対象年');
+  assert.equal(picker.value,'2026');
+  assert.ok(!picker.find('option').some(option => option.attributes.value === '2027'));
+});
+
+test('utility can chart an old payload without individual bills and still shows usage and unit price', () => {
+  const {options,fixture,content} = harness('utility');
+  delete fixture.bills;
+  assert.equal(options.validate(fixture,{now}),true);
+  options.render(fixture,{source:'cache',now});
+  assert.equal(content.find('svg').length,3);
+  const mode = content.find('select').find(node => node.attributes['aria-label'] === '表示');
+  assert.deepEqual(mode.find('option').map(node => node.attributes.value),['trend','table']);
+  mode.value = 'table';
+  mode.onchange();
+  assert.match(content.textContent,/金額使用量単価/);
+  assert.match(content.textContent,/kWh/);
+});
+
+test('tuition uses Apr–Mar for 年度, keeps Jan–Dec separate, and marks future months', () => {
+  const storage = testStorage();
+  const {options,fixture,content} = harness('tuition',{storage});
+  options.render(fixture,{source:'fixture',now});
+  assert.match(content.textContent,/2026年度の月別学費/);
+  let cards = content.querySelectorAll('.finance-tuition-card').map(node => node.textContent);
+  // In-progress period: compared with the same months (Apr–Nov) of the previous 年度.
+  assert.match(cards[0],/架空A270,000円前年同期 200,000円差 ▲70,000円構成比 35.5%/);
+  assert.match(cards[4],/4人合計760,000円前年同期 560,000円差 ▲200,000円/);
+  assert.match(content.textContent,/学費以外の教育費（共通・未分類） 30,000円教育費還付 20,000円/);
+  const svg = content.find('svg')[0];
+  assert.ok(svg.find('text').some(node => node.textContent.includes('2026-08 / 支払いなし')));
+  assert.ok(svg.find('text').some(node => node.textContent.includes('2027-03 / 未取得')));
+  assert.ok(!svg.find('rect').some(node => node.textContent.startsWith('2027-03 / ')));
+  assert.ok(svg.find('circle').some(node => node.textContent.startsWith('2026-03 / 2025年度 合計')));
+  content.find('button').find(node => node.textContent === '暦年').onclick();
+  cards = content.querySelectorAll('.finance-tuition-card').map(node => node.textContent);
+  assert.match(cards[0],/架空A350,000円/);
+  assert.match(cards[4],/4人合計1,010,000円/);
+  assert.match(content.textContent,/2026年の月別学費/);
+  assert.match(content.textContent,/学費以外の教育費（共通・未分類） 40,000円教育費還付 30,000円/);
+  const restarted = harness('tuition',{storage});
+  restarted.options.render(fixture,{source:'fixture',now});
+  assert.match(restarted.content.textContent,/2026年の月別学費/);
+  fixture.persons[0].months['2026-12'] = 10000;
+  assert.equal(options.validate(fixture,{now}),false);
+  delete fixture.persons[0].months['2026-12'];
+  fixture.persons[0].months['2026-04'] = -10000;
+  assert.equal(options.validate(fixture,{now}),true);
+  options.render(fixture,{source:'fixture',now});
+  assert.match(content.querySelectorAll('.finance-tuition-card')[0].textContent,/架空A200,000円/);
+  fixture.through = '2027-02';
+  const fiscal = harness('tuition');
+  fiscal.options.render(fixture,{source:'fixture',now:new Date('2027-03-02T00:00:00+09:00')});
+  assert.match(fiscal.content.textContent,/2026年度の月別学費/);
+});
+
+test('tuition accepts an empty source without inventing person names or payments', () => {
+  const {options,content} = harness('tuition');
+  const empty = {through:'2026-11',firstMonth:null,persons:[],others:[],refunds:{},skipped:0};
+  assert.equal(options.validate(empty,{now}),true);
+  options.render(empty,{source:'fixture',now});
+  assert.equal(content.querySelectorAll('.finance-tuition-card').length,1);
+  assert.match(content.textContent,/0人合計0円.*支払いなし.*未取得/);
+  assert.doesNotMatch(content.textContent,/架空/);
+  assert.equal(options.validate({...empty,refunds:{'2026-10':1000}},{now}),false);
+});
+
+test('tuition updates the year picker when changing the period definition in January', () => {
+  const {options,fixture,content} = harness('tuition');
+  const jan = new Date('2027-01-16T00:00:00+09:00');
+  fixture.through = '2027-01';
+  options.render(fixture,{source:'fixture',now:jan});
+  const picker = content.find('select').find(node => node.attributes['aria-label'] === '対象年');
+  assert.equal(picker.value,'2026');
+  assert.match(content.textContent,/2026年度の月別学費/);
+  content.find('button').find(node => node.textContent === '暦年').onclick();
+  assert.equal(picker.value,'2027');
+  assert.match(content.textContent,/2027年の月別学費/);
+});
+
+test('FINANCE menu contains exactly the seven ordered targets and trend pages are gone', () => {
+  const index = fs.readFileSync(path.join(root,'index.html'),'utf8');
+  const menu = index.match(/\n\s*finance: \[([^]*?)\n\s*\],/)[1];
+  assert.deepEqual([...menu.matchAll(/label:'([^']+)'/g)].map(match => match[1]),
+    ['家計ダッシュ','キャッシュフロー分析','収支診断','光熱費','学費まとめ','ベンダーランク','支出ランク']);
+  assert.deepEqual([...menu.matchAll(/withVersionParam_\('finance\/([^/]+)\/'\)/g)].map(match => match[1]),
+    ['cashflow','pickup','utility','tuition','vendor-rank','spend-rank']);
+  assert.match(menu,/label:'家計ダッシュ'.*page:'finance'/);
+  assert.match(index,/finance: \{ url: withVersionParam_\('finance\/dashboard\/'\), auto:true/);
+  assert.match(finance('pickup/index.html'),/<h1>収支診断<\/h1>/);
+  assert.ok(fs.existsSync(path.join(root,'assets','icons','ICON_financeTUITION.png')));
+  for (const page of ['trend-total','trend-category','trend-yoy']) {
+    assert.doesNotMatch(index,new RegExp('finance/' + page));
+    assert.equal(fs.existsSync(path.join(root,'finance',page,'index.html')),false);
+  }
 });
 
 test('keeps signed stacks separate and breaks waterfall at missing movements', () => {
@@ -296,63 +457,11 @@ test('shows each waterfall label at widths where the chart normally skips labels
   assert.deepEqual(host.find('text').slice(-7).map(node => node.textContent),labels);
 });
 
-test('renders explicit nulls as missing while keeping measured zero', () => {
-  const category = harness('trend-category');
-  const empty = category.fixture.series[0].points.at(-2);
-  empty.amount = null;
-  category.fixture.series[1].points.at(-2).amount = 0;
-  assert.equal(category.options.validate(category.fixture,{now}),true);
-  category.options.render(category.fixture,{source:'fixture',statusText:'更新',warning:false});
-  assert.ok(category.content.find('rect').length <= 2 * 9 * category.fixture.months.length);
-  assert.ok(category.content.find('td').some(node => node.textContent === '—'));
-  assert.ok(category.content.find('rect').some(node => node.textContent.includes('0円')));
-
-  const yoy = harness('trend-yoy');
-  const points = yoy.fixture.series[0].points;
-  points[1].actual = null;
-  points[2].actual = 0;
-  assert.equal(yoy.options.validate(yoy.fixture,{now}),true);
-  yoy.options.render(yoy.fixture,{source:'fixture',statusText:'更新',warning:false});
-  const yearLine = yoy.content.find('path').find(node => node.attributes.stroke === 'var(--sv-saturday)');
-  assert.match(yearLine.attributes.d,/^M[^L]*M/);
-  assert.ok(yoy.content.find('circle').some(node => node.textContent.includes(' / 2026 / 0円')));
-});
-
-test('groups earlier classifications on screen and rotates complete groups, including after touch', () => {
-  const {options,fixture,content,scheduled} = harness('trend-yoy',{height:310});
-  const example = fixture.series[0];
-  fixture.series = Array.from({length:3},(_,i) => Array.from({length:2},(_,j) => ({
-    ...example,category:'大分類' + i + ' / 中分類' + i + j
-  }))).flat();
-  assert.equal(options.validate(fixture,{now}),true);
-  const render = () => options.render(fixture,{source:'fixture',statusText:'更新',warning:false});
-  render();
-  const pageContent = () => content.querySelector('.finance-page-body').nodes
-    .filter(node => node.tagName === 'section').map(node => node.find('h2')[0].textContent);
-  assert.deepEqual(pageContent(),['大分類0']);
-  assert.match(content.textContent,/1 \/ 3/);
-  const nextTimer = () => [...scheduled.values()][0];
-  assert.ok(nextTimer().delay > 19000 && nextTimer().delay <= 20000);
-  const region = content.find('section').find(node => node.attributes.class === 'finance-rotation');
-  region.onpointerdown();
-  assert.ok(nextTimer().delay > 59000 && nextTimer().delay <= 60000);
-  render();
-  assert.equal(scheduled.size,1);
-  assert.ok(nextTimer().delay > 59000 && nextTimer().delay <= 60000);
-  nextTimer().fn();
-  assert.deepEqual(pageContent(),['大分類1']);
-  assert.match(content.textContent,/2 \/ 3/);
-});
-
 for (const [page,height,counter] of [
-  ['trend-yoy',310,'.finance-page-counter'],
   ['vendor-rank',152,'.finance-table-page-count']
 ]) {
   test(page + ' keeps its page during an error and resumes when shown', () => {
     const {options,fixture,content,scheduled,setHidden} = harness(page,{height});
-    if (page === 'trend-yoy') {
-      fixture.series = Array.from({length:5},(_,i) => ({...fixture.series[0],category:'大分類' + i + ' / 中分類'}));
-    }
     options.render(fixture,{source:'live',statusText:'更新',warning:false,now});
     const position = () => content.querySelector(counter).textContent;
     const tick = () => {
@@ -373,23 +482,6 @@ for (const [page,height,counter] of [
     assert.match(position(),/^2 \/ /);
   });
 }
-
-test('retains the remaining category names and combines values while omitting the income graph', () => {
-  const {options,fixture,content} = harness('trend-category');
-  fixture.series = Array.from({length:10},(_,i) => ({
-    category:i === 9 ? 'その他' : '分類' + i,
-    points:fixture.months.map((_,j) => ({amount:j === 0 && i < 2 ? null : i + 1}))
-  }));
-  fixture.series.push({category:'収入',points:fixture.months.map(() => ({amount:0}))});
-  options.render(fixture,{source:'fixture',statusText:'更新',warning:false});
-  const [recent,overview] = content.find('svg');
-  assert.match(content.textContent,/その他の内訳　分類1、分類0/);
-  assert.ok(recent.find('rect').some(node => node.textContent.endsWith(' / その他（元分類） / 10円')));
-  assert.ok(recent.find('rect').some(node => node.textContent.endsWith(' / その他 / 3円')));
-  assert.ok(!recent.find('rect').some(node => node.textContent.startsWith(fixture.months[0] + ' / その他 / ')));
-  assert.ok(!overview.find('rect').some(node => node.textContent.includes(' / 収入 / ')));
-  assert.ok(content.find('td').some(node => node.textContent === '収入'));
-});
 
 test('colors spending increases red and decreases green and labels missing rates', () => {
   const {options,fixture,content} = harness('spend-rank');

@@ -33,7 +33,7 @@ body {
 .home-content {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: clamp(72px, 9.5vh, 120px) minmax(0, 1fr);
+  grid-template-rows: clamp(72px, 9.5vh, 120px) minmax(0, 1fr) auto;
   gap: var(--home-gap);
   padding: 0 var(--sv-gutter);
 }
@@ -51,25 +51,34 @@ body {
   overflow-wrap: anywhere;
 }
 
-.schedule { --home-accent: #f7bbd3; position: relative; }
+.schedule { --home-accent: #f7bbd3; }
 .schedule-paruru {
-  position: absolute;
-  right: var(--home-pad);
-  bottom: var(--home-pad);
-  height: 21.25vh;
+  align-self: flex-end;
+  flex: 0 1 clamp(56px, 16vh, 180px);
+  width: clamp(48px, 11vh, 124px);
+  min-height: 0;
+  margin-block-start: auto;
+  padding-block: 6px 3px;
+  opacity: 1;
   visibility: hidden;
   pointer-events: none;
 }
 .schedule-paruru-motion { display: block; height: 100%; }
-.schedule-paruru img { display: block; height: 100%; width: auto; }
+.schedule-paruru img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: right bottom;
+}
 .schedule-paruru.is-visible { visibility: visible; }
 .schedule-paruru.is-visible .schedule-paruru-motion {
   animation: paruru-enter .6s ease-out both;
 }
 .schedule-paruru.is-visible img { animation: paruru-idle 7s ease-in-out infinite; }
 @keyframes paruru-enter {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
+  from { transform: translateY(3px); }
+  to { transform: none; }
 }
 @keyframes paruru-idle {
   0%, 100% { transform: translateY(0); }
@@ -81,14 +90,21 @@ body {
   .schedule-paruru.is-visible img { animation: none; }
 }
 .weather-panel { --home-accent: #b5e1ff; }
-.life-panel { --home-accent: #d6ecad; position: relative; }
-/* ぱるる sits at the top right of くらし, beside the short brief values; the overlap check hides her otherwise. */
-.life-panel { --paruru-w: 11vh; }
-.life-panel .schedule-paruru { top: var(--home-pad); bottom: auto; width: var(--paruru-w); height: 18vh; }
-.life-panel .schedule-paruru-motion { width: 100%; }
-.life-panel .schedule-paruru img { width: 100%; height: 100%; object-fit: contain; object-position: right bottom; }
-/* The first briefs wrap before ぱるる's slot instead of running under her. */
-.life-panel .brief:nth-child(-n+3) dd { padding-inline-end: calc(var(--paruru-w) + 8px); }
+.life-panel { --home-accent: #d6ecad; --paruru-w: clamp(64px, 13vh, 170px); position: relative; }
+/* ぱるる owns a bottom-right column of くらし: the last two rows (and their separators) end before it. */
+.life-panel .schedule-paruru {
+  position: absolute;
+  right: var(--home-pad);
+  bottom: var(--home-pad);
+  width: var(--paruru-w);
+  height: clamp(96px, 23vh, 300px);
+  flex: none;
+  margin: 0;
+  /* Room for the ±3px idle motion so the image stays inside its slot. */
+  padding-block: 4px;
+}
+.life-panel .brief:nth-last-child(-n+2) { margin-inline-end: calc(var(--paruru-w) + 16px); }
+.life-panel .brief:last-child { border-bottom: 1px solid var(--sv-rule); }
 
 .home-content h2,
 .home-content h3,
@@ -203,35 +219,21 @@ body {
   padding: 0 .45em;
   border-inline-end: 1px solid var(--sv-rule);
 }
+.weather li:last-child { border-inline-end: 0; }
 
 .weather strong { color: var(--home-accent); }
 .weather-measured { --home-accent: var(--sv-positive); }
-.weather-measured small, .weather-measured time { color: var(--sv-muted); font-size: .8em; }
+.weather-measured small { color: var(--sv-muted); font-size: .8em; }
 .weather-measured.is-stale { opacity: .72; }
 .weather-reading { white-space: nowrap; }
-.weather-update {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-end;
-  padding-inline-start: .7em;
-  color: var(--sv-muted);
-  font-size: .75em;
-  line-height: 1.02;
-}
-.weather-times { display: grid; grid-template-columns: repeat(2, auto); gap: .12em .3em; }
-.weather-times :only-child { grid-column: 1 / -1; }
 
-.briefs {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  flex-direction: column;
+.life-panel .briefs {
+  flex: none;
+  margin-block-end: 12px;
 }
 
 .brief {
   display: grid;
-  flex: 0 0 auto;
   grid-template-columns: 4.2em minmax(0, 1fr);
   align-items: baseline;
   align-content: center;
@@ -254,21 +256,23 @@ body {
 .wallet-amount { display: inline-block; white-space: nowrap; }
 
 .home-updates {
+  grid-column: 1 / -1;
   display: flex;
-  flex-wrap: wrap;
+  align-items: baseline;
   justify-content: space-between;
   gap: .15em .6em;
-  padding-top: .3em;
+  padding: .25em var(--home-pad) .15em;
   border-top: 1px solid var(--sv-rule);
   color: var(--sv-muted);
-  font-size: .72em;
+  font-size: clamp(12px, 1.65vh, 18px);
+  white-space: nowrap;
 }
 
-.home-updates .sv-status { font-size: inherit; white-space: normal; }
+.home-updates .sv-status { font-size: inherit; white-space: inherit; }
 
 @media (min-width: 1000px) and (max-height: 800px) {
   .home-board { --home-gap: 8px; --home-pad: 8px; }
-  .home-content { grid-template-rows: clamp(64px, 9vh, 72px) minmax(0, 1fr); }
+  .home-content { grid-template-rows: clamp(64px, 9vh, 72px) minmax(0, 1fr) auto; }
 }
 
 @media (max-width: 900px) {
@@ -281,6 +285,7 @@ body {
   .weather { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .weather li { padding: .25em; }
   .weather-reading { white-space: normal; }
+  .home-updates { min-height: 0; flex-wrap: wrap; white-space: normal; }
   .family-row { grid-template-columns: 5.2em 5.2em minmax(0, 1fr); }
   .school-row { grid-template-columns: 3.5em var(--school-day-columns); gap: .35em; }
 }

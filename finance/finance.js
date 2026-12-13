@@ -3,7 +3,7 @@
 
   const {document, SignageView, SignageChart} = window;
   const {h} = SignageView;
-  const {positive, negative, blue, ink, muted} = SignageChart.financeColors;
+  const {negative, blue, ink, muted} = SignageChart.financeColors;
   const whole = new Intl.NumberFormat('ja-JP', {maximumFractionDigits:0});
   const decimal = new Intl.NumberFormat('ja-JP', {maximumFractionDigits:1});
   const dateKey = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Tokyo', year:'numeric', month:'2-digit'});
@@ -13,20 +13,19 @@
     year:'numeric',month:'numeric',day:'numeric'});
   const maxCacheAgeMs = 24 * 60 * 60 * 1000;
   const moneyScale = 10000;
-  const recentMonths = 24;
-  const leadingCategories = 8;
-  const yoyRowHeightEm = 1.95;
   const pageIntervalMs = 20 * 1000;
   const touchPauseMs = 60 * 1000;
   const cashflowRangeKey = 'signage-finance-cashflow-range-v1';
-  const popioTextGapPx = 12;
+  const utilityYearKey = 'signage-finance-utility-year-v1';
+  const tuitionRangeKey = 'signage-finance-tuition-range-v1';
+  const utilityCategories = ['ガス','水道','電気'];
   const popioImageSrc = '../../assets/characters/popio/finance.png';
   const popioRisks = new Map([
     ['🔴',['赤字に注意','sv-negative']],
     ['🟡',['ようすを見よう','sv-caution']],
     ['🟢',['順調','sv-positive']]
   ]);
-  let popio, popioLabel, popioReady;
+  let popio, popioLabel;
   const categoryColors = [
     '#215f9d','#ab581d','#3b7d54','#7d4d96','#b13d4c','#008288','#827515','#b16a9f'
   ];
@@ -47,6 +46,7 @@
 
   const isMonth = value => typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
   const index = key => Number(key.slice(0,4)) * 12 + Number(key.slice(5));
+  const yearOf = key => Number(key.slice(0,4));
   const string = max => value => typeof value === 'string' && Array.from(value).length <= max;
   const number = Number.isFinite;
   const optional = check => Object.assign(value => value === undefined || check(value), {optional:true});
@@ -71,9 +71,6 @@
     keys.every((key,i) => (i === 0 || index(key) === index(keys[i-1]) + 1) && check(key));
   const annualKeys = (keys, year, now, forecasts = false) => keys[0] === year + '-01' &&
     sequence(keys, 12, key => key.startsWith(year + '-') && (forecasts || key <= now));
-  const monthly = (records, size, schema, now) => list(records, size, value => row(value,{month:isMonth,...schema}), 1) &&
-    sequence(records.map(item => item.month), size, key => key <= now) && fresh(latest(records).month, now) &&
-    records.some(item => Object.keys(schema).some(key => number(item[key])));
   const points = (value, keys, schema) => list(value,keys.length,item => row(item,schema),keys.length);
   const rankItem = value => row(value,{label:value => typeof value === 'string',amount:number}) && !!value.label.trim();
   const bridgeSteps = [
@@ -88,12 +85,10 @@
     ['cumulativeFinal','累計収支 最終'], ['expenseDown','支出 最終（下向き）'], ['incomeUp','収入 最終（上向き）']
   ];
   const plSchema = Object.fromEntries(plMetrics.map(([key]) => [key,maybe]));
-  const comparison = {actual:maybe,prior:maybe,change:maybe};
   const closedIn = (month,year,now) => isMonth(month) && month.startsWith(year + '-') && month <= now;
   const distinct = values => new Set(values).size === values.length;
   // The view envelope already bounds bytes. These limits leave room for the full
   // history since 2020 and for categories added to the aggregated source sheets.
-  const historyLimit = 600;
   const categoryLimit = 240;
 
   const cashFields = {operating:maybe,investing:maybe,financing:maybe,net:maybe,
@@ -125,13 +120,32 @@
     groups.every(group => row(group,{period:check,rows:vendorRows})) &&
     (!groups.length || ordered(groups.map(group => group.period),check));
 
+  const count = value => Number.isSafeInteger(value) && value >= 0;
+  const walletBudgetStates = new Map([
+    ['unset','予算未設定'],['stale','予算未更新（今月分なし）'],
+    ['error','予算を取得できません'],['not_published','予算を取得できません'],['unavailable','予算を取得できません']
+  ]);
+  function walletBudget(value) {
+    const fields = {month:nullable(isMonth),budget:nullable(nonnegative),used:nullable(number),
+      remaining:nullable(number),over:nullable(value => typeof value === 'boolean'),ratio:nullable(number),
+      sources:value => row(value,{calendar:count,default:count,none:count}),
+      computedAt:nullable(value => detailText(value) && Number.isFinite(Date.parse(value)))};
+    if (value?.state === 'ok') {
+      return row(value,{...fields,state:state => state === 'ok'}) && isMonth(value.month) &&
+        value.budget > 0 && number(value.used) && number(value.remaining) &&
+        typeof value.over === 'boolean' && number(value.ratio);
+    }
+    return row(value,{state:state => walletBudgetStates.has(state),
+      ...Object.fromEntries(Object.entries(fields).map(([key,check]) => [key,optional(nullable(check))]))});
+  }
+
   const validators = {
     finance_dashboard(data, now) {
       const rank = item => row(item,{label:string(200),amount:maybe}) && !!item.label.trim();
       return annual(data.year,now) && closedIn(data.closedMonth,data.year,now) &&
         row(data.outlook,{expense:maybe,income:maybe,balance:maybe}) &&
         [data.expenseRank,data.incomeRank].every(items => items === undefined || list(items,categoryLimit,rank)) &&
-        (data.wallet == null || row(data.wallet,{balance:nullable(number),asOf:nullable(isoInstant)}) &&
+        (data.wallet == null || row(data.wallet,{balance:nullable(number),asOf:nullable(isoInstant),budget:optional(walletBudget)}) &&
           (data.wallet.balance === null) === (data.wallet.asOf === null)) &&
         (data.cardBudget == null || row(data.cardBudget,{month:optional(isMonth),monthlyBudget:nullable(nonnegative),
           spent:nullable(nonnegative),rate:nullable(nonnegative),daysLeft:nullable(value => Number.isInteger(value) && value >= 1 && value <= 31)})) &&
@@ -162,30 +176,24 @@
           summary:optional(report => row(report,pickupSummary)),changes:changes => row(changes,pickupAmounts)})) &&
         sourceMonths(data.periods.map(value => value.month),now) && latest(data.periods).month === data.month);
     },
-    finance_trend_total(data, now) {
-      return monthly(data.months,historyLimit,{expense:maybe,income:maybe,outflow:maybe,net:maybe,average:maybe},now);
-    },
-    finance_trend_category(data, now) {
-      return sequence(data.months,historyLimit,key => key <= now) && fresh(latest(data.months),now) &&
-        list(data.series,categoryLimit,item =>
-          row(item,{category:string(200),points:value => points(value,data.months,{amount:maybe})}) &&
-          !!item.category.trim(),1) && distinct(data.series.map(item => item.category));
-    },
-    finance_trend_yoy(data, now) {
-      return annual(data.year,now) && closedIn(data.closedMonth,data.year,now) &&
-        list(data.months,12,isMonth,12) && annualKeys(data.months,data.year,now,true) &&
-        list(data.series,categoryLimit,item => row(item,{category:string(80),
-          total:value => row(value,comparison),points:value => points(value,data.months,comparison)}) &&
-          item.points.every((point,i) => data.months[i] <= data.closedMonth ||
-            (point.actual == null && point.change == null)),1);
-    },
     finance_utility(data, now) {
       return Array.isArray(data.months) && sourceMonths(data.months,now) && fresh(latest(data.months),now) &&
         Array.isArray(data.series) && data.series.length > 0 && data.series.every(item =>
           row(item,{category:string(40),unit:value => ['', 'kWh','m³'].includes(value),
             points:value => points(value,data.months,{amount:maybe,used:maybe,unitPrice:maybe})})) &&
+        distinct(data.series.map(item => item.category)) &&
         (data.bills === undefined || Array.isArray(data.bills) && data.bills.every(item =>
-          row(item,utilityBills) && data.months.includes(item.month) && item.date.startsWith(item.month)) && data.months.every(month => data.bills.some(item => item.month === month)));
+          row(item,utilityBills) && data.months.includes(item.month) && item.date.startsWith(item.month)));
+    },
+    finance_tuition({through,firstMonth,persons,others,refunds,skipped}, now) {
+      const amounts = months => Boolean(months && typeof months === 'object' && !Array.isArray(months) &&
+        Object.entries(months).every(([key,value]) => isMonth(key) && firstMonth !== null &&
+          key >= firstMonth && key <= through && number(value)));
+      return isMonth(through) && through <= now && (firstMonth === null || isMonth(firstMonth) && firstMonth <= through) &&
+        Array.isArray(persons) && persons.every(item => row(item,{person:value => detailText(value) && !!value.trim(),months:amounts})) &&
+        distinct(persons.map(item => item.person)) &&
+        Array.isArray(others) && others.every(item => row(item,{category:detailText,months:amounts})) &&
+        amounts(refunds) && count(skipped);
     },
     finance_vendor_rank(data, now) {
       return isMonth(data.month) && data.month <= now && string(32)(data.window) &&
@@ -208,10 +216,8 @@
       ...['expenseRank','incomeRank','wallet','cardBudget','recentCardUses'].map(optional => ({optional}))],
     finance_cashflow:['months','bridgeMonth','steps',{optional:'history'}],
     finance_pickup:['month','items',{optional:'periods'}],
-    finance_trend_total:['months'],
-    finance_trend_category:['months','series'],
-    finance_trend_yoy:['year','closedMonth','months','series'],
     finance_utility:['months','series',{optional:'bills'}],
+    finance_tuition:['through','firstMonth','persons','others','refunds','skipped'],
     finance_vendor_rank:['month','window','current','overall',{optional:'rankings'}],
     finance_spend_rank:['year','month','items']
   };
@@ -222,10 +228,6 @@
   }
 
   let plots = [];
-  let layoutPages;
-  let stopPaging;
-  let resumePaging;
-  const pagingState = {index:0, changedAt:null, pausedUntil:0};
   function panel(title, child) {
     return h('section',{class:'finance-panel'},h('h2',{},title),child);
   }
@@ -244,7 +246,7 @@
     const items = legendItems || [...(options.bars || []), ...(options.lines || []).map(line => ({...line,line:true}))];
     const section = panel(title,[showLegend && items.length ? legend(items) : null,
       note ? h('p',{class:'finance-source-note'},note) : null,host]);
-    section.setAttribute('class','finance-panel finance-graph' + (options.overview ? ' finance-history-overview' : ''));
+    section.setAttribute('class','finance-panel finance-graph');
     return section;
   }
   function split(left,right) {
@@ -388,10 +390,11 @@
   const showText = value => value || '—';
   const scroll = (child,label) => h('div',{class:'finance-detail-scroll',tabindex:'0','aria-label':label},child);
 
-  function choiceControl(label, entries, draw) {
+  function choiceControl(label, entries, draw, initial = entries[0][0]) {
     const select = h('select',{'aria-label':label},entries.map(([value,name]) => h('option',{value},name)));
     const display = h('div',{class:'finance-choice-content'});
-    let selected = entries[0][0];
+    let selected = initial;
+    select.value = initial;
     const refresh = () => {
       if (display.querySelector('.finance-plot')) plots = [];
       display.replaceChildren(...[].concat(draw(selected)));
@@ -421,9 +424,10 @@
       h('div',{},h('dt',{},label),h('dd',{},value))));
   }
   const monthKey = ordinal => Math.floor((ordinal-1)/12) + '-' + String((ordinal-1)%12+1).padStart(2,'0');
-  function timeline(keys) {
-    const start = index(keys[0]);
-    return Array.from({length:index(latest(keys))-start+1},(_,i) => monthKey(start+i));
+  const periodMonths = (year, start) => Array.from({length:12},(_,i) => monthKey(year * 12 + start + i));
+  function sumAvailable(values) {
+    const present = values.filter(number);
+    return present.length ? present.reduce((sum,value) => sum + value,0) : null;
   }
   function byMonth(records,keys) {
     const lookup = new Map(records.map(item => [item.month,item]));
@@ -458,139 +462,6 @@
     return table(headings,values.map(([label,...amounts]) => [label,...amounts.map(compactAmount)]),
       headings.map((_,i) => i).slice(1));
   }
-  function historyAxis(keys) {
-    return {short:keys.map((key,i) => i === keys.length - 1 ? key.replace('-','/') :
-      (i === 0 || key.endsWith('-01')) && i < keys.length - 5 ? key.slice(0,4) : ''), allLabels:true};
-  }
-  function recentAxis(keys) {
-    return {short:keys.map(shortMonth),allLabels:false};
-  }
-  function peakIndex(values) {
-    return values.reduce((peak,value,i) => number(value) && (peak < 0 || value > values[peak]) ? i : peak,-1);
-  }
-  function sumAvailable(values) {
-    const amounts = values.filter(number);
-    return amounts.length ? amounts.reduce((total,value) => total + value,0) : null;
-  }
-  function expenseStacks(groups, keys) {
-    const expenses = groups.filter(item => item.category !== '収入');
-    const ordered = expenses.map(item => ({item,total:sumAvailable(item.points.slice(-recentMonths).map(point => point.amount))}))
-      .sort((a,b) => (b.total ?? -Infinity) - (a.total ?? -Infinity));
-    const rest = ordered.slice(leadingCategories).map(({item}) => item);
-    const leading = ordered.slice(0,leadingCategories).map(({item},i) => series(item.points,'amount',
-      rest.length && item.category === 'その他' ? 'その他（元分類）' : item.category,categoryColors[i]));
-    if (rest.length) leading.push({label:'その他',color:'#667288',
-      values:keys.map((_,i) => sumAvailable(rest.map(item => item.points[i].amount)))});
-    return {bars:leading,rest};
-  }
-  function categoryTables(months, groups) {
-    const years = [...new Set(months.map(month => month.slice(0,4)))].reverse();
-    return years.map(year => {
-      const selected = months.map((month,i) => ({month,i})).filter(entry => entry.month.startsWith(year + '-'));
-      return panel(year + '年',moneyTable(['大分類',...selected.map(({month}) => monthNumber(month))],
-        groups.map(item => [item.category,...selected.map(({i}) => item.points[i].amount)])));
-    });
-  }
-
-  function yoySections(groups) {
-    const sections = new Map();
-    for (const item of groups) {
-      // The annual DRILL projection joins the parent and child with this separator.
-      const boundary = item.category.indexOf(' / ');
-      const parent = boundary < 0 ? '大分類の記載なし' : item.category.slice(0,boundary);
-      const name = boundary < 0 ? item.category : item.category.slice(boundary + 3);
-      if (!sections.has(parent)) sections.set(parent,[]);
-      sections.get(parent).push({...item,name});
-    }
-    return [...sections].map(([parent,items]) => ({parent,items}));
-  }
-
-  function packSections(sections, capacity) {
-    const pages = [];
-    const headingRows = 2.2;
-    for (const {parent,items} of sections) {
-      let firstPage = 0;
-      for (let start = 0; start < items.length;) {
-        const count = Math.min(items.length - start,Math.floor(capacity - headingRows));
-        const cost = count + headingRows;
-        let pageIndex = pages.findIndex((page,i) => i >= firstPage && page.remaining >= cost);
-        if (pageIndex < 0) {
-          pageIndex = pages.length;
-          pages.push({sections:[],remaining:capacity});
-        }
-        const page = pages[pageIndex];
-        page.sections.push({parent,items:items.slice(start,start + count)});
-        page.remaining -= cost;
-        firstPage = pageIndex + 1;
-        start += count;
-      }
-    }
-    return pages.map(page => page.sections);
-  }
-
-  function rotatingSections(capacity, buildPage, draw) {
-    const position = h('span',{class:'finance-page-counter'});
-    const display = h('div',{class:'finance-page-body'});
-    const region = h('section',{class:'finance-rotation',style:'--finance-yoy-row-height:' + yoyRowHeightEm + 'em'},display);
-    let pages;
-    let rows;
-    let timer;
-    const schedule = () => {
-      window.clearTimeout(timer);
-      if (pages.length < 2) return;
-      const nextAt = Math.max(pagingState.changedAt + pageIntervalMs,pagingState.pausedUntil);
-      timer = window.setTimeout(() => {
-        timer = undefined;
-        if (board.hidden) return;
-        if (display.querySelector('details[open]')) {
-          pagingState.changedAt = Date.now();
-          schedule();
-          return;
-        }
-        pagingState.index = (pagingState.index + 1) % pages.length;
-        pagingState.changedAt = Date.now();
-        show();
-      },Math.max(0,nextAt - Date.now()));
-    };
-    const show = () => {
-      display.replaceChildren(...[].concat(draw(pages[pagingState.index])));
-      position.textContent = (pagingState.index + 1) + ' / ' + pages.length;
-      position.hidden = pages.length < 2;
-      schedule();
-    };
-    region.onpointerdown = () => {
-      pagingState.pausedUntil = Date.now() + touchPauseMs;
-      schedule();
-    };
-    layoutPages = () => {
-      const next = capacity(display);
-      if (rows === next) return;
-      rows = next;
-      pages = buildPage(rows);
-      pagingState.index = Math.min(pagingState.index,pages.length - 1);
-      if (pagingState.changedAt === null) pagingState.changedAt = Date.now();
-      show();
-    };
-    resumePaging = () => {
-      if (timer !== undefined) return;
-      pagingState.changedAt = Date.now();
-      schedule();
-    };
-    stopPaging = () => window.clearTimeout(timer);
-    return {region,position};
-  }
-
-  function yoyTable(parent, items, year, months) {
-    const rows = items.map(({name,points,total}) => {
-      const actual = series(points,'actual',String(year),blue);
-      const prior = series(points,'prior',String(year - 1),muted,{dash:'5 4'});
-      const spark = SignageChart.financeSparkline(name,months,actual,prior,amount);
-      return [name,spark,compactAmount(total.actual),compactAmount(total.prior),
-        {value:delta(total.change,compactAmount),className:missing(total.change) || spendSign(total.change)}];
-    });
-    return panel(parent,table(['中分類','1〜12月',year + '年 計',(year - 1) + '年 計','前年差'],rows,[2,3,4]));
-  }
-
   function forecastValues(actual, forecast) {
     // Start each forecast segment at the adjacent actual point only when both exist.
     return forecast.map((value,i) => number(value) ? value :
@@ -642,7 +513,27 @@
     ];
   }
 
-  function dashboardLedger(wallet, budget, recent) {
+  function walletBudgetIndicator(budget, now) {
+    const state = budget?.state === 'ok' && budget.month !== now ? 'stale' : budget?.state;
+    const ok = state === 'ok';
+    const status = ok ? budget.over ? '予算超過' : '集計済み' :
+      walletBudgetStates.get(state) || walletBudgetStates.get('unavailable');
+    const progress = ok ? decimal.format(budget.ratio * 100) + '%' : '';
+    return h('div',{class:'finance-wallet-budget'},
+      h('div',{class:'finance-dashboard-budget-heading'},
+        h('strong',{},'おさいふ予算'),
+        h('span',{class:ok && budget.over ? 'sv-negative' : 'finance-dashboard-meta'},status)),
+      ok ? h('div',{class:'finance-wallet-budget-track',role:'img','aria-label':'おさいふ予算の消化率 ' + progress},
+        h('div',{class:budget.over ? 'is-over' : '',style:'width:' + Math.max(0,Math.min(budget.ratio * 100,100)) + '%'})) : null,
+      ok ? h('div',{class:'finance-dashboard-budget-totals'},
+        h('span',{},'予算 ' + amount(budget.budget)),
+        h('span',{},'使用 ' + amount(budget.used)),
+        h('strong',{class:budget.over ? 'sv-negative' : ''},
+          budget.over ? '超過 ¥' + whole.format(Math.abs(budget.remaining)) : '残り ' + amount(budget.remaining))) : null,
+      ok && budget.sources.default > 0 ? h('small',{class:'finance-dashboard-meta'},'既定の週予算を含む') : null);
+  }
+
+  function dashboardLedger(wallet, budget, recent, now) {
     const availableAmount = value => number(value) ? amount(value) : '未取得';
     const date = value => dashboardDate.format(new Date(value));
     const rate = budget?.rate;
@@ -653,9 +544,10 @@
     return h('aside',{class:'finance-dashboard-ledger'},
       panel('家族のおさいふ',[
         h('div',{class:'finance-dashboard-value ' + missing(wallet?.balance)},availableAmount(wallet?.balance)),
-        h('p',{class:'finance-dashboard-meta'},wallet?.asOf ? '残高基準 ' + date(wallet.asOf) : '残高基準 未取得')
+        h('p',{class:'finance-dashboard-meta'},wallet?.asOf ? '残高基準 ' + date(wallet.asOf) : '残高基準 未取得'),
+        walletBudgetIndicator(wallet?.budget,now)
       ]),
-      panel('カード利用料の予算達成度',[
+      panel('カード予算',[
         h('div',{class:'finance-dashboard-budget-heading'},
           h('div',{class:'finance-dashboard-value ' + (rate > 1 ? 'sv-negative' : missing(rate))},progress),
           h('span',{class:'finance-dashboard-meta'},number(budget?.daysLeft)
@@ -680,20 +572,6 @@
         h('p',{class:'finance-dashboard-meta'},recent ? '利用記録なし' : '未取得')));
   }
 
-  function fitPopio() {
-    const brief = popio?.parentElement;
-    if (!brief) return;
-    const area = popio.getBoundingClientRect();
-    const label = popioLabel.hidden ? null : popioLabel.getBoundingClientRect();
-    const fits = popioReady && typeof SignageView.textRects === 'function' && area.width > 0 && area.height > 0 &&
-      (!label || label.left >= brief.getBoundingClientRect().left) &&
-      Array.from(brief.children).filter(element => element !== popio).every(element =>
-        SignageView.textRects(element).every(text => text.right + popioTextGapPx <= area.left &&
-          (!label || text.bottom <= label.top || text.top >= label.bottom ||
-            text.right + popioTextGapPx <= label.left)));
-    popio.classList.toggle('is-visible', fits);
-  }
-
   function dashboardPopio(rate, riskEmoji) {
     const [label, color] = (rate > 1 ? ['予算オーバー','sv-negative']
       : rate >= .8 ? ['予算に注意','sv-caution']
@@ -703,12 +581,10 @@
       const image = h('img',{class:'is-entering',alt:'ぽぴお'});
       popio = h('span',{class:'finance-dashboard-popio'},popioLabel,image);
       image.addEventListener('load', () => {
-        popioReady = true;
-        fitPopio();
+        popio.classList.toggle('is-visible',true);
       });
       image.addEventListener('error', () => {
-        popioReady = false;
-        fitPopio();
+        popio.classList.toggle('is-visible',false);
         popio = null; // recreate (and retry the image) on the next refresh
       });
       image.addEventListener('animationend', () => image.classList.remove('is-entering'));
@@ -721,13 +597,12 @@
   }
 
   let cashflowRange;
-  function readCashflowRange() {
-    try { return JSON.parse(window.localStorage.getItem(cashflowRangeKey)); }
+  function readSelection(key) {
+    try { return JSON.parse(window.localStorage.getItem(key)); }
     catch (_) { return null; }
   }
-  function saveCashflowRange(range) {
-    cashflowRange = range;
-    try { window.localStorage.setItem(cashflowRangeKey,JSON.stringify(range)); }
+  function saveSelection(key,value) {
+    try { window.localStorage.setItem(key,JSON.stringify(value)); }
     catch (_) { /* The current selection still works without storage. */ }
   }
 
@@ -857,7 +732,7 @@
     const available = new Set(keys);
     const valid = range => range?.mode === 'all' || range?.mode === 'year' && years.includes(range.year) ||
       range?.mode === 'range' && available.has(range.from) && available.has(range.to) && range.from <= range.to;
-    if (cashflowRange === undefined) cashflowRange = readCashflowRange();
+    if (cashflowRange === undefined) cashflowRange = readSelection(cashflowRangeKey);
     // Keep only the fields of each mode so the bar always shows the restored choice.
     const canonical = value => value.mode === 'all' ? {mode:'all'} : value.mode === 'year' ?
       {mode:'year',year:value.year} : {mode:'range',from:value.from,to:value.to};
@@ -887,16 +762,142 @@
     const bar = cashflowRangeBar(years,keys,() => ({range,...bounds()}),next => {
       if (!valid(next)) return;
       range = canonical(next);
-      saveCashflowRange(range);
+      cashflowRange = range;
+      saveSelection(cashflowRangeKey,range);
       bar.sync();
       display.refresh();
     });
     return [bar.element,display.element];
   }
 
+  function yearPicker(label, change) {
+    const select = h('select',{'aria-label':'対象年'});
+    select.onchange = () => change(Number(select.value));
+    return {
+      element:h('label',{class:'finance-choice-label'},h('span',{},'対象年'),select),
+      sync(values, year) {
+        select.replaceChildren(...values.map(value => h('option',{value:String(value)},label(value))));
+        select.value = String(year);
+      }
+    };
+  }
+
+  function monthlyComparison(labels, through) {
+    return {...yens,labels,short:labels.map(monthNumber),allLabels:true,tight:true,compact:true,
+      gapSlots:labels.flatMap((month,i) => !through || month > through ? [i] : []),
+      gapLabel:'未取得',gapTitle:'未取得'};
+  }
+
+  const utilityAccent = '#236aa0';
+  const utilityPrior = '#aac6dc';
+  let utilityYear;
+  function utilityCharts(months, groups, through, year) {
+    const labels = periodMonths(year,1);
+    const prior = periodMonths(year-1,1);
+    const monthIndex = new Map(months.map((key,i) => [key,i]));
+    return [
+      h('div',{class:'finance-subhead finance-comparison-key'},
+        legend([{label:year + '年',color:utilityAccent},{label:(year-1) + '年',color:utilityPrior}]),
+        h('span',{class:'finance-source-note'},'棒なしは請求なし／網掛けは当年の未取得')),
+      h('div',{class:'finance-grid finance-utility-grid'},utilityCategories.map(category => {
+        const points = groups.find(item => item.category === category)?.points;
+        const values = keys => keys.map(key => points?.[monthIndex.get(key)]?.amount ?? null);
+        // A series with no record in either year is unrecorded, not "no bill": say when it was last recorded.
+        const recorded = months.filter((key,i) => points?.[i]?.amount != null);
+        const last = recorded[recorded.length - 1];
+        const shown = [...values(labels),...values(prior)].some(value => value != null);
+        const title = shown ? category : category + (last
+          ? '（' + yearOf(last) + '年' + monthNumber(last) + '以降の記録なし）' : '（記録なし）');
+        return graph(title,{...monthlyComparison(labels,through),axisSize:14,
+          bars:[{label:year + '年',color:utilityAccent,values:values(labels)},
+            {label:(year-1) + '年',color:utilityPrior,values:values(prior),labels:prior}]},{showLegend:false});
+      }))
+    ];
+  }
+
+  const tuitionPeriodYear = (key,mode) => yearOf(key) - (mode === 'fiscal' && Number(key.slice(5)) < 4 ? 1 : 0);
+  let tuitionRange;
+  function renderTuition({through,firstMonth,persons,others,refunds}) {
+    const modes = [['fiscal','年度'],['calendar','暦年']];
+    const years = mode => {
+      const end = tuitionPeriodYear(through,mode);
+      const start = tuitionPeriodYear(firstMonth || through,mode);
+      return Array.from({length:end-start+1},(_,i) => end-i);
+    };
+    if (tuitionRange === undefined) tuitionRange = readSelection(tuitionRangeKey);
+    let mode = tuitionRange?.mode === 'calendar' ? 'calendar' : 'fiscal';
+    let year = years(mode).includes(tuitionRange?.year) ? tuitionRange.year : years(mode)[0];
+    const yearLabel = value => value + (mode === 'fiscal' ? '年度' : '年');
+    const content = h('div',{class:'finance-tuition-grid'});
+    const picker = yearPicker(yearLabel, next => select(mode,next));
+    const buttons = modes.map(([key,label]) => {
+      const button = h('button',{type:'button'},label);
+      button.onclick = () => {
+        if (mode !== key) select(key,year === years(mode)[0] || !years(key).includes(year) ? years(key)[0] : year);
+      };
+      return button;
+    });
+    function select(nextMode,nextYear) {
+      if (!years(nextMode).includes(nextYear)) return;
+      mode = nextMode;
+      year = nextYear;
+      tuitionRange = {mode,year};
+      saveSelection(tuitionRangeKey,tuitionRange);
+      sync();
+    }
+    function sync() {
+      picker.sync(years(mode),year);
+      buttons.forEach((button,i) => button.setAttribute('aria-pressed',modes[i][0] === mode));
+      const start = mode === 'fiscal' ? 4 : 1;
+      const labels = periodMonths(year,start);
+      const prior = periodMonths(year-1,start);
+      const observed = labels.filter(key => key <= through);
+      const sum = (months,keys) => keys.reduce((total,key) => total + (months[key] ?? 0),0);
+      const totals = persons.map(({months}) => sum(months,observed));
+      // Compare like with like: the same months of the previous period while this period is still in progress.
+      const priorSame = prior.slice(0,observed.length);
+      const priorName = observed.length < labels.length ? '前年同期' : '前期';
+      const priorTotals = persons.map(({months}) => sum(months,priorSame));
+      const total = values => values.reduce((a,b) => a+b,0);
+      const currentTotal = total(totals);
+      const showShare = value => currentTotal !== 0 ? decimal.format(value / currentTotal * 100) + '%' : '—';
+      const card = (label,value,previous,color,share) => h('section',
+        {class:'finance-tuition-card',style:'--tuition-color:' + color},
+        h('div',{},h('h2',{},label),h('strong',{},amount(value))),
+        h('div',{class:'finance-source-note'},h('span',{},priorName + ' ' + amount(previous)),
+          h('span',{},'差 ' + delta(value-previous,amount)),share ? h('span',{},'構成比 ' + share) : null));
+      const bars = persons.map(({person,months},i) => ({
+        label:person,color:categoryColors[i % categoryColors.length],
+        values:labels.map(key => key <= through ? months[key] ?? 0 : null)
+      }));
+      const priorLabel = yearLabel(year-1) + ' 合計';
+      plots = [];
+      content.replaceChildren(
+        h('div',{class:'finance-tuition-cards'},persons.map(({person},i) =>
+          card(person,totals[i],priorTotals[i],bars[i].color,showShare(totals[i]))),
+          card(persons.length + '人合計',currentTotal,total(priorTotals),ink)),
+        h('div',{class:'finance-tuition-chart'},
+          graph(yearLabel(year) + 'の月別学費',{...monthlyComparison(labels,through),axisSize:15,stacked:true,bars,
+            monthNotes:labels.map((key,i) => key <= through && bars.every(bar => bar.values[i] === 0)
+              ? '支払いなし' : ''),
+            lines:[{label:priorLabel,color:muted,dash:'5 4',labels:prior,
+              values:prior.map(key => total(persons.map(({months}) => months[key] ?? 0)))}]
+          },{note:'– は支払いなし · 網掛けは未取得'}),
+          h('div',{class:'finance-tuition-reference finance-source-note'},
+            h('span',{},'学費以外の教育費（共通・未分類） ',h('strong',{},amount(total(others.map(({months}) => sum(months,observed)))))),
+            h('span',{},'教育費還付 ',h('strong',{},amount(sum(refunds,observed)))))));
+      plots.forEach(draw => draw());
+    }
+    sync();
+    return [h('div',{class:'finance-cf-range finance-comparison-range'},
+      h('div',{class:'finance-cf-presets',role:'group','aria-label':'集計区分'},buttons),picker.element,
+      h('span',{class:'finance-source-note'},'取得済み ' + period(through) + 'まで')),content];
+  }
+
   const renderers = {
     finance_dashboard({brief,year,closedMonth,outlook,months,wallet,cardBudget,recentCardUses},meta) {
-      const budget = cardBudget?.month === monthAt(meta.now || new Date()) ? cardBudget : null;
+      const now = monthAt(meta.now || new Date());
+      const budget = cardBudget?.month === now ? cardBudget : null;
       return [
         h('section',{class:'finance-dashboard-top'},
           h('div',{class:'finance-dashboard-brief'},h('h2',{},period(brief.month) + 'の家計'),
@@ -905,15 +906,15 @@
             h('p',{class:'finance-comment'},brief.comment || '—'),
             h('div',{class:'finance-dashboard-brief-totals'},
               h('span',{},'収入 ' + amount(brief.income)),h('span',{},'支出 ' + amount(brief.expense)),
-              h('span',{},'収支 ' + amount(brief.balance))),
-            dashboardPopio(budget?.rate,brief.risk)),
+              h('span',{},'収支 ' + amount(brief.balance)))),
           h('div',{class:'finance-dashboard-outlook'},h('h2',{},year + '年 年間着地見込み'),
             h('div',{class:'sv-kpis finance-kpis'},
               kpi('支出',amount(outlook.expense)),kpi('収入',amount(outlook.income)),
-              kpi('収支',amount(outlook.balance),sign(outlook.balance))))),
+              kpi('収支',amount(outlook.balance),sign(outlook.balance)))),
+          dashboardPopio(budget?.rate,brief.risk)),
         h('div',{class:'finance-dashboard-grid'},
           h('section',{class:'finance-dashboard-charts'},dashboardCharts(months,closedMonth)),
-          dashboardLedger(wallet,budget,recentCardUses)),
+          dashboardLedger(wallet,budget,recentCardUses,now)),
         details('月別明細 · 実績・見込み・最終・前年比較（円）',
           moneyTable(['指標',...months.map(item => monthNumber(item.month))],
             plMetrics.map(([key,label]) => [label,...months.map(item => item[key])])))
@@ -944,88 +945,37 @@
       };
       return periods ? monthChoices('対象月',periods,breakdown) : panel(period(month),breakdown({items}));
     },
-    finance_trend_total({months}) {
-      const keys = months.map(item => item.month);
-      const last = latest(months);
-      const recent = months.slice(-recentMonths);
-      const recentKeys = keys.slice(-recentMonths);
-      const peak = peakIndex(months.map(item => item.expense));
-      return [
-        h('div',{class:'sv-kpis finance-kpis finance-two-kpis'},
-          kpi(period(last.month) + ' 支出',amount(last.expense),missing(last.expense)),
-          kpi('12か月移動平均',amount(last.average),missing(last.average))),
-        graph('月別の支出 · ' + span(recentKeys),{...yens,labels:recentKeys,...recentAxis(recentKeys),tight:true,
-          bars:[series(recent,'expense','支出',negative)],lines:[series(recent,'average','12か月移動平均',blue)]}),
-        graph('全期間 · ' + span(keys),{...yens,labels:keys,...historyAxis(keys),axisSize:15,compact:true,tight:true,
-          overview:true,bars:[series(months,'expense','支出',negative)],
-          lines:[series(months,'average','12か月移動平均',blue)],
-          highlight:peak < 0 ? null : {index:peak,value:months[peak].expense,text:period(keys[peak]) + '  ' + amount(months[peak].expense)}
-        },{showLegend:false}),
-        details('月別明細（円）',moneyTable(['月','支出','12か月移動平均','入金（IN）','出金（OUT）','差引（Net）'],
-          months.map(item => [period(item.month),item.expense,item.average,item.income,item.outflow,item.net])))
-      ];
-    },
-    finance_trend_category({months,series:groups}) {
-      const {bars,rest} = expenseStacks(groups,months);
-      const recent = months.slice(-recentMonths);
-      const totals = months.map((_,i) => sumAvailable(bars.map(bar => bar.values[i])));
-      const peak = peakIndex(totals);
-      return [
-        graph('大分類別支出 · ' + span(recent),{...yens,labels:recent,...recentAxis(recent),tight:true,
-          stacked:true,bars:bars.map(bar => ({...bar,values:bar.values.slice(-recentMonths)}))}),
-        rest.length ? h('p',{class:'finance-other-categories'},'その他の内訳　' + rest
-          .map(item => item.category === 'その他' ? 'その他（元分類）' : item.category).join('、')) : null,
-        graph('全期間 · ' + span(months),{...yens,labels:months,...historyAxis(months),axisSize:15,compact:true,tight:true,
-          overview:true,stacked:true,bars,highlight:peak < 0 ? null :
-            {index:peak,value:sumAvailable(bars.map(bar => bar.values[peak]).filter(value => value >= 0)),
-              text:period(months[peak]) + '  ' + amount(totals[peak])}
-        },{showLegend:false}),
-        details('大分類別の月別明細（円）',categoryTables(months,groups))
-      ];
-    },
-    finance_trend_yoy({year,closedMonth,months,series:groups}) {
-      const sections = yoySections(groups);
-      const capacity = display => {
-        const rowHeight = yoyRowHeightEm * parseFloat(window.getComputedStyle(display).fontSize);
-        return Math.max(4,Math.floor((display.clientHeight - 52) / rowHeight));
-      };
-      const {region,position} = rotatingSections(capacity,rows => packSections(sections,rows),page => [
-        ...page.map(({parent,items}) => yoyTable(parent,items,year,months)),
-        details('月別明細（円）',page.map(({parent,items}) => panel(parent,moneyTable(
-          ['中分類・指標',...months.map(monthNumber)],items.flatMap(({name,points}) => [
-            [name + ' · ' + year + '年',...points.map(point => point.actual)],
-            [name + ' · ' + (year - 1) + '年',...points.map(point => point.prior)],
-            [name + ' · 前年差',...points.map(point => point.change)]
-          ])))))
-      ]);
-      return [
-        h('div',{class:'finance-subhead'},h('h2',{},'中分類別支出 ' + groups.length + '分類 · ' + year + '年は' + monthNumber(closedMonth) + 'まで'),
-          legend([{label:year + '年',color:blue,line:true},{label:(year-1) + '年',color:muted,dash:true}]),
-          h('div',{class:'finance-yoy-meta'},h('span',{},'金額 円'),position)),
-        region
-      ];
-    },
     finance_utility({months,series:groups,bills}) {
-      const keys = timeline(months);
-      const trend = () => [
-        h('div',{class:'finance-subhead'},h('h2',{},'請求月別 · ' + span(months)),
-          legend([{label:'金額（左軸）',color:blue},{label:'使用量（右軸）',color:positive,line:true}])),
-        h('div',{class:'finance-grid finance-utility-grid',style:'--utility-count:' + Math.min(3,groups.length)},groups.map(item => {
-          const points = byMonth(item.points.map((point,i) => ({month:months[i],...point})),keys);
-          return graph(item.category,{...yens,labels:keys,short:keys.map(shortMonth),compact:true,
-            bars:[series(points,'amount','金額',blue)],
-            lines:[series(points,'used','使用量',positive,{secondary:true,format:value => measurement(value,item.unit)})],
-            rightUnit:item.unit || '使用量'}, {showLegend:false});
-        })),
-        panel(period(latest(months)) + 'の請求',table(['種別','金額','使用量','単価'],groups.map(({category,unit,points}) => {
-          const point = latest(points);
-          return [category,amount(point.amount),measurement(point.used,unit),measurement(point.unitPrice,unit ? '円/' + unit : '円')];
-        }),[1,2,3]))
-      ];
-      if (!bills) return trend();
-      const records = months.map(month => ({month,bills:bills.filter(bill => bill.month === month)}));
-      return chooser('表示',[['trend','請求月別グラフ'],['bills','請求明細']],view => view === 'trend' ? trend() :
-        monthChoices('請求月',records,({bills}) => chooser('請求',bills.map((item,i) =>
+      const dataMonths = months.filter((_,i) => groups.some(item => number(item.points[i].amount)));
+      const through = latest(dataMonths);
+      const firstYear = yearOf(months[0]);
+      const endYear = yearOf(through || latest(months));
+      const years = Array.from({length:endYear-firstYear+1},(_,i) => endYear-i);
+      if (utilityYear === undefined) utilityYear = readSelection(utilityYearKey);
+      let year = years.includes(utilityYear) ? utilityYear : endYear;
+      const picker = yearPicker(value => value + '年',next => {
+        if (!years.includes(next)) return;
+        utilityYear = year = next;
+        saveSelection(utilityYearKey,year);
+        display.refresh();
+      });
+      picker.sync(years,year);
+      const records = months.map((month,i) => ({month,i,bills:bills?.filter(bill => bill.month === month) || []}));
+      const summary = () => monthChoices('請求月',records,({month,i}) =>
+        panel(period(month) + 'の請求',table(['種別','金額','使用量','単価'],groups.map(({category,unit,points}) => {
+          const {amount:value,used,unitPrice} = points[i];
+          return [category,amount(value),measurement(used,unit),measurement(unitPrice,unit ? '円/' + unit : '円')];
+        }),[1,2,3])));
+      const entries = [['trend','請求月別グラフ'],['table','請求月別一覧']];
+      const billedMonths = records.filter(item => item.bills.length);
+      if (billedMonths.length) entries.push(['bills','請求明細']);
+      const display = choiceControl('表示',entries,view => {
+        if (view === 'trend') return [
+          h('div',{class:'finance-comparison-range finance-utility-range'},picker.element),
+          ...utilityCharts(months,groups,through,year)
+        ];
+        if (view === 'table') return summary();
+        return monthChoices('請求月',billedMonths,({bills}) => chooser('請求',bills.map((item,i) =>
           [String(i),item.category + ' · ' + item.date + ' · ' + amount(item.amount)]),id => {
           const bill = bills[Number(id)];
           const unit = groups.find(item => item.category === bill.category)?.unit || '';
@@ -1040,8 +990,11 @@
             ['検針日',showText(bill.reading)],['次回検針日',showText(bill.nextReading)],
             ['供給会社',showText(bill.provider)],['料金プラン',showText(bill.plan)],['メモ',showText(bill.memo)]
           ]),'請求明細');
-        })));
+        }));
+      });
+      return display.element;
     },
+    finance_tuition:renderTuition,
     finance_vendor_rank({month,window,current,overall,rankings},meta) {
       const compatRows = items => items.map((item,i) => [i+1,item.label,item.amount,null]);
       const stopped = index(month) < index(monthAt(meta.now || new Date())) - 1;
@@ -1087,10 +1040,8 @@
     const content = board.querySelector('.sv-content');
     const redraw = () => {
       if (board.hidden) return;
-      layoutPages?.();
       layoutTablePages(content);
       plots.forEach(draw => draw());
-      if (view === 'finance_dashboard') fitPopio();
     };
     const rotatesTables = ['finance_cashflow','finance_pickup','finance_vendor_rank'].includes(view);
     let shownSnapshot;
@@ -1099,10 +1050,9 @@
         if (event.pointerType === 'touch') scheduleTablePages(touchPauseMs);
       });
     }
-    if (rotatesTables || view === 'finance_trend_yoy') {
+    if (rotatesTables) {
       new window.MutationObserver(() => {
         if (board.hidden) return;
-        resumePaging?.();
         redraw();
       }).observe(board,{attributes:true,attributeFilter:['hidden']});
     }
@@ -1116,8 +1066,6 @@
         const snapshot = rotatesTables ? JSON.stringify([view === 'finance_vendor_rank' ?
           monthAt(meta.now || new Date()) : '',data]) : undefined;
         if (rotatesTables && snapshot === shownSnapshot) return;
-        stopPaging?.();
-        stopPaging = resumePaging = layoutPages = undefined;
         plots = [];
         content.replaceChildren(...[].concat(renderers[view](data,meta)));
         shownSnapshot = snapshot;
