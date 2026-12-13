@@ -15,7 +15,6 @@
     <div class="sv-content home-content" id="content" hidden>
       <section class="home-panel weather-panel" aria-label="天気と実測気温">
         <ul class="weather" id="weather" aria-label="4地点の天気と2地点の実測気温"></ul>
-        <div class="weather-update" id="weather-update"></div>
       </section>
       <section id="schedule" class="home-panel schedule" aria-labelledby="schedule-title">
         <div id="schedule-body" class="schedule-body">
@@ -38,11 +37,13 @@
       <section id="life" class="home-panel life-panel" aria-labelledby="life-title">
         <h2 id="life-title">くらし</h2>
         <dl class="briefs" id="briefs"></dl>
-        <footer class="home-updates">
-          <div id="hub-update"></div>
-          <div>ホーム <span class="sv-status" id="status" role="status">更新待ち</span></div>
-        </footer>
       </section>
+      <footer class="home-updates">
+        <div id="weather-update"></div>
+        <div id="climate-update"></div>
+        <div id="hub-update"></div>
+        <div>ホーム更新 <span class="sv-status" id="status" role="status">待ち</span></div>
+      </footer>
     </div>
   </main>
 </body>

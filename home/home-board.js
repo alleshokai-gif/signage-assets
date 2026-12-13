@@ -10,6 +10,7 @@
   const CHARACTER_INTERVAL_MS = 60_000;
   const TOMORROW_HOUR = 15;
   const PARURU_TEXT_GAP_PX = 12;
+  const PARURU_MIN_HEIGHT_PX = 40;
   const tokyoDay = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit'
   });
@@ -238,26 +239,24 @@
     return [false, 0].includes(schoolDay) ? 'bust_happy' : 'action_tablet';
   }
 
-  function createParuru(board, schedule) {
+  function createParuru(board, life) {
     const {h} = window.SignageView;
     const textRects = typeof window.SignageView.textRects === 'function' ? window.SignageView.textRects : null;
     const motion = h('span', {class: 'schedule-paruru-motion'});
     const frame = h('span', {class: 'schedule-paruru', 'aria-hidden': 'true'}, motion);
-    schedule.appendChild(frame);
+    life.appendChild(frame);
     let pose;
     let loaded = false;
-    let paged = false;
     let updatePose;
 
-    function fit(hasPages = paged) {
-      paged = hasPages;
+    function fit() {
       let fits = false;
-      if (textRects && loaded && !paged && !board.hidden) {
+      if (textRects && loaded && !board.hidden) {
         const area = frame.getBoundingClientRect();
-        const card = schedule.getBoundingClientRect();
-        fits = area.height > 0 && area.width > 0 && area.top >= card.top && area.left >= card.left &&
+        const card = life.getBoundingClientRect();
+        fits = area.height >= PARURU_MIN_HEIGHT_PX && area.width > 0 && area.top >= card.top && area.left >= card.left &&
           area.right <= card.right && area.bottom <= card.bottom &&
-          textRects(schedule).every(text => text.right + PARURU_TEXT_GAP_PX <= area.left ||
+          textRects(life).every(text => text.right + PARURU_TEXT_GAP_PX <= area.left ||
             text.left >= area.right + PARURU_TEXT_GAP_PX || text.bottom + PARURU_TEXT_GAP_PX <= area.top ||
             text.top >= area.bottom + PARURU_TEXT_GAP_PX);
       }
@@ -265,7 +264,10 @@
     }
 
     function select(next) {
-      if (next === pose) return;
+      if (next === pose) {
+        fit();
+        return;
+      }
       pose = next;
       loaded = false;
       fit();
@@ -289,9 +291,10 @@
       image.src = '../assets/characters/paruru/' + next + '.png';
     }
 
+    window.addEventListener('resize', fit);
+    window.document.fonts?.ready.then(fit);
     window.setInterval(() => updatePose?.(new Date()), CHARACTER_INTERVAL_MS);
     return {
-      fit,
       update({date, hub}, meta, hasPlans) {
         updatePose = meta.source === 'fixture' ? undefined : now => {
           select(!board.hidden && !meta.warning && dateKey(now) === date
@@ -302,7 +305,7 @@
     };
   }
 
-  function createRemainingPager(board, body, indicator, onPageChange) {
+  function createRemainingPager(board, body, indicator) {
     let family;
     let schools = [];
     let paging = [];
@@ -319,7 +322,6 @@
       for (const {list, item} of pages[page] || []) list.appendChild(item);
       indicator.hidden = pages.length < 2;
       indicator.textContent = indicator.hidden ? '' : `${page + 1} / ${pages.length}`;
-      onPageChange(pages.length > 1);
     }
 
     function advance() {
@@ -427,6 +429,7 @@
     });
 
     const weatherTimes = new Set();
+    const measuredTimes = [];
     el('weather').replaceChildren(...places.map(([key, label]) => {
       const value = hub[key];
       const body = hasText(value) ? value.trim() : '';
@@ -448,18 +451,25 @@
       return h('li', {'aria-describedby': 'weather-at-' + clock},
         h('div', {class: 'weather-reading'}, h('strong', {}, label), ' ', condition, ' ', temperature),
         h('div', {class: 'weather-reading'}, range, ' ', precipitation));
-    }), ...rooms.map(room => {
+    }), ...rooms.map((room, index) => {
       const reading = climate?.state === 'ok' ? climate.rooms.find(entry => entry.room === room) : undefined;
       const available = Number.isFinite(reading?.tempC);
-      return h('li', {class: available && reading.stale ? 'weather-measured is-stale' : 'weather-measured'},
+      const id = 'measured-at-' + index;
+      const missingReading = () => h('span', {class: 'sv-missing'}, '欠測');
+      measuredTimes.push(h('span', {id}, available
+        ? [h('time', {datetime: reading.at}, tokyoTime.format(new Date(reading.at))),
+          reading.stale && [' ', h('span', {class: 'sv-caution'}, '古い')]]
+        : missingReading()));
+      return h('li', {class: available && reading.stale ? 'weather-measured is-stale' : 'weather-measured',
+        'aria-describedby': id},
         h('div', {class: 'weather-reading'}, h('strong', {}, room), ' ', h('small', {}, '実測')),
-        h('div', {class: 'weather-reading'}, available
-          ? [reading.tempC + '℃', ' ', h('time', {datetime: reading.at}, tokyoTime.format(new Date(reading.at))),
-            reading.stale && [' ', h('small', {}, '古い')]]
-          : h('span', {class: 'sv-missing'}, '欠測')));
+        h('div', {class: 'weather-reading'}, available ? reading.tempC + '℃' : missingReading()));
     }));
-    el('weather-update').replaceChildren(h('span', {}, '取得'), h('div', {class: 'weather-times'},
-      weatherTimes.size ? [...weatherTimes].map(time => h('time', {datetime: time, id: 'weather-at-' + time}, time)) : missing()));
+    el('weather-update').replaceChildren('天気取得 ', ...(weatherTimes.size
+      ? [...weatherTimes].flatMap((time, index) => [
+        ...(index ? [' / '] : []), h('time', {datetime: time, id: 'weather-at-' + time}, time)])
+      : [missing()]));
+    el('climate-update').replaceChildren('室温/外気 測定 ', measuredTimes[0], ' / ', measuredTimes[1]);
 
     const briefs = el('briefs');
     const brief = (label, value) => h('div', {class: 'brief'},
@@ -483,17 +493,17 @@
       brief('家計', wallet),
       brief('ひとこと', short(hub.shimai_message))
     );
-    el('hub-update').replaceChildren('HUB 更新 ',
+    el('hub-update').replaceChildren('HUB更新 ',
       h('time', {datetime: hub.updated_at}, tokyoUpdate.format(new Date(hub.updated_at))), ' · ', short(modeLabel));
 
-    el('status').textContent = meta.statusText;
+    el('status').textContent = !meta.warning && isoStamp(meta.generatedAt)
+      ? tokyoTime.format(new Date(meta.generatedAt)) : meta.statusText;
     el('status').classList.toggle('sv-warning', meta.warning);
     el('content').hidden = false;
     if (!remainingPager) {
       const boardElement = window.document.querySelector('.sv-board');
-      // ぱるる lives in くらし next to ひとこと; the family list pages independently of her.
       paruru = createParuru(boardElement, el('life'));
-      remainingPager = createRemainingPager(boardElement, el('schedule-body'), el('remaining-page'), () => paruru.fit(false));
+      remainingPager = createRemainingPager(boardElement, el('schedule-body'), el('remaining-page'));
     }
     const updateSchedule = now => remainingPager({list: el('family-list'), items: familyItems},
       renderSchools(el('school-days'), data, now));

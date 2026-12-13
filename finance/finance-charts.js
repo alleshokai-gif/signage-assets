@@ -114,7 +114,8 @@
     const {
       title, labels, bars = [], lines = [], steps, stacked = false, unit = '', rightUnit,
       short = labels, narrowLabels, compact = false, format = axisFormat.format, scaleBy = 1, allLabels = false,
-      axisSize, tight = false, maxBarSlot = 116, overview = false, highlight, gapSlots = [], gapLabel
+      axisSize, tight = false, maxBarSlot = 116, overview = false, highlight, gapSlots = [],
+      gapLabel, gapTitle = '欠測', monthNotes = []
     } = options;
     const n = labels.length;
     const width = host.clientWidth;
@@ -156,8 +157,9 @@
       svg(root,'line',{x1:edge,x2:edge+band,y1:bottom,y2:top,stroke:muted,
         'stroke-opacity':0.45,'stroke-dasharray':'4 3'});
       if (gapLabel) {
-        const label = svg(root,'text',{x:x(gap),y:top + fontSize + 2,'text-anchor':'middle',fill:muted},gapLabel);
-        svg(label,'title',{},labels[gap] + ' / 欠測');
+        const label = svg(root,'text',{x:x(gap),y:top + fontSize + 2,'text-anchor':'middle',fill:muted},
+          textWidth(gapLabel) <= band ? gapLabel : '–');
+        svg(label,'title',{},labels[gap] + ' / ' + gapTitle);
       }
     }
     svg(root,'text',{x:left - 7,y:fontSize + 7,'text-anchor':'end'},unit);
@@ -182,15 +184,22 @@
         const rect = svg(root, 'rect', {x:at + 0.5, y:y(Math.max(bar.to,bar.from)),
           width:Math.max(1, barWidth - 1), height:Math.max(1, Math.abs(y(bar.to)-y(bar.from))),fill:bar.color,
           'fill-opacity':bar.opacity ?? 1});
-        svg(rect,'title',{},labels[i] + ' / ' + (bar.caption || bar.label) + ' / ' + format(bar.value));
+        svg(rect,'title',{},(bars[bar.index]?.labels?.[i] ?? labels[i]) + ' / ' + (bar.caption || bar.label) +
+          ' / ' + format(bar.value));
         if (steps && segments[i + 1]?.length) svg(root, 'line', {
           x1:at + barWidth,x2:at + band,y1:y(bar.to),y2:y(bar.to),stroke:muted,'stroke-dasharray':'4 3'
         });
       }
     });
     for (const line of lines) {
-      linePoints(root,line.values,x,line.secondary ? secondary.y : y,line,labels,line.format || format);
+      linePoints(root,line.values,x,line.secondary ? secondary.y : y,line,line.labels || labels,line.format || format);
     }
+    monthNotes.forEach((note,i) => {
+      if (!note) return;
+      const label = svg(root,'text',{x:x(i),y:top - 8,'text-anchor':'middle',fill:muted,'font-size':12},
+        textWidth(note) * 12 / fontSize <= band ? note : '–');
+      svg(label,'title',{},labels[i] + ' / ' + note);
+    });
     if (highlight) {
       const {index,value,text} = highlight;
       const at = x(index);

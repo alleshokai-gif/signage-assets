@@ -126,7 +126,7 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   const nodes = new Map();
   const listeners = new Map();
   let frame;
-  let scheduleText = [];
+  let lifeText = [];
   let checkPose;
   const amounts = [];
   const walletSegments = [];
@@ -164,7 +164,7 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
     clearTimeout(timer) { if (pending === timer) pending = undefined; },
     SignageView: {
       h,
-      textRects: () => scheduleText,
+      textRects: () => lifeText,
       load(options) {
         assert.equal(options.view, 'home_board');
         assert.equal(options.errorTitle, '家族予定を取得できません');
@@ -180,7 +180,7 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
         data.hub.weather_hibiya = null;
         data.hub.weather_miyamae = '宮前 ' + fixture.hub.weather_miyamae;
         data.hub.weather_machida = fixture.hub.weather_machida + '（町田）';
-        data.hub.weather_tachikawa = ' 立川：☁️ 10:30 14℃ / 12–15℃ ☔20%';
+        data.hub.weather_tachikawa = ' 立川：☁️ 11:05 14℃ / 12–15℃ ☔20%';
         data.hub.shimai_message = '🐧 ' + data.hub.shimai_message;
         data.hub.garbage_short = null;
         data.hub.is_school_day = false;
@@ -196,7 +196,7 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
       },
       getElementById(id) {
         if (!nodes.has(id)) nodes.set(id, {
-          children: [],
+          children: id === 'life' ? [this.getElementById('briefs')] : [],
           appendChild(child) { this.children.push(child); },
           replaceChildren(...children) { this.children = children.filter(Boolean); },
           get clientHeight() { return maximumScheduleItems; },
@@ -231,9 +231,11 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   assert.match(visible('weather'), /宮前 ☀️ 9℃5–12℃ ☔10%/);
   assert.match(visible('weather'), /町田 ☁️ 8℃3–11℃ ☔20%/);
   assert.match(visible('weather'), /立川 ☁️ 14℃12–15℃ ☔20%/);
-  assert.doesNotMatch(visible('weather'), /10:30/);
-  assert.equal(visible('weather-update'), '取得10:30');
+  assert.doesNotMatch(visible('weather'), /取得|10:30|11:05/);
+  assert.equal(visible('weather-update'), '天気取得 10:30 / 11:05');
+  assert.equal(visible('climate-update'), '室温/外気 測定 欠測 / 欠測');
   assert.equal(nodes.get('weather').children.length, 6);
+  assert.deepEqual(nodes.get('life').children, [nodes.get('briefs'), frame]);
   assert.match(visible('weather'), /リビング 実測欠測外気 実測欠測$/);
   assert.match(visible('briefs'), /ゴミ—/);
   assert.match(visible('school-days'), /今日小学校.*登校日　下校 14:10.*予定なし高校.*13:00〜14:30 合奏の合わせ.*大学/);
@@ -244,7 +246,7 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   assert.doesNotMatch(visible('briefs'), /今日のメッセージ|架空のメッセージ本文/);
   assert.equal(frame.firstChild.firstChild, undefined);
   assert.equal(typeof checkPose, 'function');
-  assert.match(visible('hub-update'), /HUB 更新.*10:\d{2}:\d{2} · 朝/);
+  assert.match(visible('hub-update'), /HUB更新.*10:\d{2}:\d{2} · 朝/);
   assert.match(visible('briefs'), /●.*1,280円\/日.*●.*2,400円\/日/);
   assert.deepEqual(amounts, ['1,280円/日', '2,400円/日']);
   assert.deepEqual(walletSegments, ['💰 今日の目安：👛● 1,280円/日｜', '💳● 2,400円/日']);
@@ -276,7 +278,9 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   assert.equal(pending.delay, 60_000);
   data.message = {text: '今日の文', today: true, dateKey: 'D20261212'};
   data.hub.weather_tachikawa = 'くもり　最高 15℃ / 最低 12℃　降水 20%';
-  render(data, {source: 'fixture', warning: false, statusText: '更新', now});
+  render(data, {source: 'fixture', warning: false, statusText: '更新 9:05',
+    generatedAt: '2026-12-12T00:05:00Z', now});
+  assert.equal(nodes.get('status').textContent, '09:05');
   assert.match(visible('weather'), /立川 くもり　最高 15℃ \/ 最低 12℃　降水 20%/);
   frame.firstChild.firstChild.events.get('load')();
   assert.equal(frame['is-visible'], true, 'ぱるる stays in くらし while the family list pages');
@@ -312,13 +316,13 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   assert.equal(frame['is-visible'], false);
   image.events.get('load')();
   assert.equal(frame['is-visible'], true);
-  scheduleText = [{left: 75, right: 530, bottom: 500}];
+  lifeText = [{left: 75, right: 530, bottom: 500}];
   listeners.get('resize').forEach(callback => callback());
-  assert.equal(frame['is-visible'], true, 'school text on the left has room');
-  scheduleText[0].right = 580;
+  assert.equal(frame['is-visible'], true, 'brief text on the left has room');
+  lifeText[0].right = 580;
   listeners.get('resize').forEach(callback => callback());
   assert.equal(frame['is-visible'], false, 'text reaches the image area');
-  scheduleText = [];
+  lifeText = [];
   listeners.get('resize').forEach(callback => callback());
   assert.equal(frame['is-visible'], true);
   image.events.get('error')();
@@ -393,7 +397,8 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   ]);
   assert.equal(rows[3].attrs.class, 'family-row is-done');
   assert.equal(rows[4].attrs.class, 'family-row is-now');
-  assert.match(visible('weather'), /リビング 実測21\.4℃ 10:12外気 実測8\.7℃ 09:50 古い$/);
+  assert.match(visible('weather'), /リビング 実測21\.4℃外気 実測8\.7℃$/);
+  assert.equal(visible('climate-update'), '室温/外気 測定 10:12 / 09:50 古い');
   assert.equal(nodes.get('weather').children[5].attrs.class, 'weather-measured is-stale');
 
   data.family.state = 'stale';
@@ -404,6 +409,7 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   assert.equal(nodes.get('family-warning').hidden, false);
   assert.match(visible('family-list'), /図書館へ本を返す 済/);
   assert.match(visible('weather'), /リビング 実測欠測外気 実測欠測$/);
+  assert.equal(visible('climate-update'), '室温/外気 測定 欠測 / 欠測');
 
   data.climate = {state: 'unavailable'};
   for (const state of ['error', 'unavailable']) {
@@ -435,4 +441,21 @@ test('uses the available schedule height with no manual scrolling and keeps mone
   assert.doesNotMatch(css, /\.briefs\s*\{[^}]*overflow-y:\s*(auto|scroll)/);
   assert.match(css, /\.wallet-amount\s*\{[^}]*white-space:\s*nowrap/);
   assert.match(css, /\(prefers-reduced-motion: reduce\)[^{]*\{[^}]*\.schedule-paruru\.is-visible img\s*\{\s*animation: none/);
+});
+
+test('keeps update labels in a common footer and Paruru opaque in her reserved space', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../home/index.html'), 'utf8');
+  const weather = html.match(/<section[^>]*weather-panel[^>]*>([\s\S]*?)<\/section>/)[1];
+  const life = html.match(/<section id="life"[^>]*>([\s\S]*?)<\/section>/)[1];
+  const footer = html.match(/<\/section>\s*<footer class="home-updates">([\s\S]*?)<\/footer>/)[1];
+  assert.doesNotMatch(weather, /weather-update|取得/);
+  assert.doesNotMatch(life, /hub-update|status|<footer/);
+  assert.match(footer, /id="weather-update"[\s\S]*id="climate-update"[\s\S]*id="hub-update"[\s\S]*ホーム更新.*id="status"/);
+
+  const css = fs.readFileSync(path.join(__dirname, '../home/home-board.css'), 'utf8');
+  const frame = css.match(/\.schedule-paruru\s*\{([^}]+)\}/)[1];
+  assert.match(frame, /opacity:\s*1\s*;/);
+  assert.doesNotMatch(frame, /position:\s*absolute|filter|mix-blend/);
+  const motion = css.slice(css.indexOf('@keyframes paruru-enter'), css.indexOf('@media (prefers-reduced-motion'));
+  assert.doesNotMatch(motion, /opacity|filter|mix-blend/);
 });
