@@ -9,8 +9,6 @@
   const TOUCH_PAUSE_MS = 60_000;
   const CHARACTER_INTERVAL_MS = 60_000;
   const TOMORROW_HOUR = 15;
-  const PARURU_TEXT_GAP_PX = 12;
-  const PARURU_MIN_HEIGHT_PX = 40;
   const tokyoDay = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit'
   });
@@ -51,7 +49,8 @@
   const hasText = value => typeof value === 'string' && !['', '-', '—'].includes(value.trim());
   const hasValue = row => Boolean(row && hasText(row.value));
   let remainingPager;
-  let paruru;
+  let schoolPager;
+  let updatePose;
   let tomorrowTimer;
 
   function dateKey(date) {
@@ -186,7 +185,7 @@
     return '時刻未定';
   }
 
-  function renderSchools(container, {date, schools}, now, {bothDays = false} = {}) {
+  function renderSchools(container, {date, schools}, now, {bothDays = false, elementaryName} = {}) {
     const {h} = window.SignageView;
     const showTomorrow = bothDays || hourInTokyo(now) >= TOMORROW_HOUR;
     // Advance the JST calendar key independently of the browser's time zone.
@@ -199,7 +198,14 @@
     container.replaceChildren(
       h('div', {class: 'school-row school-day-heading'},
         days.map(([label]) => h('span', {}, label))),
-      ...schoolTypes.map(([type, label]) => {
+      ...schoolTypes.map(([type, genericLabel]) => {
+        // The elementary row is labelled with its own school name (supplied by the private API data),
+        // so the generic 「小学校」 is not shown twice; other rows keep the generic label + name.
+        const dataName = type === 'elementary' && Array.isArray(schools?.days) ? schools.days
+          .map(day => Array.isArray(day?.groups) ? day.groups.find(entry => entry?.type === type) : undefined)
+          .map(group => group?.name).find(value => hasText(value) && value.trim() !== genericLabel) : undefined;
+        const schoolName = type === 'elementary' ? elementaryName || dataName : undefined;
+        const label = schoolName || genericLabel;
         let name;
         const cells = days.map(([dayLabel, which, dayDate]) => {
           const day = Array.isArray(schools?.days)
@@ -212,7 +218,7 @@
           if (schoolStates.has(reported) && reported !== 'waiting' && (reported !== 'ready' || validGroup)) {
             state = reported;
           }
-          if (!name && hasText(group?.name)) name = group.name;
+          if (!schoolName && !name && hasText(group?.name)) name = group.name;
           const summary = group?.day;
           const dayLabelText = type === 'elementary' && hasText(summary?.label) && summary.label;
           const dismissal = type === 'elementary' && hasText(summary?.dismissal)
@@ -267,75 +273,15 @@
     return [false, 0].includes(schoolDay) ? 'bust_happy' : 'action_tablet';
   }
 
-  function createParuru(board, life) {
-    const {h} = window.SignageView;
-    const textRects = typeof window.SignageView.textRects === 'function' ? window.SignageView.textRects : null;
-    const motion = h('span', {class: 'schedule-paruru-motion'});
-    const frame = h('span', {class: 'schedule-paruru', 'aria-hidden': 'true'}, motion);
-    life.appendChild(frame);
-    let pose;
-    let loaded = false;
-    let updatePose;
-
-    function fit() {
-      let fits = false;
-      if (textRects && loaded && !board.hidden) {
-        const area = frame.getBoundingClientRect();
-        const card = life.getBoundingClientRect();
-        fits = area.height >= PARURU_MIN_HEIGHT_PX && area.width > 0 && area.top >= card.top && area.left >= card.left &&
-          area.right <= card.right && area.bottom <= card.bottom &&
-          textRects(life).every(text => text.right + PARURU_TEXT_GAP_PX <= area.left ||
-            text.left >= area.right + PARURU_TEXT_GAP_PX || text.bottom + PARURU_TEXT_GAP_PX <= area.top ||
-            text.top >= area.bottom + PARURU_TEXT_GAP_PX);
-      }
-      frame.classList.toggle('is-visible', fits);
+  function sendParuruPose(pose) {
+    if (window.parent !== window) {
+      window.parent.postMessage({type: 'SIGNAGE_HOME_PARURU_POSE', pose}, window.location.origin);
     }
-
-    function select(next) {
-      if (next === pose) {
-        fit();
-        return;
-      }
-      pose = next;
-      loaded = false;
-      fit();
-      if (!next) {
-        motion.replaceChildren();
-        return;
-      }
-      const image = h('img', {alt: 'ぱるる'});
-      motion.replaceChildren(image);
-      image.addEventListener('load', () => {
-        if (image !== motion.firstChild) return;
-        loaded = true;
-        fit();
-      });
-      image.addEventListener('error', () => {
-        if (image !== motion.firstChild) return;
-        loaded = false;
-        pose = undefined; // retry on the next pose check
-        fit();
-      });
-      image.src = '../assets/characters/paruru/' + next + '.png';
-    }
-
-    window.addEventListener('resize', fit);
-    window.document.fonts?.ready.then(fit);
-    window.setInterval(() => updatePose?.(new Date()), CHARACTER_INTERVAL_MS);
-    return {
-      update({date, hub}, meta, hasPlans) {
-        updatePose = meta.source === 'fixture' ? undefined : now => {
-          select(!board.hidden && !meta.warning && dateKey(now) === date
-            ? paruruPose(now, hasPlans, hub.is_school_day) : null);
-        };
-        select(meta.warning ? null : paruruPose(meta.now, hasPlans, hub.is_school_day));
-      }
-    };
   }
 
   function createRemainingPager(board, body, indicator) {
     let family;
-    let schools = [];
+    let schools;
     let paging = [];
     let pages = [];
     let page = 0;
@@ -361,21 +307,24 @@
     }
 
     function fitPages() {
-      if (board.hidden || !family) return;
+      if (board.hidden || !schools) return;
       for (const {list, items} of schools) list.replaceChildren(...items);
-      family.list.replaceChildren(...family.items);
-      let tallest;
-      let height = 0;
-      for (const row of family.items) {
-        const rowHeight = row.getBoundingClientRect().height;
-        if (rowHeight > height) {
-          height = rowHeight;
-          tallest = row;
+      paging = schools;
+      if (family) {
+        family.list.replaceChildren(...family.items);
+        let tallest;
+        let height = 0;
+        for (const row of family.items) {
+          const rowHeight = row.getBoundingClientRect().height;
+          if (rowHeight > height) {
+            height = rowHeight;
+            tallest = row;
+          }
         }
+        family.list.replaceChildren(...(tallest ? [tallest] : []));
+        // Keep the school summary on every page if it fits alongside every family row.
+        paging = body.scrollHeight <= body.clientHeight ? [family] : [family, ...schools];
       }
-      family.list.replaceChildren(...(tallest ? [tallest] : []));
-      // Keep the school summary on every page if it fits alongside every family row.
-      paging = body.scrollHeight <= body.clientHeight ? [family] : [family, ...schools];
       clearPagingLists();
       pages = [];
       let current = [];
@@ -524,21 +473,29 @@
     el('content').hidden = false;
     if (!remainingPager) {
       const boardElement = window.document.querySelector('.sv-board');
-      paruru = createParuru(boardElement, el('life'));
       remainingPager = createRemainingPager(boardElement, el('schedule-body'), el('remaining-page'));
+      schoolPager = createRemainingPager(boardElement, el('school-body'), el('school-page'));
+      window.setInterval(() => updatePose?.(new Date()), CHARACTER_INTERVAL_MS);
     }
-    const updateSchedule = now => remainingPager({list: el('family-list'), items: familyItems},
+    remainingPager({list: el('family-list'), items: familyItems}, []);
+    const updateSchools = now => schoolPager(null,
       renderSchools(el('school-days'), data, now));
-    updateSchedule(meta.now);
+    updateSchools(meta.now);
     window.clearTimeout(tomorrowTimer);
     const cutoff = Date.parse(data.date + 'T' + TOMORROW_HOUR + ':00:00+09:00');
     if (meta.source !== 'fixture' && meta.now.getTime() < cutoff) {
       tomorrowTimer = window.setTimeout(() => {
         const now = new Date();
-        if (dateKey(now) === data.date) updateSchedule(now);
+        if (dateKey(now) === data.date) updateSchools(now);
       }, cutoff - meta.now.getTime());
     }
-    paruru.update(data, meta, rows.some(row => row.status !== 'done'));
+    const hasPlans = rows.some(row => row.status !== 'done');
+    const poseAt = now => paruruPose(now, hasPlans, hub.is_school_day);
+    updatePose = meta.source === 'fixture' ? undefined : now => {
+      const board = window.document.querySelector('.sv-board');
+      sendParuruPose(!board.hidden && !meta.warning && dateKey(now) === data.date ? poseAt(now) : null);
+    };
+    sendParuruPose(meta.warning ? null : poseAt(meta.now));
   }
 
   const schedule = {validateSchedule, orderFamilyRows, renderFamilyItems, renderSchools, createRemainingPager,

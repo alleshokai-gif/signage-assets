@@ -16,25 +16,28 @@
       <section class="home-panel weather-panel" aria-label="天気と実測気温">
         <ul class="weather" id="weather" aria-label="4地点の天気と2地点の実測気温"></ul>
       </section>
-      <section id="schedule" class="home-panel schedule" aria-labelledby="schedule-title">
+      <section class="home-panel home-card schedule" aria-labelledby="schedule-title">
+        <div class="schedule-heading">
+          <h2 id="schedule-title">予定 <small id="family-heading">これからの予定</small></h2>
+          <span class="card-page" id="remaining-page" aria-label="予定のページ" hidden></span>
+        </div>
         <div id="schedule-body" class="schedule-body">
-          <section class="family-plans" aria-labelledby="schedule-title">
-            <div class="schedule-heading">
-              <h2 id="schedule-title">家族の予定 <small id="family-heading">これからの予定</small></h2>
-              <span id="remaining-page" aria-label="予定のページ" hidden></span>
-            </div>
-            <p id="family-warning" class="schedule-note sv-warning" hidden></p>
-            <p id="schedule-empty" class="schedule-note" hidden></p>
-            <ul id="family-list" aria-label="誰が・何時・何を"></ul>
-            <p id="family-continuation" class="schedule-continuation event-note" hidden>別のページに表示</p>
-          </section>
-          <section class="school-events" aria-labelledby="school-title">
-            <h2 id="school-title">学校の予定</h2>
-            <div id="school-days" class="school-days"></div>
-          </section>
+          <p id="family-warning" class="schedule-note sv-warning" hidden></p>
+          <p id="schedule-empty" class="schedule-note" hidden></p>
+          <ul id="family-list" aria-label="誰が・何時・何を"></ul>
+          <p id="family-continuation" class="schedule-continuation event-note" hidden>別のページに表示</p>
         </div>
       </section>
-      <section id="life" class="home-panel life-panel" aria-labelledby="life-title">
+      <section class="home-panel home-card school-events" aria-labelledby="school-title">
+        <div class="schedule-heading">
+          <h2 id="school-title">学校</h2>
+          <span class="card-page" id="school-page" aria-label="学校のページ" hidden></span>
+        </div>
+        <div class="schedule-body" id="school-body">
+          <div id="school-days" class="school-days"></div>
+        </div>
+      </section>
+      <section id="life" class="home-panel home-card life-panel" aria-labelledby="life-title">
         <h2 id="life-title">くらし</h2>
         <dl class="briefs" id="briefs"></dl>
       </section>
