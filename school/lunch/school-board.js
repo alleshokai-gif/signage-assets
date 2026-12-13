@@ -8,8 +8,8 @@ const CREDENTIAL_KEY = 'signage.scoped-key.v1';
 const CACHE_KEY = 'signage.school-board.cache.v1';
 const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 const REFRESH_INTERVAL = 5 * 60 * 1000;
-const PAGE_INTERVAL = 20 * 1000;
-const TOUCH_PAUSE = 60 * 1000;
+const PAGE_IDLE = 60 * 1000;
+const DATE_CHECK_INTERVAL = 30 * 1000;
 const TIMEOUT = 10000;
 const TIMEZONE = 'Asia/Tokyo';
 const MAX_DAYS = 14;
@@ -132,7 +132,7 @@ function formatDay(day) {
     date: formatDate(day.date, day.weekday || weekday),
     dateClass: holiday ? 'holiday' : day.isWeekend && weekday === '土' ? 'saturday' : '',
     closed: !day.isSchoolDay,
-    compact: !day.isSchoolDay && !day.lunch && !event && !day.okanMsg,
+    compact: !day.isSchoolDay && !day.lunch && !event,
     label: noLunch ? defaultLabel : day.label || defaultLabel,
     season: day.season !== '通常' && !day.label.includes(day.season) ? day.season : '',
     lunch: day.isSchoolDay ? lunch : day.lunch || '—',
@@ -140,8 +140,7 @@ function formatDay(day) {
     event,
     hours,
     dismissal: day.dismissal,
-    schedule: [hours, day.dismissal].filter(Boolean).join(' ') || '—',
-    message: day.okanMsg
+    schedule: [hours, day.dismissal].filter(Boolean).join(' ') || '—'
   };
 }
 
@@ -219,15 +218,25 @@ function startBoard() {
   const table = byId('table-body');
   const rows = byId('rows');
   const nextSchool = byId('next-school');
+  const paging = byId('paging');
+  const previousPage = byId('previous-page');
+  const nextPage = byId('next-page');
+  const showDetails = byId('show-details');
   let storage;
   try { storage = localStorage; } catch (_) {}
   let displayed;
   let allRows = [];
   let pages = [];
   let page = 0;
-  let pageTimer;
-  let pauseUntil = 0;
+  let idleTimer;
+  let detailPage;
+  let renderedDate;
+  let measuredSize;
   let nextRefreshAt;
+
+  function displayDate() {
+    return fixtureMode && validDate(fixedDate) ? fixedDate : jstDate();
+  }
 
   function setText(id, value, optional = true) {
     const element = byId(id);
@@ -244,10 +253,10 @@ function startBoard() {
       [row.date, `date-cell ${row.dateClass}`],
       [row.label, row.closed ? 'badge closed' : 'badge', row.season],
       [row.lunch, `cell-text ${row.lunchClass}`],
-      [row.event || (row.message ? '' : '—'), 'cell-text', row.message, 'school-message'],
+      [row.event || '—', 'cell-text'],
       [row.schedule, 'cell-text']
     ];
-    for (const [text, className, detailText, detailClass = 'season'] of cells) {
+    for (const [text, className, detailText] of cells) {
       const cell = document.createElement('div');
       cell.setAttribute('role', 'cell');
       const value = document.createElement('span');
@@ -256,7 +265,7 @@ function startBoard() {
       cell.append(value);
       if (detailText) {
         const detail = document.createElement('span');
-        detail.className = detailClass;
+        detail.className = 'season';
         detail.textContent = detailText;
         cell.append(detail);
       }
@@ -265,48 +274,146 @@ function startBoard() {
     return line;
   }
 
-  function schedulePage(delay) {
-    clearTimeout(pageTimer);
-    if (pages.length <= 1) return;
-    pageTimer = setTimeout(() => {
-      page = (page + 1) % pages.length;
-      showPage();
-    }, Math.max(delay, pauseUntil - Date.now()));
+  function makeDetail(title) {
+    const row = document.createElement('div');
+    row.className = 'table-row detail-row';
+    row.setAttribute('role', 'row');
+    const cell = document.createElement('div');
+    cell.setAttribute('role', 'cell');
+    cell.setAttribute('aria-colspan', '5');
+    const heading = document.createElement('strong');
+    heading.className = 'detail-heading';
+    heading.textContent = title;
+    const text = document.createElement('span');
+    text.className = 'cell-text detail-text';
+    cell.append(heading, text);
+    row.append(cell);
+    return {row, text};
   }
 
   function showPage() {
     rows.replaceChildren(...(pages[page] || []));
-    setText('page-number', pages.length > 1 ? `${page + 1} / ${pages.length} ページ` : '');
-    schedulePage(PAGE_INTERVAL);
+    paging.hidden = pages.length <= 1;
+    const number = pages.length > 1 ? `${page + 1} / ${pages.length} ページ` : '';
+    const indicator = byId('page-number');
+    if (indicator.textContent !== number) indicator.textContent = number;
+    previousPage.disabled = page === 0;
+    nextPage.disabled = page + 1 >= pages.length;
+    if (page === 0) clearTimeout(idleTimer);
   }
 
-  function paginate() {
+  function restartIdle() {
+    clearTimeout(idleTimer);
+    if (page === 0) return;
+    idleTimer = setTimeout(() => {
+      page = 0;
+      showPage();
+    }, PAGE_IDLE);
+  }
+
+  function goToPage(index) {
     if (!displayed) return;
-    rows.classList.add('measuring');
-    rows.replaceChildren(...allRows);
-    const available = table.getBoundingClientRect().height;
+    if (renderedDate !== displayDate()) {
+      render();
+      return;
+    }
+    if (index === undefined || index < 0 || index >= pages.length || index === page) return;
+    page = index;
+    showPage();
+    restartIdle();
+  }
+
+  function paginate(force = false) {
+    if (!displayed) return;
+    const {width, height: available} = table.getBoundingClientRect();
+    if (!width || !available) {
+      measuredSize = undefined;
+      page = 0;
+      clearTimeout(idleTimer);
+      return;
+    }
+    const size = `${width}:${available}`;
+    if (!force && size === measuredSize) return;
+    measuredSize = size;
     pages = [];
     let used = 0;
     let current = [];
-    for (const row of allRows) {
-      const height = row.getBoundingClientRect().height;
-      if (current.length && used + height > available) {
-        pages.push(current);
-        current = [];
-        used = 0;
-      }
+    function finishPage() {
+      if (current.length) pages.push(current);
+      current = [];
+      used = 0;
+    }
+    function addRow(row, height) {
+      if (used + height > available) finishPage();
       current.push(row);
       used += height;
     }
-    if (current.length) pages.push(current);
-    rows.classList.remove('measuring');
+
+    // A wide detail row can hold more than a table cell. Split only if even that row exceeds a page.
+    function addDetail(title, value) {
+      const chars = Array.from(value);
+      let start = 0;
+      while (start < chars.length) {
+        const {row, text} = makeDetail(title);
+        rows.append(row);
+        let end = chars.length;
+        text.textContent = chars.slice(start, end).join('');
+        const measure = () => row.getBoundingClientRect().height;
+        if (measure() > available) {
+          let first = start + 1;
+          let last = end - 1;
+          end = first;
+          while (first <= last) {
+            const middle = Math.floor((first + last) / 2);
+            text.textContent = chars.slice(start, middle).join('');
+            if (measure() <= available) {
+              end = middle;
+              first = middle + 1;
+            } else {
+              last = middle - 1;
+            }
+          }
+          text.textContent = chars.slice(start, end).join('');
+        }
+        addRow(row, measure());
+        start = end;
+      }
+    }
+
+    rows.replaceChildren(...allRows.map(entry => entry.node));
+    for (const {node, day} of allRows) {
+      const height = node.getBoundingClientRect().height;
+      if (height <= available) {
+        addRow(node, height);
+      } else {
+        const title = [day.date, day.label, day.season].filter(Boolean).join(' ');
+        const fields = [day.lunch !== '—' && `献立　${day.lunch}`, day.event && `行事・連絡　${day.event}`,
+          day.schedule !== '—' && `授業・下校　${day.schedule}`];
+        addDetail(title, fields.filter(Boolean).join('\n') || '—');
+      }
+    }
+    const details = [
+      ['today-lunch', '今日の献立'], ['today-event', '今日の行事・連絡'],
+      ['next-lunch', '次の登校日の献立'], ['next-event', '次の登校日の行事・連絡']
+    ].map(([id, title]) => [byId(id), title]).filter(([node]) => node.scrollHeight > node.clientHeight + 1);
+    detailPage = undefined;
+    if (details.length) {
+      finishPage();
+      detailPage = pages.length;
+      for (const [node, title] of details) addDetail(title, node.textContent);
+    }
+    showDetails.hidden = !detailPage;
+    finishPage();
     page = Math.min(page, Math.max(0, pages.length - 1));
     showPage();
   }
 
   function render() {
     if (!displayed) return;
-    const today = fixtureMode && validDate(fixedDate) ? fixedDate : jstDate();
+    const today = displayDate();
+    renderedDate = today;
+    page = 0;
+    clearTimeout(idleTimer);
     const view = buildView(displayed, today, MAX_DAYS);
     const current = view.today;
 
@@ -314,29 +421,19 @@ function startBoard() {
     setText('today-label', current.label).classList.toggle('closed', Boolean(current.closed));
     setText('today-season', current.season);
     const lunch = setText('today-lunch', current.lunch || '予定データなし');
-    lunch.className = `today-lunch ${current.lunchClass || ''}`;
-    if (current.lunch && /[・、]/.test(current.lunch)) {
-      const dishes = current.lunch.match(/[^・、]+[・、]?|[・、]/g);
-      lunch.replaceChildren(...dishes.map(dish => {
-        const part = document.createElement('span');
-        part.textContent = dish;
-        return part;
-      }));
-    }
+    lunch.className = `today-lunch summary-text ${current.lunchClass || ''}`;
     setText('today-event', current.event);
     setText('today-hours', [current.hours, current.dismissal && `下校 ${current.dismissal}`].filter(Boolean).join('　'));
-    setText('today-message', current.message);
     nextSchool.hidden = !view.next;
     if (view.next) {
       setText('next-date', view.next.date).className = `date-cell ${view.next.dateClass}`;
       setText('next-kind', [view.next.label, view.next.season].filter(Boolean).join('・'));
-      setText('next-lunch', view.next.lunch).className = view.next.lunchClass;
+      setText('next-lunch', view.next.lunch).className = `summary-text ${view.next.lunchClass}`;
       setText('next-event', view.next.event);
       setText('next-hours', [view.next.hours, view.next.dismissal && `下校 ${view.next.dismissal}`].filter(Boolean).join('　'));
-      setText('next-message', view.next.message);
     }
-    allRows = view.rows.map(makeRow);
-    paginate();
+    allRows = view.rows.map(day => ({node: makeRow(day), day}));
+    paginate(true);
   }
 
   function showBoard(data, warning = '') {
@@ -354,7 +451,7 @@ function startBoard() {
 
   function showError(category) {
     displayed = null;
-    clearTimeout(pageTimer);
+    clearTimeout(idleTimer);
     board.hidden = true;
     setText('error-message', ERROR_MESSAGES[category], false);
     setText('error-code', `理由コード ${category}`, false);
@@ -397,12 +494,19 @@ function startBoard() {
     }
   }
 
-  new ResizeObserver(paginate).observe(table);
-  document.addEventListener('pointerdown', () => {
-    pauseUntil = Date.now() + TOUCH_PAUSE;
-    if (displayed) schedulePage(0);
+  new ResizeObserver(() => paginate()).observe(table);
+  previousPage.addEventListener('click', () => goToPage(page - 1));
+  nextPage.addEventListener('click', () => goToPage(page + 1));
+  showDetails.addEventListener('click', () => goToPage(detailPage));
+  document.addEventListener('pointerdown', restartIdle);
+  document.addEventListener('keydown', restartIdle);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') render();
   });
   if (!fixtureMode) {
+    setInterval(() => {
+      if (displayed && renderedDate !== displayDate()) render();
+    }, DATE_CHECK_INTERVAL);
     nextRefreshAt = Date.now() + REFRESH_INTERVAL;
     setInterval(() => {
       nextRefreshAt = Date.now() + REFRESH_INTERVAL;

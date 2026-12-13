@@ -151,23 +151,29 @@ async function openBoard({data = fixture, cached = board, credential = key, sear
   const values = new Map([[cacheKey, previous], ['signage.scoped-key.v1', credential]]);
   const elements = new Map();
   const timers = new Map();
+  const intervals = new Map();
   const listeners = new Map();
   let timerId = 0;
+  let now = clock;
   const makeElement = () => ({
-    children: [], append(...items) { this.children.push(...items); },
+    children: [], textContent: '', handlers: new Map(), append(...items) { this.children.push(...items); },
     replaceChildren(...items) { this.children = items; },
+    addEventListener(name, callback) { this.handlers.set(name, callback); },
     setAttribute() {}, classList: {toggle() {}, add() {}, remove() {}},
-    getBoundingClientRect() { return {height: this.height ?? 38}; }
+    getBoundingClientRect() { return {width: 800, height: this.height ?? 38}; }
   });
   const requests = [];
   const context = vm.createContext({
-    Date: FixedDate, URLSearchParams, AbortController,
+    Date: class extends Date {
+      constructor(...args) { super(...(args.length ? args : [now])); }
+      static now() { return now; }
+    }, URLSearchParams, AbortController,
     setTimeout(callback, delay) {
       timers.set(++timerId, {callback, delay});
       return timerId;
     },
     clearTimeout(id) { timers.delete(id); },
-    setInterval() {},
+    setInterval(callback, delay) { intervals.set(delay, callback); },
     ResizeObserver: class { observe() {} },
     location: {search, hostname: 'localhost'},
     get localStorage() {
@@ -175,6 +181,7 @@ async function openBoard({data = fixture, cached = board, credential = key, sear
       return {getItem: name => values.get(name) ?? null, setItem: (name, value) => values.set(name, value)};
     },
     document: {
+      visibilityState: 'visible',
       createElement: makeElement,
       addEventListener: (name, callback) => listeners.set(name, callback),
       getElementById(id) {
@@ -192,35 +199,77 @@ async function openBoard({data = fixture, cached = board, credential = key, sear
   vm.runInContext(source, context);
   await new Promise(resolve => setImmediate(resolve));
   return {errorScreen: elements.get('error-screen'), status: elements.get('status').textContent,
-    requests, values, previous, elements, timers, listeners};
+    requests, values, previous, elements, timers, listeners, intervals, setClock(value) { now = Date.parse(value); }};
 }
 
-test('renders all thirteen upcoming rows and their notes when the view loads', async () => {
+test('renders upcoming events and omits all reading scripts from the view', async () => {
   const data = structuredClone(fixture);
-  data.days[13].okanMsg = '架空の連絡';
+  const script = '架空原稿'.repeat(75);
+  for (const day of data.days) day.okanMsg = script;
+  data.days[13].event = '架空の行事連絡';
+  assert.equal(cleanBoard(data).days[13].okanMsg, script);
+  assert.equal(Object.hasOwn(buildView(cleanBoard(data), '2026-12-11', 13).today, 'message'), false);
   const {elements} = await openBoard({data});
   assert.equal(elements.get('rows').children.length, 13);
-  assert.equal(elements.get('page-number').hidden, true);
-  assert.ok(elements.get('rows').children[12].children[3].children.some(child => child.textContent === '架空の連絡'));
+  assert.equal(elements.get('paging').hidden, true);
+  const row = elements.get('rows').children[12];
+  assert.deepEqual(row.children[3].children.map(cell => cell.textContent), ['架空の行事連絡']);
+  assert.equal(elements.has('today-message'), false);
+  assert.equal(elements.has('next-message'), false);
 });
 
-test('advances by 20 seconds and resumes 60 seconds after a touch when rows do not fit', async () => {
+test('allows manual paging, clamps the ends, and returns to page one after idle', async () => {
   const {elements, timers, listeners} = await openBoard({tableHeight: 380});
   const rows = elements.get('rows');
   const page = elements.get('page-number');
-  const nextTimer = () => [...timers.values()][0];
+  const previous = elements.get('previous-page');
+  const next = elements.get('next-page');
   assert.equal(rows.children.length, 10);
   assert.equal(page.textContent, '1 / 2 ページ');
-  assert.equal(nextTimer().delay, 20000);
-
-  listeners.get('pointerdown')();
-  assert.equal(timers.size, 1);
-  assert.equal(nextTimer().delay, 60000);
-  assert.equal(page.textContent, '1 / 2 ページ');
-  nextTimer().callback();
+  assert.equal(previous.disabled, true);
+  assert.equal(next.disabled, false);
+  assert.equal(timers.size, 0);
+  next.handlers.get('click')();
   assert.equal(rows.children.length, 3);
   assert.equal(rows.children[2].children[0].children[0].textContent, '12/24（木）');
   assert.equal(page.textContent, '2 / 2 ページ');
+  assert.equal(next.disabled, true);
+  next.handlers.get('click')();
+  assert.equal(page.textContent, '2 / 2 ページ');
+  previous.handlers.get('click')();
+  assert.equal(page.textContent, '1 / 2 ページ');
+  assert.equal(timers.size, 0);
+
+  next.handlers.get('click')();
+  const [beforeTouch] = timers.keys();
+  listeners.get('pointerdown')();
+  assert.equal(timers.has(beforeTouch), false);
+  const [idle] = timers.values();
+  assert.equal(idle.delay, 60000);
+  idle.callback();
+  assert.equal(page.textContent, '1 / 2 ページ');
+  assert.equal(timers.size, 0);
+});
+
+test('resets to page one on refresh, JST date change, and return to visibility', async () => {
+  const {elements, intervals, listeners, setClock} = await openBoard({tableHeight: 380});
+  const page = elements.get('page-number');
+  const next = elements.get('next-page').handlers.get('click');
+  next();
+  assert.equal(page.textContent, '2 / 2 ページ');
+  intervals.get(300000)();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(page.textContent, '1 / 2 ページ');
+
+  next();
+  setClock('2026-12-11T15:01:00Z');
+  intervals.get(30000)();
+  assert.equal(page.textContent, '1 / 2 ページ');
+  assert.equal(elements.get('today-date').textContent, '12/12（土）');
+
+  next();
+  listeners.get('visibilitychange')();
+  assert.equal(page.textContent, '1 / 2 ページ');
 });
 
 test('posts only to the selected allowlisted endpoint and ignores the api parameter', async () => {
