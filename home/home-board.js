@@ -7,7 +7,6 @@
   const BOARD_SOURCE_LIMIT = 100;
   const PAGE_INTERVAL_MS = 20_000;
   const TOUCH_PAUSE_MS = 60_000;
-  const MIN_MESSAGE_FONT_PX = 18;
   const CHARACTER_INTERVAL_MS = 60_000;
   const TOMORROW_HOUR = 15;
   const PARURU_TEXT_GAP_PX = 12;
@@ -18,10 +17,16 @@
     timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
     second: '2-digit', hourCycle: 'h23'
   });
+  const tokyoTime = new Intl.DateTimeFormat('ja-JP', {
+    timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  });
   const places = [
     ['weather_miyamae', '宮前'], ['weather_hibiya', '日比谷'],
     ['weather_machida', '町田'], ['weather_tachikawa', '立川']
   ];
+  const rooms = ['リビング', '外気'];
+  const familyStatuses = new Set(['allday', 'done', 'now', 'upcoming']);
+  const familyCategories = new Set(['school', 'trash', 'board', 'family']);
   const focusSlots = ['now', 'next', 'later'];
   const familySlots = new Set([...focusSlots, 'allday', 'holiday']);
   const schoolTypes = [['elementary', '小学校'], ['high_school', '高校'], ['university', '大学']];
@@ -30,6 +35,8 @@
     ['not_published', '未公開'], ['unavailable', '取得できません']
   ]);
   const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+  const isoStamp = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
+    Number.isFinite(Date.parse(value));
   // Today_Board (signage-hub/calendar.js) writes these slots even when empty.
   const requiredSlots = ['date', ...focusSlots, 'trash',
     'school_1', 'school_2', 'school_3', 'school_tomorrow_1', 'school_tomorrow_2', 'school_tomorrow_3'];
@@ -54,10 +61,28 @@
     return Number(tokyoUpdate.formatToParts(date).find(part => part.type === 'hour').value);
   }
 
+  function validateFamily(family) {
+    if (family === undefined || ['error', 'unavailable', 'not_published'].includes(family?.state)) return true;
+    return ['ok', 'stale'].includes(family?.state) && (family.fetchedAt === null || isoStamp(family.fetchedAt)) &&
+      Array.isArray(family.events) && family.events.every(event => event && typeof event.person === 'string' &&
+        typeof event.personLabel === 'string' && typeof event.title === 'string' && event.title.trim() &&
+        typeof event.allDay === 'boolean' && [event.start, event.end].every(time =>
+          typeof time === 'string' && (time === '' || clockTime.test(time))) &&
+        familyCategories.has(event.category) && familyStatuses.has(event.status));
+  }
+
+  function validateClimate(climate) {
+    if (climate === undefined || climate?.state === 'unavailable') return true;
+    return climate?.state === 'ok' && Array.isArray(climate.rooms) && climate.rooms.every(reading =>
+      reading && rooms.includes(reading.room) && isoStamp(reading.at) && typeof reading.stale === 'boolean' &&
+      [reading.tempC, reading.humidityPct].every(value => value === null || Number.isFinite(value)));
+  }
+
   function validate(data, {now}) {
     if (!data || data.date !== dateKey(now) || !Array.isArray(data.board) ||
         !data.board.length || data.board.length > BOARD_SOURCE_LIMIT || !data.hub) return false;
-    const {board, hub} = data;
+    const {board, hub, family, climate} = data;
+    if (!validateFamily(family) || !validateClimate(climate)) return false;
     const {message} = data;
     if (message != null && (typeof message.text !== 'string' || !message.text.trim() ||
         typeof message.dateKey !== 'string' || !/^D\d{8}$/.test(message.dateKey) ||
@@ -76,17 +101,32 @@
     return Number.isFinite(stamp.getTime()) && stamp <= now && dateKey(stamp) === data.date;
   }
 
+  const familyOrder = row => row.allDay ? '' : row.start || row.end || '24:00';
+  const titleKey = title => String(title || '').replace(/\s/g, '');
+
+  function schoolTitlesToday(schools, date) {
+    const today = Array.isArray(schools?.days)
+      ? schools.days.find(day => day?.which === 'today' && (date === undefined || day.date === date)) : undefined;
+    const groups = Array.isArray(today?.groups) ? today.groups : [];
+    return new Set(groups.flatMap(group => Array.isArray(group?.events) ? group.events.map(event => titleKey(event?.title)) : []));
+  }
+
   function familyRows(board, schools) {
-    const order = row => row.allDay ? '' : row.start || row.end || '24:00';
     // Calendar school all-day events (school_1..3) stay visible as family items unless the
     // school snapshot has the very same title today; similar but different events are kept.
-    const key = value => String(value || '').replace(/\s/g, '');
-    const today = schools && Array.isArray(schools.days) ? schools.days.find(day => day.which === 'today') : null;
-    const known = new Set(today ? today.groups.flatMap(group => group.events.map(event => key(event.title))) : []);
-    const calendarSchool = row => /^school_[1-3]$/.test(row.key) && !known.has(key(row.value));
+    const known = schoolTitlesToday(schools);
+    const calendarSchool = row => /^school_[1-3]$/.test(row.key) && !known.has(titleKey(row.value));
     return board.filter(row => (familySlots.has(row.key) || /^rest_\d+$/.test(row.key) || calendarSchool(row)) &&
         hasValue(row))
-      .sort((a, b) => order(a).localeCompare(order(b)));
+      .sort((a, b) => familyOrder(a).localeCompare(familyOrder(b)));
+  }
+
+  function fullDayFamilyRows({family, schools, date}) {
+    const known = schoolTitlesToday(schools, date);
+    return family.events.filter(event => event.category !== 'trash' &&
+      !(event.category === 'school' && known.has(titleKey(event.title))))
+      .map(event => ({...event, allDay: event.allDay || event.category === 'school'}))
+      .sort((a, b) => familyOrder(a).localeCompare(familyOrder(b)));
   }
 
   function personLabel(person) {
@@ -188,20 +228,6 @@
         : amount.test(text) ? {amount: text} : {text});
   }
 
-  function fitMessage(briefs, message) {
-    const panel = briefs.parentElement;
-    message.style.fontSize = '';
-    panel.classList.remove('is-compact');
-    if (briefs.scrollHeight <= briefs.clientHeight) return;
-    panel.classList.add('is-compact');
-    if (briefs.scrollHeight <= briefs.clientHeight) return;
-    const normalSize = parseFloat(window.getComputedStyle(message).fontSize);
-    for (let size = Math.ceil(normalSize) - 1; size >= MIN_MESSAGE_FONT_PX; size--) {
-      message.style.fontSize = `${size}px`;
-      if (briefs.scrollHeight <= briefs.clientHeight) break;
-    }
-  }
-
   function paruruPose(now, hasPlans, schoolDay) {
     if (!(now instanceof Date) || !Number.isFinite(now.getTime())) return 'bust_normal';
     const hour = hourInTokyo(now);
@@ -232,7 +258,8 @@
         fits = area.height > 0 && area.width > 0 && area.top >= card.top && area.left >= card.left &&
           area.right <= card.right && area.bottom <= card.bottom &&
           textRects(schedule).every(text => text.right + PARURU_TEXT_GAP_PX <= area.left ||
-            text.left >= area.right + PARURU_TEXT_GAP_PX || text.bottom + PARURU_TEXT_GAP_PX <= area.top);
+            text.left >= area.right + PARURU_TEXT_GAP_PX || text.bottom + PARURU_TEXT_GAP_PX <= area.top ||
+            text.top >= area.bottom + PARURU_TEXT_GAP_PX);
       }
       frame.classList.toggle('is-visible', fits);
     }
@@ -368,21 +395,35 @@
   function render(data, meta) {
     const {h} = window.SignageView;
     const el = id => window.document.getElementById(id);
-    const {board, hub, message} = data;
+    const {board, hub, family, climate} = data;
     const slots = new Map(board.map(row => [row.key, row]));
     const missing = () => h('span', {class: 'sv-missing'}, '—');
     const short = value => hasText(value) ? value : missing();
 
-    const family = familyRows(board, data.schools);
-    el('family-warning').hidden = !meta.warning;
-    el('schedule-empty').hidden = meta.warning || family.length > 0;
-    el('family-continuation').hidden = family.length === 0;
-    const familyItems = family.map(row => {
-      const note = familyNote(row);
-      return h('li', {class: 'family-row'}, h('span', {}, personLabel(row.person)),
+    const legacy = family === undefined || family.state === 'not_published';
+    const fullDay = ['ok', 'stale'].includes(family?.state);
+    const rows = legacy ? familyRows(board, data.schools) : fullDay ? fullDayFamilyRows(data) : [];
+    el('family-heading').textContent = legacy ? 'これからの予定' : '今日の予定';
+    const warning = el('family-warning');
+    warning.textContent = family?.state === 'stale'
+      ? '更新遅れ' + (family.fetchedAt ? ' ' + tokyoTime.format(new Date(family.fetchedAt)) : '')
+      : legacy && meta.warning ? '古いデータ（家族予定）' : '';
+    warning.hidden = !warning.textContent;
+    const empty = el('schedule-empty');
+    empty.hidden = rows.length > 0 || (legacy && meta.warning) || family?.state === 'stale';
+    empty.textContent = legacy ? '今日のこれからの予定はありません'
+      : !fullDay ? '予定を取得できません'
+      : family.events.length || family.count > 0 || family.truncated ? '表示する予定はありません' : '今日の予定はありません';
+    el('family-continuation').hidden = rows.length === 0;
+    const familyItems = rows.map(row => {
+      const note = legacy ? familyNote(row) : '';
+      const status = row.status === 'done' ? '済' : row.status === 'now' ? 'いま' : '';
+      return h('li', {class: status ? 'family-row is-' + row.status : 'family-row'},
+        h('span', {}, personLabel(legacy ? row.person : row.personLabel)),
         h('span', {class: 'event-time'}, familyTime(row)),
-        h('span', {class: row.key === 'holiday' ? 'family-title sv-holiday' : 'family-title'}, row.value,
-          note && [' ', h('span', {class: 'event-note'}, note)]));
+        h('div', {}, h('span', {class: row.key === 'holiday' ? 'family-title sv-holiday' : 'family-title'},
+          legacy ? row.value : row.title, note && [' ', h('span', {class: 'event-note'}, note)]),
+        status && [' ', h('small', {class: 'family-status'}, status)]));
     });
 
     const weatherTimes = new Set();
@@ -407,18 +448,23 @@
       return h('li', {'aria-describedby': 'weather-at-' + clock},
         h('div', {class: 'weather-reading'}, h('strong', {}, label), ' ', condition, ' ', temperature),
         h('div', {class: 'weather-reading'}, range, ' ', precipitation));
+    }), ...rooms.map(room => {
+      const reading = climate?.state === 'ok' ? climate.rooms.find(entry => entry.room === room) : undefined;
+      const available = Number.isFinite(reading?.tempC);
+      return h('li', {class: available && reading.stale ? 'weather-measured is-stale' : 'weather-measured'},
+        h('div', {class: 'weather-reading'}, h('strong', {}, room), ' ', h('small', {}, '実測')),
+        h('div', {class: 'weather-reading'}, available
+          ? [reading.tempC + '℃', ' ', h('time', {datetime: reading.at}, tokyoTime.format(new Date(reading.at))),
+            reading.stale && [' ', h('small', {}, '古い')]]
+          : h('span', {class: 'sv-missing'}, '欠測')));
     }));
     el('weather-update').replaceChildren(h('span', {}, '取得'), h('div', {class: 'weather-times'},
       weatherTimes.size ? [...weatherTimes].map(time => h('time', {datetime: time, id: 'weather-at-' + time}, time)) : missing()));
 
     const briefs = el('briefs');
-    const refitMessage = () => {
-      const body = el('home-message');
-      if (body) fitMessage(briefs, body);
-    };
-    const brief = (label, value, className = 'brief', bodyAttrs = {}) => h('div', {class: className},
+    const brief = (label, value) => h('div', {class: 'brief'},
       h('dt', {}, h('span', {}, label)),
-      h('dd', bodyAttrs, value));
+      h('dd', {}, value));
     const trash = slots.get('trash');
     const trashTimes = [trash.start, trash.end].filter(Boolean).join('〜');
     const trashDetails = [trashTimes, familyNote(trash), trash.person].filter(Boolean).join(' · ');
@@ -431,17 +477,11 @@
         return part.amount ? h('span', {class: 'wallet-amount'}, part.amount) : part.text;
       }))) : short(hub.wallet_short);
     const modeLabel = hub.mode === 'morning' ? '朝' : hub.mode === 'night' ? '夜' : hub.mode;
-    const messageDate = message && !message.today && h('small', {class: 'message-date'},
-      `${Number(message.dateKey.slice(5, 7))}/${Number(message.dateKey.slice(7, 9))} のメッセージ`);
     briefs.replaceChildren(
       brief('ゴミ', [short(hub.garbage_short), calendarTrash]),
       brief(['給食', h('small', {class: 'brief-qualifier'}, '次回')], short(hub.lunch_short)),
       brief('家計', wallet),
-      brief('ひとこと', short(hub.shimai_message)),
-      brief(['今日の', h('span', {class: 'message-title-line'}, 'メッセージ')],
-        message ? [message.text.replace(/[ \t]*[\r\n][ \t\r\n]*/g, ' '), messageDate && ' ', messageDate]
-          : missing(), 'brief brief-message',
-        {id: 'home-message'})
+      brief('ひとこと', short(hub.shimai_message))
     );
     el('hub-update').replaceChildren('HUB 更新 ',
       h('time', {datetime: hub.updated_at}, tokyoUpdate.format(new Date(hub.updated_at))), ' · ', short(modeLabel));
@@ -449,12 +489,11 @@
     el('status').textContent = meta.statusText;
     el('status').classList.toggle('sv-warning', meta.warning);
     el('content').hidden = false;
-    refitMessage();
     if (!remainingPager) {
       const boardElement = window.document.querySelector('.sv-board');
-      paruru = createParuru(boardElement, el('schedule'));
-      remainingPager = createRemainingPager(boardElement, el('schedule-body'), el('remaining-page'), paruru.fit);
-      window.addEventListener('resize', refitMessage);
+      // ぱるる lives in くらし next to ひとこと; the family list pages independently of her.
+      paruru = createParuru(boardElement, el('life'));
+      remainingPager = createRemainingPager(boardElement, el('schedule-body'), el('remaining-page'), () => paruru.fit(false));
     }
     const updateSchedule = now => remainingPager({list: el('family-list'), items: familyItems},
       renderSchools(el('school-days'), data, now));
@@ -467,7 +506,7 @@
         if (dateKey(now) === data.date) updateSchedule(now);
       }, cutoff - meta.now.getTime());
     }
-    paruru.update(data, meta, family.length > 0);
+    paruru.update(data, meta, rows.some(row => row.status !== 'done'));
   }
 
   if (typeof module === 'object' && module.exports) {

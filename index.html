@@ -5,13 +5,23 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Signage Portal</title>
   <script src="assets/signage-preview.js"></script>
-  <script src="assets/version.js?v=2026.10.22.1300"></script>
+  <script>
+    (() => {
+      const requested = new URL(location.href).searchParams.get('v');
+      const versionKey = /^[\w.-]+$/.test(requested || '') ? requested : Date.now();
+      // Keep APP_VERSION available to the inline portal scripts before they run.
+      document.write('<script src="assets/version.js?v=' + versionKey + '"><\/script>');
+    })();
+  </script>
   <script>
     (() => {
       const version = window.APP_VERSION || "dev";
       const url = new URL(location.href);
+      const requested = url.searchParams.get('v');
       const preview = window.SignagePreview;
       const storage = () => window.localStorage;
+      const refreshKey = value => 'signage-version-refreshed:' + value;
+      const alreadyRefreshed = value => window.sessionStorage.getItem(refreshKey(value)) === '1';
       if (preview) {
         if (window.top === window && url.searchParams.get('full') === '1' && preview.isDesktop(window)) {
           preview.write(storage, {full: true});
@@ -21,10 +31,34 @@
           return;
         }
       }
-      if (url.searchParams.get("v") !== version) {
+      let refreshRequested = false;
+      try {
+        refreshRequested = requested !== null && alreadyRefreshed(requested);
+      } catch (_) {}
+      if (requested !== version && !refreshRequested) {
         url.searchParams.set("v", version);
         location.replace(url.toString());
+        return;
       }
+      if (window.top !== window && url.searchParams.get('preview') !== '1') return;
+
+      async function checkVersion() {
+        try {
+          const response = await fetch('assets/version.js?t=' + Date.now(), {cache: 'no-store'});
+          if (!response.ok) return;
+          const latest = (await response.text()).match(/\bversion\s*:\s*"([\w.-]+)"/)?.[1];
+          if (!latest || latest === version || alreadyRefreshed(latest)) return;
+          window.sessionStorage.setItem(refreshKey(latest), '1');
+          const current = new URL(location.href);
+          current.searchParams.set('v', latest);
+          location.replace(current.toString());
+        } catch (_) {}
+      }
+
+      window.addEventListener('load', () => {
+        checkVersion();
+        window.setInterval(checkVersion, 5 * 60 * 1000);
+      }, {once: true});
     })();
   </script>
   <style>

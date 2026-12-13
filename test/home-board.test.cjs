@@ -42,9 +42,29 @@ test('accepts complete same-day data and rejects stale, future and malformed dat
     mutate(copy);
     assert.equal(validate(copy, {now}), false);
   }
-  const {message, schools, ...legacy} = fixture;
+  const {message, schools, family, climate, ...legacy} = fixture;
   assert.equal(validate(legacy, {now}), true);
   assert.equal(validate({...legacy, message: null}, {now}), true);
+});
+
+test('validates optional family and climate views, including unavailable and old payloads', () => {
+  for (const state of ['error', 'unavailable', 'not_published']) {
+    assert.equal(validate({...fixture, family: {state}, climate: {state: 'unavailable'}}, {now}), true);
+  }
+  assert.equal(validate({...fixture, family: {...fixture.family, state: 'stale', fetchedAt: null}}, {now}), true);
+  assert.equal(validate({...fixture, climate: {state: 'ok', rooms: []}}, {now}), true);
+  for (const mutate of [
+    data => { data.family.events[0].status = 'unknown'; },
+    data => { data.family.events[0].start = '13:70'; },
+    data => { data.family.events[0].personLabel = null; },
+    data => { data.family.fetchedAt = 'invalid'; },
+    data => { data.climate.rooms[0].at = 'not a time'; },
+    data => { data.climate.rooms[0].tempC = '21.4'; }
+  ]) {
+    const data = structuredClone(fixture);
+    mutate(data);
+    assert.equal(validate(data, {now}), false);
+  }
 });
 
 test('requires the fixed date, focus, school and garbage slots, even when they have no events', () => {
@@ -104,7 +124,6 @@ test('formats both wallet signals and units', () => {
 
 test('renders the TOP schedule and life columns, paginates both lists, and maintains warning and Paruru behavior', () => {
   const nodes = new Map();
-  const lifeClasses = new Set();
   const listeners = new Map();
   let frame;
   let scheduleText = [];
@@ -112,7 +131,6 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   const amounts = [];
   const walletSegments = [];
   const board = {hidden: false};
-  let availableBriefHeight = 500;
   let maximumScheduleItems = 100;
   let pending;
   let render;
@@ -141,7 +159,6 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   }
   const window = {
     addEventListener(name, callback) { listeners.set(name, [...(listeners.get(name) || []), callback]); },
-    getComputedStyle() { return {fontSize: '22px'}; },
     setTimeout(callback, delay) { pending = {callback, delay}; return pending; },
     setInterval(callback, delay) { assert.equal(delay, 60_000); checkPose = callback; },
     clearTimeout(timer) { if (pending === timer) pending = undefined; },
@@ -153,6 +170,8 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
         assert.equal(options.errorTitle, '家族予定を取得できません');
         assert.equal(options.maxCacheAgeMs, 24 * 60 * 60 * 1000);
         data = structuredClone(fixture);
+        delete data.family;
+        delete data.climate;
         render = options.render;
         data.board.find(row => row.key === 'now').value = '-';
         Object.assign(data.board.find(row => row.key === 'next'), {sub: '開館後'});
@@ -180,17 +199,11 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
           children: [],
           appendChild(child) { this.children.push(child); },
           replaceChildren(...children) { this.children = children.filter(Boolean); },
-          parentElement: {classList: {add: name => lifeClasses.add(name), remove: name => lifeClasses.delete(name)}},
-          get clientHeight() {
-            return id === 'schedule-body' ? maximumScheduleItems : availableBriefHeight + (lifeClasses.has('is-compact') ? 20 : 0);
-          },
+          get clientHeight() { return maximumScheduleItems; },
           get scrollHeight() {
-            if (id === 'schedule-body') {
-              const countItems = node => Number(node.tag === 'li') + (node.children || [])
-                .filter(child => typeof child === 'object').reduce((total, child) => total + countItems(child), 0);
-              return countItems(nodes.get('family-list')) + countItems(nodes.get('school-days'));
-            }
-            return (parseInt(nodes.get('home-message').style.fontSize, 10) || 22) * 20;
+            const countItems = node => Number(node.tag === 'li') + (node.children || [])
+              .filter(child => typeof child === 'object').reduce((total, child) => total + countItems(child), 0);
+            return countItems(nodes.get('family-list')) + countItems(nodes.get('school-days'));
           },
           getBoundingClientRect: () => ({height: 400, top: 240, left: 30, right: 670, bottom: 640}),
           classList: {toggle: (name, enabled) => { nodes.get(id).warning = [name, enabled]; }}
@@ -206,6 +219,7 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   }});
   const visible = id => nodes.get(id).children.map(node => node.textContent ?? node).join('');
   assert.doesNotMatch(visible('family-list'), /図書館で本を借りる/);
+  assert.equal(nodes.get('family-heading').textContent, 'これからの予定');
   assert.match(visible('family-list'), /家族10:45〜11:15広場で読み聞かせ 開館後/);
   assert.match(visible('family-list'), /家族共通終日読み聞かせ週間/);
   assert.match(visible('family-list'), /家族共通\/不明終日架空の祝日/);
@@ -219,31 +233,15 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   assert.match(visible('weather'), /立川 ☁️ 14℃12–15℃ ☔20%/);
   assert.doesNotMatch(visible('weather'), /10:30/);
   assert.equal(visible('weather-update'), '取得10:30');
+  assert.equal(nodes.get('weather').children.length, 6);
+  assert.match(visible('weather'), /リビング 実測欠測外気 実測欠測$/);
   assert.match(visible('briefs'), /ゴミ—/);
   assert.match(visible('school-days'), /今日小学校.*登校日　下校 14:10.*予定なし高校.*13:00〜14:30 合奏の合わせ.*大学/);
   assert.match(visible('school-days'), /時刻未定 フィールド実習 中止 実習/);
   assert.doesNotMatch(visible('school-days'), /明日|合唱練習|地域交流会/);
   assert.doesNotMatch(visible('briefs'), /学校日|登校日なし|校内イベント|合唱練習/);
   assert.match(visible('briefs'), /ひとこと🐧 /);
-  const foldedMessage = '架空のメッセージ本文を最後まで表示します。 '.repeat(6) + '末尾';
-  assert.ok(visible('briefs').includes('今日のメッセージ' + foldedMessage + ' 12/11 のメッセージ'));
-  const message = nodes.get('home-message');
-  assert.equal(message.style.fontSize, '');
-  assert.equal(lifeClasses.has('is-compact'), false);
-  availableBriefHeight = 420;
-  listeners.get('resize').forEach(callback => callback());
-  assert.equal(lifeClasses.has('is-compact'), true);
-  assert.equal(message.style.fontSize, '');
-  availableBriefHeight = 380;
-  listeners.get('resize').forEach(callback => callback());
-  assert.equal(message.style.fontSize, '20px');
-  availableBriefHeight = 340;
-  listeners.get('resize').forEach(callback => callback());
-  assert.equal(message.style.fontSize, '18px');
-  availableBriefHeight = 500;
-  listeners.get('resize').forEach(callback => callback());
-  assert.equal(message.style.fontSize, '');
-  assert.equal(lifeClasses.has('is-compact'), false);
+  assert.doesNotMatch(visible('briefs'), /今日のメッセージ|架空のメッセージ本文/);
   assert.equal(frame.firstChild.firstChild, undefined);
   assert.equal(typeof checkPose, 'function');
   assert.match(visible('hub-update'), /HUB 更新.*10:\d{2}:\d{2} · 朝/);
@@ -281,8 +279,8 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   render(data, {source: 'fixture', warning: false, statusText: '更新', now});
   assert.match(visible('weather'), /立川 くもり　最高 15℃ \/ 最低 12℃　降水 20%/);
   frame.firstChild.firstChild.events.get('load')();
-  assert.equal(frame['is-visible'], false, 'a paginated schedule leaves no room');
-  assert.match(visible('briefs'), /今日のメッセージ今日の文$/);
+  assert.equal(frame['is-visible'], true, 'ぱるる stays in くらし while the family list pages');
+  assert.doesNotMatch(visible('briefs'), /今日のメッセージ|今日の文/);
   assert.equal(pending.delay, 60_000);
   const shownPages = [remainingText, visible('family-list')];
   for (let number = 3; number <= pageCount; number++) {
@@ -302,7 +300,7 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   for (const row of data.board.filter(row => /^school_[1-3]$/.test(row.key))) row.value = '-';
   data.message = null;
   render(data, {source: 'fixture', warning: false, statusText: '更新', now});
-  assert.match(visible('briefs'), /今日のメッセージ—$/);
+  assert.doesNotMatch(visible('briefs'), /今日のメッセージ/);
   assert.equal(nodes.get('schedule-empty').hidden, false);
   assert.equal(nodes.get('family-warning').hidden, true);
   assert.equal(visible('family-list'), '');
@@ -380,6 +378,54 @@ test('renders the TOP schedule and life columns, paginates both lists, and maint
   liveNow += 1000;
   pending.callback();
   assert.match(visible('school-days'), /今日明日/);
+
+  data = structuredClone(fixture);
+  // Titles from tomorrow and similar spellings do not match today's snapshot.
+  data.family.events.find(event => event.title === '合奏の準備').allDay = false;
+  data.family.events.push({...data.family.events[3], title: '英語の口頭試験'});
+  showAt('16:00:00');
+  assert.equal(nodes.get('family-heading').textContent, '今日の予定');
+  const rows = nodes.get('family-list').children;
+  assert.deepEqual(rows.map(row => row.textContent), [
+    '家族共通/不明終日合奏の準備', '家族共通終日読み聞かせ週間', '家族共通/不明終日英語の口頭試験',
+    'あおい09:00〜09:30図書館へ本を返す 済', 'みどり15:45〜16:30木の実を集める いま',
+    'みどり17:30〜18:15紙のランタンを作る', '家族共通/不明19:30明日の持ち物を用意'
+  ]);
+  assert.equal(rows[3].attrs.class, 'family-row is-done');
+  assert.equal(rows[4].attrs.class, 'family-row is-now');
+  assert.match(visible('weather'), /リビング 実測21\.4℃ 10:12外気 実測8\.7℃ 09:50 古い$/);
+  assert.equal(nodes.get('weather').children[5].attrs.class, 'weather-measured is-stale');
+
+  data.family.state = 'stale';
+  data.climate.rooms[0].tempC = null;
+  data.climate.rooms.pop();
+  showAt('16:00:00');
+  assert.equal(nodes.get('family-warning').textContent, '更新遅れ 10:10');
+  assert.equal(nodes.get('family-warning').hidden, false);
+  assert.match(visible('family-list'), /図書館へ本を返す 済/);
+  assert.match(visible('weather'), /リビング 実測欠測外気 実測欠測$/);
+
+  data.climate = {state: 'unavailable'};
+  for (const state of ['error', 'unavailable']) {
+    data.family = {state};
+    showAt('16:00:00');
+    assert.equal(visible('family-list'), '');
+    assert.equal(nodes.get('schedule-empty').textContent, '予定を取得できません');
+    assert.equal(nodes.get('schedule-empty').hidden, false);
+    assert.equal(nodes.get('family-warning').hidden, true);
+    assert.match(visible('weather'), /リビング 実測欠測外気 実測欠測$/);
+  }
+  data.family = {...fixture.family, events: [], count: 0};
+  showAt('16:00:00');
+  assert.equal(nodes.get('schedule-empty').textContent, '今日の予定はありません');
+  assert.equal(nodes.get('schedule-empty').hidden, false);
+  data.family.events = fixture.family.events.filter(event => event.category === 'trash');
+  showAt('16:00:00');
+  assert.equal(nodes.get('schedule-empty').textContent, '表示する予定はありません');
+  data.family = {state: 'not_published'};
+  showAt('16:00:00');
+  assert.equal(nodes.get('family-heading').textContent, 'これからの予定');
+  assert.match(visible('family-list'), /図書館で本を借りる/);
 });
 
 test('uses the available schedule height with no manual scrolling and keeps money units together', () => {
