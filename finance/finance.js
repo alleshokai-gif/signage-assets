@@ -129,13 +129,18 @@
   const walletBudgetStates = new Map([
     ['unset','予算未設定'],['stale','予算が更新されていません'],
     ['error','予算の計算に失敗しました'],['not_published','毎朝8時の家計LINE送信時に更新（未更新）'],
-    ['unavailable','予算を取得できません']
+    ['unavailable','予算を取得できません'],
+    ['missing_week','週予算の予定がない週があります'],['conflict','週予算の予定が重複している週があります']
   ]);
+  const budgetWeek = value => row(value,{start:detailText,end:detailText,days:count,
+    weekly:nullable(nonnegative),state:detailText});
   function walletBudget(value) {
     const fields = {month:nullable(isMonth),budget:nullable(nonnegative),used:nullable(number),
       remaining:nullable(number),over:nullable(value => typeof value === 'boolean'),ratio:nullable(number),
       sources:value => row(value,{calendar:count,default:count,none:count}),
-      computedAt:nullable(value => detailText(value) && Number.isFinite(Date.parse(value)))};
+      computedAt:nullable(value => detailText(value) && Number.isFinite(Date.parse(value))),
+      source:optional(value => value === 'calendar' || value === 'wallet'),
+      weeks:optional(value => list(value,6,budgetWeek))};
     if (value?.state === 'ok') {
       return row(value,{...fields,state:state => state === 'ok'}) && isMonth(value.month) &&
         value.budget > 0 && number(value.used) && number(value.remaining) &&
@@ -565,7 +570,18 @@
         h('span',{},'使用 ' + amount(budget.used)),
         h('strong',{class:budget.over ? 'sv-negative' : ''},
           budget.over ? '超過 ' + amount(Math.abs(budget.remaining)) : '残り ' + amount(budget.remaining))) : null,
-      ok && budget.sources.default > 0 ? h('small',{class:'finance-dashboard-meta'},'既定の週予算を含む') : null);
+      ok && budget.sources.default > 0 ? h('small',{class:'finance-dashboard-meta'},'既定の週予算を含む') : null,
+      // Name the weeks that block the calendar budget, so the cause is fixable from the calendar.
+      Array.isArray(budget?.weeks) && budget.weeks.some(week => week.state !== 'ok')
+        ? h('small',{class:'finance-dashboard-meta'},budget.weeks.filter(week => week.state !== 'ok')
+          .map(week => budgetWeekLabel(week)).join('・')) : null,
+      ok && budget.source === 'calendar' ? h('small',{class:'finance-dashboard-meta'},'カレンダーの週予算から算出') : null);
+  }
+
+  function budgetWeekLabel(week) {
+    const start = Date.parse(week.start);
+    const day = Number.isFinite(start) ? budgetDay.format(new Date(start)) : '';
+    return (day ? day + '〜の週 ' : '') + (week.state === 'conflict' ? '重複' : week.state === 'missing' ? '未登録' : '要確認');
   }
 
   function dashboardLedger(wallet, budget, recent, now) {
