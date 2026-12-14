@@ -126,6 +126,30 @@
     (!groups.length || ordered(groups.map(group => group.period),check));
 
   const count = value => Number.isSafeInteger(value) && value >= 0;
+  const vendorYear = value => detailText(value) && /^\d{4}$/.test(value);
+  const vendorV2Summary = {
+    total:number,
+    unclassified:value => row(value,{amount:number,share:number}),
+    rows:rows => vendorRows(rows) && rows.length <= 20 && rows.every(([,label,value,share]) =>
+      label.trim() !== '未分類' && number(value) && number(share))
+  };
+  function vendorV2(data, now) {
+    const throughNow = value => isMonth(value) && value <= now;
+    const groups = (values, fields, check) => Array.isArray(values) &&
+      values.every(value => row(value,{...fields,...vendorV2Summary})) &&
+      (!values.length || ordered(values.map(value => value.period),check));
+    return detailText(data.generatedAt) && Number.isFinite(Date.parse(data.generatedAt)) &&
+      (number(data.ruleVersion) || detailText(data.ruleVersion) && !!data.ruleVersion.trim()) &&
+      row(data.coverage,{targetRows:count,classifiedRows:count,targetSpend:number,classifiedAmount:number,
+        unclassifiedRows:count,unclassifiedAmount:number,rateByCount:number,rateByAmount:number}) &&
+      row(data.rankings,{
+        monthly:values => groups(values,{period:throughNow},throughNow),
+        annual:values => groups(values,{period:vendorYear,through:throughNow},vendorYear) &&
+          values.every(value => value.through.startsWith(value.period + '-')),
+        all:value => row(value,{firstMonth:throughNow,lastMonth:throughNow,...vendorV2Summary}) &&
+          value.firstMonth <= value.lastMonth
+      }) && latest(data.rankings.monthly)?.period === data.month;
+  }
   const walletBudgetStates = new Map([
     ['unset','予算未設定'],['stale','予算が更新されていません'],
     ['error','予算の計算に失敗しました'],['not_published','毎朝8時の家計LINE送信時に更新（未更新）'],
@@ -207,11 +231,14 @@
         amounts(refunds) && count(skipped);
     },
     finance_vendor_rank(data, now) {
-      return isMonth(data.month) && data.month <= now && string(32)(data.window) &&
+      const compatibility = isMonth(data.month) && data.month <= now && string(32)(data.window) &&
         Array.isArray(data.current) && data.current.every(rankItem) &&
-        Array.isArray(data.overall) && data.overall.every(rankItem) && (data.rankings === undefined ||
+        Array.isArray(data.overall) && data.overall.every(rankItem);
+      if (!compatibility) return false;
+      if (data.source === 'v2') return vendorV2(data,now);
+      return (data.source === undefined || data.source === 'legacy') && (data.rankings === undefined ||
           row(data.rankings,{monthly:groups => vendorPeriods(groups,key => isMonth(key) && key <= now),
-            annual:groups => vendorPeriods(groups,key => typeof key === 'string' && /^\d{4}$/.test(key) && key <= now.slice(0,4)),
+            annual:groups => vendorPeriods(groups,key => vendorYear(key) && key <= now.slice(0,4)),
             recent:vendorRows,all:vendorRows}) && data.rankings.monthly.length > 0 &&
           latest(data.rankings.monthly).period === data.month);
     },
@@ -233,11 +260,12 @@
     finance_pickup:['month','items',{optional:'periods'}],
     finance_utility:['months','series',{optional:'bills'}],
     finance_tuition:['through','firstMonth','persons','others','refunds','skipped'],
-    finance_vendor_rank:['month','window','current','overall',{optional:'rankings'}],
+    finance_vendor_rank:['month','window','current','overall',{optional:'rankings'},{optional:'source'}],
     finance_spend_rank:['year','month','items',{optional:'months'}]
   };
   function validate(view, data, now) {
-    const keys = expectedKeys[view];
+    const keys = view === 'finance_vendor_rank' && data?.source === 'v2'
+      ? [...expectedKeys[view],'generatedAt','ruleVersion','coverage'] : expectedKeys[view];
     return Boolean(keys && now instanceof Date && Number.isFinite(now.getTime()) &&
       row(data,Object.fromEntries(keys.map(key => typeof key === 'string' ? [key,() => true] : [key.optional,optional(() => true)]))) && validators[view](data,monthAt(now)));
   }
@@ -476,6 +504,96 @@
     return pagedTable(['順位','支払先','金額','構成比'],rows.map(([rank,label,value,share]) =>
       [rank,h('span',{class:'finance-vendor-name',title:label},label),amount(value),
         number(share) ? percent.format(share) : '—']),[0,2,3]);
+  }
+
+  const vendorYen = new Intl.NumberFormat('en-US',{style:'currency',currency:'JPY'});
+  const vendorPercent = new Intl.NumberFormat('ja-JP',{style:'percent',minimumFractionDigits:1,maximumFractionDigits:1});
+  const vendorUpdated = new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',
+    hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const vendorModes = [['monthly','月'],['annual','年'],['all','全期間']];
+  let vendorMode = 'monthly';
+  const vendorPeriodsSelected = {};
+  let fitVendorRows;
+
+  function renderVendorV2({rankings,generatedAt,coverage}) {
+    const groups = {...rankings,all:[rankings.all]};
+    if (!groups[vendorMode].length) vendorMode = 'monthly';
+    const selected = Object.fromEntries(vendorModes.map(([key]) => {
+      const i = groups[key].findIndex(group => group.period === vendorPeriodsSelected[key]);
+      return [key,i < 0 ? groups[key].length - 1 : i];
+    }));
+    const heading = h('h2',{'aria-live':'polite'});
+    const date = h('time',{datetime:generatedAt},'更新 ' + vendorUpdated.format(new Date(generatedAt)));
+    const previous = h('button',{type:'button','aria-label':'前の期間'},'‹');
+    const next = h('button',{type:'button','aria-label':'次の期間'},'›');
+    const navigation = h('div',{class:'finance-cf-presets',role:'group','aria-label':'期間移動'},previous,next);
+    const buttons = vendorModes.map(([key,label]) => {
+      const button = h('button',{type:'button'},label);
+      button.disabled = !groups[key].length;
+      button.onclick = () => {
+        if (key === vendorMode || button.disabled) return;
+        vendorMode = key;
+        showPeriod();
+      };
+      return button;
+    });
+    const viewport = h('div',{class:'finance-vendor-rows'});
+    const head = h('thead',{},h('tr',{},['順位','支払先','金額','構成比'].map((label,i) =>
+      h('th',{scope:'col',class:i === 1 ? null : 'numeric'},label))));
+    const body = h('tbody');
+    const foot = h('tfoot');
+    viewport.appendChild(h('table',{class:'sv-table finance-table'},head,body,foot));
+    const shareCell = share => h('td',{class:'numeric'},vendorPercent.format(share),
+      h('span',{class:'finance-vendor-share','aria-hidden':'true',
+        style:'--vendor-share:' + Math.min(100,Math.max(0,share * 100)) + '%'}));
+    const moneyCell = value => h('td',{class:'numeric'},vendorYen.format(value));
+    let rows;
+
+    fitVendorRows = () => {
+      const height = viewport.clientHeight;
+      if (!height) return;
+      body.replaceChildren(...rows);
+      let remaining = height - head.getBoundingClientRect().height - foot.getBoundingClientRect().height - 1;
+      const shown = rows.findIndex(item => (remaining -= item.getBoundingClientRect().height) < 0);
+      if (shown !== -1) body.replaceChildren(...rows.slice(0,shown));
+    };
+
+    function showPeriod() {
+      const i = selected[vendorMode];
+      const group = groups[vendorMode][i];
+      navigation.hidden = vendorMode === 'all';
+      previous.disabled = i <= 0;
+      next.disabled = i >= groups[vendorMode].length - 1;
+      buttons.forEach((button,j) => button.setAttribute('aria-pressed',vendorModes[j][0] === vendorMode));
+      const labels = {
+        monthly:() => period(group.period),
+        annual:() => group.period + '年（' + monthNumber(group.through) + 'まで）',
+        all:() => '全期間 ' + span([group.firstMonth,group.lastMonth])
+      };
+      heading.textContent = labels[vendorMode]();
+      rows = group.rows.map(([rank,label,value,share]) => h('tr',{},h('td',{class:'numeric'},rank),
+        h('td',{},h('span',{class:'finance-vendor-name',title:label},label)),moneyCell(value),shareCell(share)));
+      foot.replaceChildren(h('tr',{},h('td'),h('th',{scope:'row'},'未分類'),
+        moneyCell(group.unclassified.amount),shareCell(group.unclassified.share)));
+      fitVendorRows();
+    }
+
+    const move = step => {
+      const i = selected[vendorMode] + step;
+      if (vendorMode === 'all' || !groups[vendorMode][i]) return;
+      selected[vendorMode] = i;
+      vendorPeriodsSelected[vendorMode] = groups[vendorMode][i].period;
+      showPeriod();
+    };
+    previous.onclick = () => move(-1);
+    next.onclick = () => move(1);
+    showPeriod();
+    return h('section',{class:'finance-panel finance-vendor-v2'},
+      h('div',{class:'finance-cf-range finance-vendor-controls'},
+        h('div',{class:'finance-cf-presets',role:'group','aria-label':'集計区分'},buttons),navigation),
+      h('div',{class:'finance-vendor-heading'},heading,date),viewport,
+      h('footer',{class:'finance-vendor-coverage'},'分類率 件数 ' + vendorPercent.format(coverage.rateByCount) +
+        ' ・ 金額 ' + vendorPercent.format(coverage.rateByAmount)));
   }
   function details(title, children) {
     const tables = [].concat(children);
@@ -1258,13 +1376,14 @@
     const redraw = () => {
       if (board.hidden) return;
       layoutTablePages(content);
+      fitVendorRows?.();
       plots.forEach(draw => draw());
     };
     const rotatesTables = ['finance_cashflow','finance_pickup','finance_vendor_rank','finance_spend_rank'].includes(view);
     let shownSnapshot;
     if (rotatesTables) {
       content.addEventListener('pointerdown',event => {
-        if (event.pointerType === 'touch') scheduleTablePages(touchPauseMs);
+        if (event.pointerType === 'touch' && !fitVendorRows) scheduleTablePages(touchPauseMs);
       });
     }
     if (rotatesTables) {
@@ -1277,14 +1396,21 @@
     SignageView.load({view,maxCacheAgeMs,
       validate:(data,{now}) => validate(view,data,now),
       render(data,meta) {
-        status.textContent = (meta.source === 'fixture' ? 'サンプル · ' : '') + meta.statusText;
+        const vendorV2 = view === 'finance_vendor_rank' && data.source === 'v2';
+        status.textContent = vendorV2 && !meta.warning ? (meta.source === 'fixture' ? 'サンプル' : '') :
+          (meta.source === 'fixture' ? 'サンプル · ' : '') + meta.statusText;
         status.classList.toggle('sv-warning',meta.warning);
         // A routine refresh of identical data must not turn a page during a touch pause.
         const snapshot = rotatesTables ? JSON.stringify([view === 'finance_vendor_rank' ?
           monthAt(meta.now || new Date()) : '',data]) : undefined;
         if (rotatesTables && snapshot === shownSnapshot) return;
         plots = [];
-        content.replaceChildren(...[].concat(renderers[view](data,meta)));
+        fitVendorRows = undefined;
+        if (vendorV2) {
+          window.clearTimeout(tablePageTimer);
+          tablePageTimer = undefined;
+        }
+        content.replaceChildren(...[].concat(vendorV2 ? renderVendorV2(data) : renderers[view](data,meta)));
         shownSnapshot = snapshot;
         redraw();
       }

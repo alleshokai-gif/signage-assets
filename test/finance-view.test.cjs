@@ -13,6 +13,14 @@ const code = ['assets/signage-view/client.js','assets/signage-view/chart.js',
   'finance/finance-charts.js'].map(name => fs.readFileSync(path.join(root,name),'utf8')).join('\n');
 const now = new Date('2026-12-11T15:00:00Z');
 
+function legacyVendors({month,current,overall,rankings}) {
+  const {period,rows} = rankings.monthly.at(-1);
+  const recent = rankings.all.rows;
+  return {source:'legacy',month,window:'直近12か月',current,overall,rankings:{
+    monthly:[{period,rows}],annual:rankings.annual.map(({period,rows}) => ({period,rows})),recent,all:rows
+  }};
+}
+
 class Node {
   constructor(tag, value = '') {
     this.tagName = tag;
@@ -68,7 +76,8 @@ function harness(page,{height = 760,storage} = {}) {
   const scheduled = new Map();
   let timer = 0;
   let onVisibilityChange;
-  const window = {document,localStorage:storage,addEventListener() {},getComputedStyle:() => ({fontSize:'17px'}),
+  const window = {document,localStorage:storage,addEventListener(name,callback) { this['on' + name] = callback; },
+    getComputedStyle:() => ({fontSize:'17px'}),
     MutationObserver:class {
       constructor(callback) { onVisibilityChange = callback; }
       observe(target,options) {
@@ -107,7 +116,7 @@ for (const page of pages) {
     assert.ok(content.find('h2').length > 0 || page === 'pickup' && content.find('select').length === 1);
     assert.ok(content.find('svg').length > 0 || content.find('tbody').length > 0);
     if (page === 'vendor-rank') {
-      assert.equal(content.find('tr').length,32);
+      assert.equal(content.find('tr').length,22);
       assert.match(content.textContent,/サンプルマーケット/);
     }
     if (page === 'dashboard') {
@@ -561,7 +570,7 @@ for (const [page,height,counter] of [
 ]) {
   test(page + ' keeps its page during an error and resumes when shown', () => {
     const {options,fixture,content,scheduled,setHidden} = harness(page,{height});
-    options.render(fixture,{source:'live',statusText:'更新',warning:false,now});
+    options.render(page === 'vendor-rank' ? legacyVendors(fixture) : fixture,{source:'live',statusText:'更新',warning:false,now});
     const position = () => content.querySelector(counter).textContent;
     const tick = () => {
       assert.equal(scheduled.size,1);
@@ -637,7 +646,8 @@ test('spend ranking switches period, compares only matching actual months and di
 });
 
 test('shows the recent aggregate first and identifies the final monthly source period', () => {
-  const {options,fixture,content} = harness('vendor-rank');
+  const {options,fixture:v2,content} = harness('vendor-rank');
+  const fixture = legacyVendors(v2);
   const label = '架'.repeat(22) + '🛒長い支払先';
   fixture.month = fixture.rankings.monthly.at(-1).period = '2025-12';
   fixture.rankings.monthly.at(-1).rows[0] = [1,label,100,0.125];
@@ -656,7 +666,8 @@ test('shows the recent aggregate first and identifies the final monthly source p
 });
 
 test('advances all fitted table pages after 20 seconds and holds them for 60 seconds on touch', () => {
-  const {options,fixture,content,scheduled} = harness('vendor-rank',{height:152});
+  const {options,fixture:v2,content,scheduled} = harness('vendor-rank',{height:152});
+  const fixture = legacyVendors(v2);
   const render = () => options.render(fixture,{source:'fixture',statusText:'更新',warning:false,now});
   const counters = () => content.querySelectorAll('.finance-table-page-count').map(node => node.textContent);
   const tick = delay => {
@@ -677,6 +688,99 @@ test('advances all fitted table pages after 20 seconds and holds them for 60 sec
   assert.deepEqual(counters(),['2 / 3 ページ','2 / 5 ページ']);
   tick(60000);
   assert.deepEqual(counters(),['3 / 3 ページ','3 / 5 ページ']);
+});
+
+test('vendor rank still accepts cached data without a source or rankings', () => {
+  const {options,fixture,content} = harness('vendor-rank');
+  const {month,window,current,overall} = legacyVendors(fixture);
+  const data = {month,window,current,overall};
+  assert.equal(options.validate(data,{now}),true);
+  options.render(data,{source:'cache',statusText:'更新失敗',warning:true,now});
+  assert.match(content.textContent,/直近12か月.*月間ランキング/);
+  assert.match(content.textContent,/12,345円/);
+  assert.doesNotMatch(content.textContent,/分類率/);
+});
+
+test('vendor v2 rejects an invalid timestamp, missing coverage and ranked 未分類', () => {
+  const {options,fixture} = harness('vendor-rank');
+  assert.equal(options.validate({...fixture,generatedAt:'更新日時'},{now}),false);
+  assert.equal(options.validate({...fixture,coverage:undefined},{now}),false);
+  assert.equal(options.validate({...fixture,ruleVersion:2},{now}),true);
+  fixture.rankings.monthly.at(-1).rows[0][1] = '未分類';
+  assert.equal(options.validate(fixture,{now}),false);
+});
+
+test('vendor v2 defaults to the latest month, fits ranked rows and always shows the summary', () => {
+  const {options,fixture,content,scheduled,window} = harness('vendor-rank',{height:391});
+  options.render(fixture,{source:'live',statusText:'更新',warning:false,now});
+  const button = label => content.find('button').find(node => (node.attributes['aria-label'] || node.textContent) === label);
+  const ranks = () => content.find('tbody')[0].find('tr');
+  const unclassified = () => content.find('tfoot')[0].find('tr')[0];
+  assert.equal(content.find('h2')[0].textContent,'2026年11月');
+  assert.equal(content.find('time')[0].textContent,'更新 12/14 20:05');
+  assert.equal(button('月').attributes['aria-pressed'],'true');
+  assert.equal(button('次の期間').disabled,true);
+  assert.equal(ranks().length,11);
+  assert.deepEqual(ranks()[0].find('td').slice(2).map(cell => cell.textContent),['¥12,345','12.3%']);
+  assert.equal(ranks()[0].querySelector('.finance-vendor-share').attributes.style,'--vendor-share:12.345%');
+  assert.equal(unclassified().textContent,'未分類¥17,15517.2%');
+  assert.equal(unclassified().find('td')[0].textContent,'');
+  assert.equal(content.find('footer')[0].textContent,'分類率 件数 85.0% ・ 金額 80.0%');
+
+  const longName = ranks()[0].querySelector('.finance-vendor-name');
+  const label = fixture.rankings.monthly.at(-1).rows[0][1];
+  assert.equal(longName.textContent,label);
+  assert.equal(longName.attributes.title,label);
+  assert.match(finance('finance.css'),/\.finance-vendor-v2 \.finance-vendor-name\s*\{\s*white-space: nowrap;\s*overflow: hidden;\s*text-overflow: ellipsis;/);
+
+  content.querySelector('.finance-vendor-rows').clientHeight = 761;
+  window.onresize();
+  assert.equal(ranks().length,20);
+  assert.equal(unclassified().textContent,'未分類¥17,15517.2%');
+  content.onpointerdown({pointerType:'touch'});
+  assert.equal(scheduled.size,0);
+});
+
+test('vendor v2 switches periods, stops at both bounds and keeps the manual choice on refresh', () => {
+  const {options,fixture,content} = harness('vendor-rank');
+  const render = () => options.render(fixture,{source:'live',statusText:'更新',warning:false,now});
+  const button = label => content.find('button').find(node => (node.attributes['aria-label'] || node.textContent) === label);
+  const heading = () => content.find('h2')[0].textContent;
+  const summary = () => content.find('tfoot')[0].textContent;
+  const stepBetween = (earlier,later) => {
+    const previous = button('前の期間');
+    const next = button('次の期間');
+    assert.equal(next.disabled,true);
+    next.onclick();
+    assert.equal(heading(),later);
+    previous.onclick();
+    assert.equal(heading(),earlier);
+    assert.equal(previous.disabled,true);
+    assert.equal(next.disabled,false);
+    previous.onclick();
+    assert.equal(heading(),earlier);
+    next.onclick();
+    assert.equal(heading(),later);
+  };
+
+  render();
+  stepBetween('2026年10月','2026年11月');
+  button('前の期間').onclick();
+  assert.equal(summary(),'未分類¥12,00020.0%');
+  button('年').onclick();
+  assert.equal(button('年').attributes['aria-pressed'],'true');
+  assert.equal(summary(),'未分類¥30,00015.0%');
+  stepBetween('2025年（12月まで）','2026年（11月まで）');
+  button('全期間').onclick();
+  assert.equal(button('全期間').attributes['aria-pressed'],'true');
+  assert.equal(heading(),'全期間 2019年12月〜2026年11月');
+  assert.equal(summary(),'未分類¥80,00020.0%');
+  assert.equal(content.find('div').find(node => node.attributes['aria-label'] === '期間移動').hidden,true);
+  button('月').onclick();
+  fixture.generatedAt = '2026-12-15T00:06:00Z';
+  render();
+  assert.equal(heading(),'2026年10月');
+  assert.equal(content.find('time')[0].textContent,'更新 12/15 09:06');
 });
 
 test('marks skipped cashflow months with their calendar range and a gap in the plot', () => {
