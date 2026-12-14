@@ -141,6 +141,60 @@ body {
 .school-tag.is-off { color: var(--sv-caution); }
 .school-tag.is-cancelled { color: var(--sv-negative); }
 
+.home-content .school-days {
+  /* Type label and content keep the shared TOP card body size; secondary text is relative to it. */
+  --school-type-size: 1em;
+  --school-name-size: .74em;
+  --school-time-size: .8em;
+  --school-content-size: 1em;
+  --school-badge-size: .74em;
+  --school-ink: var(--sv-ink);
+  --school-muted: var(--sv-muted);
+  --school-bold: 700;
+  --school-regular: 400;
+  --school-space: .14em;
+  --school-column-gap: .42em;
+}
+.home-content .school-row {
+  grid-template-columns: 4.6em var(--school-day-columns);
+  column-gap: var(--school-column-gap);
+}
+.home-content .school-group { padding-block: calc(2 * var(--school-space)); }
+.home-content .school-group h3 {
+  color: var(--school-ink);
+  font-size: var(--school-type-size);
+  font-weight: var(--school-bold);
+}
+.home-content .school-name {
+  margin-top: var(--school-space);
+  color: var(--school-muted);
+  font-size: var(--school-name-size);
+  font-weight: var(--school-regular);
+}
+.home-content .school-cell li { padding: var(--school-space) 0; }
+.home-content .school-day-label,
+.school-content { color: var(--school-ink); font-weight: var(--school-bold); }
+.school-time,
+.school-subtitle {
+  color: var(--school-muted);
+  font-size: var(--school-time-size);
+}
+.school-subtitle { margin: 0; font-weight: var(--school-bold); }
+.school-subsection + .school-subsection { margin-top: calc(2 * var(--school-space)); }
+/* A section whose items moved to another page keeps no orphan heading. */
+.school-subsection:has(> ul:empty) { display: none; }
+.school-class > .school-time,
+.school-class > .school-content { display: block; }
+.home-content .school-state:not(.sv-warning) { color: var(--school-muted); }
+.home-content .school-tag {
+  color: var(--school-muted);
+  font-size: var(--school-badge-size);
+  font-weight: var(--school-regular);
+}
+.home-content .school-tag.is-off,
+.home-content .school-tag.is-tentative { color: var(--sv-caution); }
+.home-content .school-tag.is-cancelled { color: var(--sv-negative); }
+
 .weather-panel {
   grid-column: 1 / -1;
   flex-direction: row;

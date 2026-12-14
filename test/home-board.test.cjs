@@ -364,11 +364,11 @@ test('renders independent family and school pages, warnings, and the parent pose
   assert.deepEqual(window.document.getElementById('life').children, [nodes.get('briefs')]);
   assert.match(visible('weather'), /リビング 実測欠測 — g\/m³外気 実測欠測 — g\/m³$/);
   assert.match(visible('briefs'), /ゴミ—/);
-  assert.match(visible('school-days'), /今日明日ひかり小学校登校日　下校 14:10.*予定なし高校.*13:00〜14:30 合奏の合わせ.*大学/);
-  assert.match(visible('school-days'), /時刻未定 フィールド実習 中止 実習/);
+  assert.match(visible('school-days'), /今日明日小学校ひかり小学校登校日下校 14:10.*予定なし高校.*13:00〜14:30 合奏の合わせ.*大学/);
+  assert.match(visible('school-days'), /時刻未定フィールド実習 休講 実習/);
   const schoolLabels = nodes.get('school-days').children.filter(node => node.tag === 'section')
     .map(node => node.children[0].textContent);
-  assert.deepEqual(schoolLabels, ['ひかり小学校', '高校青空高校', '大学さざなみ大学']);
+  assert.deepEqual(schoolLabels, ['小学校ひかり小学校', '高校青空高校', '大学さざなみ大学']);
   assert.doesNotMatch(visible('school-days'), /合唱練習|地域交流会|別のページに表示/);
   assert.doesNotMatch(visible('briefs'), /学校日|登校日なし|校内イベント|合唱練習/);
   assert.match(visible('briefs'), /🐧ひとこと/);
@@ -453,7 +453,7 @@ test('renders independent family and school pages, warnings, and the parent pose
   assert.match(visible('school-days'), /今日明日.*部活動 休み/);
   data.schools.days[1].groups[2].truncated = 3;
   showAt('15:00:00');
-  assert.match(visible('school-days'), /今日明日.*おやすみ.*時刻未定 部活動 休み.*10:00〜11:00 英語の口頭試験 試験ほか 3 件/);
+  assert.match(visible('school-days'), /今日明日.*おやすみ.*部活部活動 休み.*10:00〜11:00英語の口頭試験 試験ほか 3 件/);
   assert.equal(nodes.get('school-days').warning[1], true);
   assert.doesNotMatch(visible('school-days'), /合唱練習|地域交流会/);
 
@@ -467,7 +467,7 @@ test('renders independent family and school pages, warnings, and the parent pose
     pending.callback();
     schoolPages.push(visible('school-days'));
   }
-  for (const title of ['合奏の合わせ', '部活動 休み', 'フィールド実習', '英語の口頭試験', 'ほか 3 件']) {
+  for (const title of ['登校日', '下校 14:10', '合奏の合わせ', '部活動 休み', 'フィールド実習', '英語の口頭試験', 'ほか 3 件']) {
     assert.equal(schoolPages.filter(text => text.includes(title)).length, 1, title);
   }
   maximumFamilyItems = 100;
@@ -481,15 +481,19 @@ test('renders independent family and school pages, warnings, and the parent pose
     for (const group of data.schools.days[0].groups) group.events = [];
     showAt('14:59:59');
     const sections = nodes.get('school-days').children.filter(node => node.tag === 'section');
-    assert.deepEqual(sections.map(node => node.attrs['aria-label']), ['ひかり小学校', '高校', '大学']);
-    assert.ok(sections.every(node => node.textContent.includes(expected)), state);
+    assert.deepEqual(sections.map(node => node.attrs['aria-label']), ['小学校', '高校', '大学']);
+    const today = sections.map(node => node.children[1].textContent);
+    assert.ok(today[0].includes(expected) && today[2].includes(expected), state);
+    const clubState = ['ready', 'stale'].includes(state) ? '予定なし' : '未取得';
+    assert.equal(today[1], (state === 'stale' ? '古いデータ' : '') + '学校未取得部活' + clubState);
   }
   data.schools = {state: 'unavailable', days: []};
   showAt('14:59:59');
-  assert.equal(visible('school-days').match(/取得できません/g).length, 6);
+  assert.equal(visible('school-days').match(/取得できません/g).length, 4);
+  assert.equal(visible('school-days').match(/未取得/g).length, 4);
   delete data.schools;
   showAt('14:59:59');
-  assert.equal(visible('school-days').match(/更新待ち/g).length, 6);
+  assert.equal(visible('school-days').match(/更新待ち/g).length, 4);
   assert.doesNotMatch(visible('school-days'), /予定なし/);
 
   data.schools = structuredClone(fixture.schools);
@@ -571,6 +575,82 @@ test('uses the available schedule height with no manual scrolling and keeps mone
   assert.doesNotMatch(css, /\.(schedule-body|school-events)\s*\{[^}]*overflow-y:\s*(auto|scroll)/);
   assert.doesNotMatch(css, /\.briefs\s*\{[^}]*overflow-y:\s*(auto|scroll)/);
   assert.match(css, /\.wallet-amount\s*\{[^}]*white-space:\s*nowrap/);
+});
+
+test('TOP renders the new school fields and keeps the old high school feed in 部活', () => {
+  function node(tag, attrs, ...content) {
+    return {tag, attrs, children: content.flat(Infinity).filter(Boolean),
+      classList: {toggle() {}},
+      replaceChildren(...children) { this.children = children; },
+      get textContent() { return this.children.map(child => child.textContent ?? child).join(''); }};
+  }
+  const context = {module: {exports: {}}, window: {SignageView: {h: node}}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../home/home-board.js'), 'utf8'), context);
+  const {renderSchools} = context.module.exports;
+  const container = node('div', {});
+  const event = (title, fields = {}) => ({title, startTime: '', endTime: '', timeStatus: 'not_listed',
+    status: 'planned', category: '', allDay: false, kind: '', ...fields});
+  const date = '2026-12-14';
+  const groups = [
+    {type: 'elementary', name: '架空第一小学校', day: {label: '登校日', periods: '5', dismissal: '15:17'},
+      events: [event('架空の作品展示')]},
+    {type: 'high_school', name: '架空 第二高校', clubName: '架空部',
+      school: {state: 'ready', events: []},
+      club: {state: 'ready', events: [
+        event('休み', {category: 'rest', timeStatus: 'undecided'}),
+        event('架空の部活動', {status: 'off', timeStatus: 'specified', startTime: '16:12', endTime: '17:13'})
+      ]}, events: [event('架空のミラー')]},
+    {type: 'university', name: '架空第三大学', events: [
+      event('架空の科目甲', {timeStatus: 'specified', startTime: '09:21', endTime: '10:22', status: 'cancelled', kind: '授業'}),
+      event('架空の科目乙', {timeStatus: 'partial', endTime: '12:23', status: 'tentative', kind: '試験'}),
+      event('架空の科目丙', {timeStatus: 'undecided'})
+    ]}
+  ];
+  const next = [
+    {...groups[0], day: {label: 'おやすみ', periods: ''}, events: []},
+    {...groups[1], school: {state: 'unavailable', events: [event('架空の古い行事')]},
+      club: {state: 'not_published', events: []}, events: []},
+    {...groups[2], events: []}
+  ];
+  const schools = {days: [{date, which: 'today', state: 'ready', groups},
+    {date: '2026-12-15', which: 'tomorrow', state: 'ready', groups: next}]};
+  const render = () => {
+    for (const {list, items} of renderSchools(container, {date, schools})) list.replaceChildren(...items);
+    return container.children.slice(1).map(section => section.children);
+  };
+
+  const [elementary, high, university] = render();
+  assert.deepEqual([elementary, high, university].map(([heading]) =>
+    [heading.children[0], heading.children[1].tag, heading.children[1].textContent]), [
+    ['小学校', 'small', '架空第一小学校'], ['高校', 'small', '架空 第二高校'], ['大学', 'small', '架空第三大学']
+  ]);
+  assert.deepEqual(elementary[1].children[0].children.map(item => item.textContent),
+    ['登校日', '5校時', '下校 15:17', '架空の作品展示']);
+  assert.doesNotMatch(elementary[2].textContent, /校時/);
+  assert.deepEqual(high[1].children.map(section => section.textContent), ['学校予定なし', '部活 休み架空の部活動 休み']);
+  assert.deepEqual(high[2].children.map(section => section.textContent), ['学校未取得', '部活未取得']);
+  for (const rest of high[1].children[1].children[1].children) {
+    assert.equal(rest.children[0].children.at(-1).attrs.class, 'school-tag is-off');
+  }
+  const classes = university[1].children[0].children;
+  assert.deepEqual(classes.map(item => item.children.map(line => [line.attrs.class, line.textContent])), [
+    [['school-time', '09:21〜10:22'], ['school-content', '架空の科目甲 休講']],
+    [['school-time', '〜12:23'], ['school-content', '架空の科目乙 未定 試験']],
+    [['school-time', '時刻未定'], ['school-content', '架空の科目丙']]
+  ]);
+  assert.equal(classes[0].children[1].children.at(-1).attrs.class, 'school-tag is-cancelled');
+  assert.equal(classes[1].children[1].children.at(-1).attrs.class, 'school-tag');
+
+  groups[0].day.periods = '短縮校時';
+  groups[1].school.events = [event('架空の式典', {allDay: true, timeStatus: 'undecided'})];
+  assert.equal(render()[0][1].children[0].children[1].textContent, '短縮校時');
+  assert.equal(render()[1][1].children[0].textContent, '学校架空の式典');
+
+  groups[1] = {type: 'high_school', name: '架空旧高校 架空旧部',
+    events: [event('架空の旧部活動', {timeStatus: 'partial', endTime: '17:25'})]};
+  const [heading, today] = render()[1];
+  assert.equal(heading.children[1].textContent, '架空旧高校');
+  assert.deepEqual(today.children.map(section => section.textContent), ['学校未取得', '部活〜17:25 架空の旧部活動']);
 });
 
 test('pages an oversized school row without dropping text or breaking a grapheme', () => {

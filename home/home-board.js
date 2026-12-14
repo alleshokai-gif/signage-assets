@@ -172,7 +172,7 @@
       : '未取得';
   }
 
-  function schoolTime({startTime, endTime, timeStatus}) {
+  function familySchoolTime({startTime, endTime, timeStatus}) {
     if (timeStatus === 'specified' && clockTime.test(startTime) && clockTime.test(endTime)) {
       return startTime + '〜' + endTime;
     }
@@ -183,68 +183,149 @@
     return '時刻未定';
   }
 
+  const validSchoolEvents = events => Array.isArray(events) && events.every(event =>
+    event && typeof event.title === 'string');
+  const isSchoolRest = event => event.status === 'off' || event.category === 'rest';
+  const hasSchoolSections = group => group?.school !== undefined || group?.club !== undefined;
+  const schoolStateClass = state => ['stale', 'error', 'unavailable'].includes(state) ? 'sv-warning' : 'event-note';
+  const schoolDismissal = day => hasText(day?.dismissal)
+    ? day.dismissal.trim().replace(/^(\d:[0-5]\d)$/, '0$1') : '';
+
+  function schoolTime({startTime, endTime, timeStatus, allDay}, rest) {
+    if (allDay || rest) return '';
+    if (timeStatus === 'undecided') return '時刻未定';
+    if (timeStatus !== 'specified' && timeStatus !== 'partial') return '';
+    const start = clockTime.test(startTime) ? startTime : '';
+    const end = clockTime.test(endTime) ? endTime : '';
+    return end ? start + '〜' + end : start ? start + '〜' : '';
+  }
+
+  function renderSchoolEvent(event, type) {
+    const {h} = window.SignageView;
+    const rest = isSchoolRest(event);
+    const university = type === 'university';
+    const status = rest ? '休み' : event.status === 'cancelled' ? (university ? '休講' : '中止')
+      : university && event.status === 'tentative' ? '未定' : '';
+    const time = schoolTime(event, rest);
+    const content = h('span', {class: 'school-content'},
+      (event.title !== status && event.title) && h('span', {class: 'school-event-title'}, event.title),
+      status && [' ', h('span', {class: 'school-tag is-' + (rest ? 'off' : event.status)}, status)],
+      university && hasText(event.kind) && event.kind.trim() !== '授業' &&
+        [' ', h('span', {class: 'school-tag'}, event.kind)]);
+    return h('li', {class: university ? 'school-event school-class' : 'school-event'},
+      time && h('span', {class: 'school-time'}, time), time && !university && ' ', content);
+  }
+
+  function renderFamilySchoolCell({type, group, state, events, makeList}) {
+    const {h} = window.SignageView;
+    const summary = type === 'elementary' ? group?.day : undefined;
+    const label = hasText(summary?.label) && summary.label;
+    const dismissal = schoolDismissal(summary);
+    const items = events.map(event => {
+      const status = event.status === 'off' ? '休み' : event.status === 'cancelled' ? '中止' : '';
+      return h('li', {class: 'school-event'},
+        h('span', {class: 'event-time'}, familySchoolTime(event)),
+        event.title !== status && [' ', event.title],
+        status && [' ', h('span', {class: 'school-tag is-' + event.status}, status)],
+        type === 'university' && hasText(event.kind) && [' ', h('span', {class: 'school-tag'}, event.kind)],
+        event.allDay === true && [' ', h('span', {class: 'school-tag'}, '終日')]);
+    });
+    if (['ready', 'stale'].includes(state) && Number.isInteger(group?.truncated) && group.truncated > 0) {
+      items.push(h('li', {class: 'event-note'}, 'ほか ' + group.truncated + ' 件'));
+    }
+    return [
+      (label || dismissal) && h('p', {class: 'school-day-label'}, label,
+        label && dismissal && '　', dismissal && '下校 ' + dismissal),
+      (state !== 'ready' || !items.length) &&
+        h('p', {class: 'school-state ' + schoolStateClass(state)}, schoolStates.get(state)),
+      makeList(items),
+      items.length > 0 && h('p', {class: 'schedule-continuation event-note'}, '別のページに表示')
+    ];
+  }
+
+  function renderTopSchoolCell({type, group, state, events, makeList}) {
+    const {h} = window.SignageView;
+    const available = state === 'ready' || state === 'stale';
+    const stale = state === 'stale' && h('p', {class: 'school-state sv-warning'}, schoolStates.get(state));
+    const omitted = available && Number.isInteger(group?.truncated) && group.truncated > 0 &&
+      h('li', {class: 'school-state'}, 'ほか ' + group.truncated + ' 件');
+    if (type === 'high_school') {
+      const legacy = !hasSchoolSections(group);
+      const school = group?.school;
+      const club = legacy ? {state: available && validSchoolEvents(group?.events) ? 'ready' : state, events} : group?.club;
+      const section = (label, source, extra) => {
+        const ready = available && source?.state === 'ready' && validSchoolEvents(source.events);
+        const items = ready ? source.events.map(event => renderSchoolEvent(event, type)) : [];
+        if (ready && extra) items.push(extra);
+        if (!items.length) items.push(h('li', {class: 'school-state'}, ready ? '予定なし' : '未取得'));
+        return h('div', {class: 'school-subsection'}, h('p', {class: 'school-subtitle'}, label), makeList(items, label));
+      };
+      return [stale, section('学校', school), section('部活', club, omitted)];
+    }
+
+    const summary = type === 'elementary' ? group?.day : undefined;
+    const periods = typeof summary?.periods === 'string' ? summary.periods.trim() : '';
+    const dismissal = schoolDismissal(summary);
+    const items = [];
+    if (hasText(summary?.label)) items.push(h('li', {class: 'school-day-label'}, summary.label));
+    if (periods) items.push(h('li', {}, /^\d+$/.test(periods) ? periods + '校時' : summary.periods));
+    if (dismissal) items.push(h('li', {class: 'school-time'}, '下校 ' + dismissal));
+    if ((!available || !events.length) && !stale && !omitted) {
+      items.push(h('li', {class: 'school-state ' + schoolStateClass(state)}, schoolStates.get(state)));
+    }
+    items.push(...events.map(event => renderSchoolEvent(event, type)));
+    if (omitted) items.push(omitted);
+    return [stale, makeList(items)];
+  }
+
   function renderSchools(container, {date, schools}, {familyView = false} = {}) {
     const {h} = window.SignageView;
     // Advance the JST calendar key independently of the browser's time zone.
     const nextDate = new Date(date + 'T00:00:00Z');
     nextDate.setUTCDate(nextDate.getUTCDate() + 1);
-    const days = [['今日', 'today', date], ['明日', 'tomorrow', nextDate.toISOString().slice(0, 10)]];
+    const days = [['今日', 'today', date], ['明日', 'tomorrow', nextDate.toISOString().slice(0, 10)]]
+      .map(([label, which, key]) => [label, Array.isArray(schools?.days)
+        ? schools.days.find(day => day?.which === which && day.date === key) : undefined]);
     const lists = [];
     container.classList.toggle('has-tomorrow', true);
     container.replaceChildren(
       h('div', {class: 'school-row school-day-heading'},
         days.map(([label]) => h('span', {}, label))),
-      ...schoolTypes.map(([type, genericLabel]) => {
-        // The elementary row is labelled with its own school name (supplied by the private API data),
-        // so the generic 「小学校」 is not shown twice; other rows keep the generic label + name.
-        const dataName = type === 'elementary' && Array.isArray(schools?.days) ? schools.days
-          .map(day => Array.isArray(day?.groups) ? day.groups.find(entry => entry?.type === type) : undefined)
-          .map(group => group?.name).find(value => hasText(value) && value.trim() !== genericLabel) : undefined;
-        const schoolName = dataName;
-        const label = schoolName || genericLabel;
-        let name;
-        const cells = days.map(([dayLabel, which, dayDate]) => {
-          const day = Array.isArray(schools?.days)
-            ? schools.days.find(entry => entry?.which === which && entry.date === dayDate) : undefined;
-          const group = Array.isArray(day?.groups) ? day.groups.find(entry => entry?.type === type) : undefined;
-          const validGroup = Array.isArray(group?.events) && group.events.every(event =>
-            event && typeof event.title === 'string');
+      ...schoolTypes.map(([type, typeLabel]) => {
+        const groups = days.map(([, day]) => Array.isArray(day?.groups)
+          ? day.groups.find(group => group?.type === type) : undefined);
+        const named = groups.find(group => hasText(group?.name) && group.name.trim() !== typeLabel)
+          || groups.find(group => hasText(group?.name));
+        const name = named?.name.trim();
+        const familyElementary = familyView && type === 'elementary' && name !== typeLabel && name;
+        const label = familyElementary || typeLabel;
+        let formalName = familyElementary ? '' : name;
+        if (type === 'high_school' && name) {
+          if (!familyView && !hasSchoolSections(named)) formalName = name.split(/\s/u, 1)[0];
+          if (familyView && hasText(named.clubName)) formalName = name + ' ' + named.clubName;
+        }
+        const cells = days.map(([dayLabel, day], index) => {
+          const group = groups[index];
+          const validEvents = validSchoolEvents(group?.events);
+          const validGroup = validEvents || (!familyView && type === 'high_school' && hasSchoolSections(group));
           const reported = day?.state ?? schools?.state;
           let state = familyView ? 'missing' : schools === undefined ? 'waiting' : 'unavailable';
           if (schoolStates.has(reported) && reported !== 'waiting' && (reported !== 'ready' || validGroup)) {
             state = reported;
           }
-          if (!schoolName && !name && hasText(group?.name)) name = group.name;
-          const summary = group?.day;
-          const dayLabelText = type === 'elementary' && hasText(summary?.label) && summary.label;
-          const dismissal = type === 'elementary' && hasText(summary?.dismissal)
-            && summary.dismissal.trim().replace(/^(\d:[0-5]\d)$/, '0$1');
           const showEvents = state === 'ready' || state === 'stale';
-          const events = showEvents && validGroup ? group.events : [];
-          const truncated = showEvents && Number.isInteger(group?.truncated) && group.truncated > 0;
-          const list = h('ul', {'aria-label': label + ' ' + dayLabel + 'の予定'});
-          const items = events.map(event => {
-            const status = event.status === 'off' ? '休み' : event.status === 'cancelled' ? '中止' : '';
-            return h('li', {class: 'school-event'},
-              h('span', {class: 'event-time'}, schoolTime(event)),
-              event.title !== status && [' ', event.title],
-              status && [' ', h('span', {class: 'school-tag is-' + event.status}, status)],
-              type === 'university' && hasText(event.kind) && [' ', h('span', {class: 'school-tag'}, event.kind)],
-              event.allDay === true && [' ', h('span', {class: 'school-tag'}, '終日')]);
-          });
-          if (truncated) items.push(h('li', {class: 'event-note'}, 'ほか ' + group.truncated + ' 件'));
-          lists.push({list, items});
-          const stateClass = ['stale', 'error', 'unavailable'].includes(state) ? 'sv-warning' : 'event-note';
+          const events = showEvents && validEvents ? group.events : [];
+          const makeList = (items, section = '') => {
+            const list = h('ul', {'aria-label': [label, dayLabel, section].filter(Boolean).join(' ') + 'の予定'});
+            lists.push({list, items});
+            return list;
+          };
+          const renderCell = familyView ? renderFamilySchoolCell : renderTopSchoolCell;
           return h('div', {class: 'school-cell', role: 'group', 'aria-label': dayLabel},
-            (dayLabelText || dismissal) && h('p', {class: 'school-day-label'}, dayLabelText,
-              dayLabelText && dismissal && '　', dismissal && '下校 ' + dismissal),
-            (state !== 'ready' || !items.length) &&
-              h('p', {class: 'school-state ' + stateClass}, schoolStates.get(state)),
-            list,
-            familyView && items.length > 0 && h('p', {class: 'schedule-continuation event-note'}, '別のページに表示'));
+            renderCell({type, group, state, events, makeList}));
         });
         return h('section', {class: 'school-row school-group', 'aria-label': label},
-          h('h3', {}, label, name && h('small', {class: 'school-name'}, name)), cells);
+          h('h3', {}, label, formalName && h('small', {class: 'school-name'}, formalName)), cells);
       })
     );
     return lists;
@@ -374,22 +455,28 @@
     }
   }
 
-  // Split only a row that exceeds an otherwise empty page. Ordinary rows keep their time and badges.
-  function splitSchoolItem(list, item, fits) {
-    const text = item.textContent;
+  // Split an oversized title at grapheme boundaries, retaining time and badges on its first page.
+  function splitSchoolItem(list, item, fits, title = item.querySelector?.('.school-event-title')) {
+    const text = title?.textContent ?? item.textContent;
     const graphemes = typeof Intl.Segmenter === 'function'
       ? Array.from(new Intl.Segmenter('ja').segment(text), part => part.segment)
       : Array.from(text);
     const fragments = [];
     while (graphemes.length) {
-      const fragment = item.cloneNode(false);
+      const fragment = item.cloneNode(Boolean(title));
+      const target = title ? fragment.querySelector('.school-event-title') : fragment;
+      if (title && fragments.length) {
+        const content = target.parentElement;
+        content.replaceChildren(target);
+        fragment.replaceChildren(content);
+      }
       list.replaceChildren(fragment);
       let low = 1;
       let high = graphemes.length;
       let length = 0;
       while (low <= high) {
         const middle = Math.floor((low + high) / 2);
-        fragment.textContent = graphemes.slice(0, middle).join('');
+        target.textContent = graphemes.slice(0, middle).join('');
         if (fits()) {
           length = middle;
           low = middle + 1;
@@ -399,9 +486,10 @@
       }
       if (!length) {
         list.replaceChildren();
+        if (title) return splitSchoolItem(list, item, fits, null);
         return [item];
       }
-      fragment.textContent = graphemes.splice(0, length).join('');
+      target.textContent = graphemes.splice(0, length).join('');
       fragments.push(fragment);
     }
     list.replaceChildren();
