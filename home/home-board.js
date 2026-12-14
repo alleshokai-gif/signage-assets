@@ -259,6 +259,105 @@
         : amount.test(text) ? {amount: text} : {text});
   }
 
+  const trashTypes = [
+    ['normal', /^(?:普通|燃やす)(?:ごみ|ゴミ)?$/],
+    ['canbinpet', /^(?:缶|カン|ビン|びん|ペット(?:ボトル)?|電池|カンビンペット)$/],
+    ['mix', /^(?:ミックス(?:ペーパー)?|雑がみ)$/],
+    ['pla', /^(?:プラ|プラスチック)$/],
+    ['boxbook', /^(?:📦📚|段ボール|ダンボール|雑誌|本)$/u],
+    ['bulky', /^粗大(?:ごみ|ゴミ)?$/],
+    ['metal', /^小物(?:金属)?$/]
+  ];
+  const trashParts = /([/／・])/u;
+  const trashItems = value => value.split(/\s+[/／]\s+/u).filter(hasText);
+  const trashKey = item => {
+    const name = item.normalize('NFKC').replace(/[🗑♻🪫📄🛋🔩\uFE0F\s]/gu, '');
+    return trashTypes.find(([, pattern]) => pattern.test(name))?.[0];
+  };
+  const stripTrashIcon = value => value.trim().replace(/^🗑\uFE0F?\s*/u, '');
+
+  function calendarOnlyTrash(item, hubKeys) {
+    // Calendar items can group several names with unspaced slashes (e.g. bulky/metal).
+    const parts = item.split(trashParts);
+    return parts.flatMap((part, index) => {
+      if (index % 2 || hubKeys.has(trashKey(part))) return [];
+      return [parts[index - 1] || '', part];
+    }).slice(1).join('');
+  }
+
+  function trashCollectionTime(row) {
+    const time = (row.start || row.end) && familyTime({...row, allDay: false});
+    const note = familyNote(row);
+    const end = note.match(/^[〜～]\s*((?:[01]?\d|2[0-3]):[0-5]\d)(?:まで)?$/u)?.[1];
+    if (end && row.start && end.padStart(5, '0') === row.end) return time;
+    if (end && (!time || (!row.start && end.padStart(5, '0') === row.end))) return '〜' + end + 'まで';
+    if (!note && !row.start && row.end) return time + 'まで';
+    return [time, note].filter(Boolean).join(' · ');
+  }
+
+  function renderTrash(value, row) {
+    const {h} = window.SignageView;
+    const body = stripTrashIcon(value || '');
+    const day = body.match(/^(今日|明日|次)[：:]\s*/u);
+    const items = trashItems(day ? body.slice(day[0].length) : body);
+    const line = (label, chunks, secondary) => h('div', {class: secondary ? 'brief-secondary' : 'brief-line'},
+      label, chunks.map(chunk => h('span', {class: 'brief-item'}, chunk)));
+    const lines = hasText(body) ? [line(day ? day[1] + '：' : '', items)] : [];
+    if (hasValue(row)) {
+      const sameDay = day?.[1] === '今日';
+      const keys = new Set(sameDay ? items.flatMap(item => item.split(trashParts)).map(trashKey).filter(Boolean) : []);
+      const calendarItems = trashItems(row.value).map(stripTrashIcon)
+        .map(item => calendarOnlyTrash(item, keys)).filter(hasText);
+      const person = row.person.trim();
+      const details = [trashCollectionTime(row), person !== '共通' && person].filter(Boolean);
+      const supplementary = [...calendarItems, ...details];
+      if (supplementary.length) lines.push(line(sameDay ? '' : '今日：', supplementary, true));
+    }
+    return lines;
+  }
+
+  function renderWallet(value) {
+    const {h} = window.SignageView;
+    const body = (value || '').trim().replace(/^💰\uFE0F?\s*/u, '');
+    const heading = body.match(/^今日の目安\s*(?:[：:]\s*|$)/u);
+    const segments = (heading ? body.slice(heading[0].length) : body)
+      .split(/[｜|]|(?=[👛💳])/u).map(segment => segment.trim()).filter(hasText);
+    return [
+      heading && h('div', {class: 'brief-line'}, '今日の目安'),
+      ...segments.map(segment => h('div', {class: 'wallet-segment'},
+        walletParts(segment.replace(/^(👛|💳)(?!\s|$)/u, '$1 ')).map(part => {
+          if (part.signal) return h('span', {class: 'wallet-signal ' + part.signal[0], role: 'img',
+            'aria-label': part.signal[1] + '信号'}, '●');
+          return part.amount ? h('span', {class: 'wallet-amount'}, part.amount) : part.text;
+        })))
+    ].filter(Boolean);
+  }
+
+  function renderBriefs(hub, trash) {
+    const {h} = window.SignageView;
+    const brief = (icon, label, value, qualifier) => h('div', {class: 'brief'},
+      h('dt', {}, h('span', {class: 'brief-icon', 'aria-hidden': 'true'}, icon),
+        h('span', {}, label, qualifier && h('small', {class: 'brief-qualifier'}, qualifier))),
+      h('dd', {}, value || h('span', {class: 'sv-missing'}, '—')));
+    const garbage = renderTrash(hub.garbage_short, trash);
+    const lunch = (hub.lunch_short || '').trim().replace(/^🍱\uFE0F?\s*/u, '');
+    const lunchDay = /^(?:今日|明日)|^(?:明後日|次回?|来週|[月火水木金土日]曜(?:日)?)[：:]|^\d{1,2}[月/]\d{1,2}/u;
+    const wallet = renderWallet(hub.wallet_short);
+    const message = (hub.shimai_message || '').trim();
+    const first = typeof Intl.Segmenter === 'function'
+      ? new Intl.Segmenter('ja').segment(message).containing(0)?.segment
+      : message.match(/^\p{Extended_Pictographic}\uFE0F?/u)?.[0];
+    const emoji = first && /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u.test(first) ? first : '';
+    const messageBody = message.slice(emoji.length).trimStart();
+    return [
+      brief('🗑️', 'ゴミ', garbage.length && garbage),
+      brief('🍱', '給食', hasText(lunch) && h('div', {class: 'brief-line'}, lunch),
+        hasText(lunch) && !lunchDay.test(lunch) && '次回'),
+      brief('💰', '家計', wallet.length && wallet),
+      brief(emoji || '🐧', 'ひとこと', hasText(messageBody) && messageBody)
+    ];
+  }
+
   function paruruPose(now, hasPlans, schoolDay) {
     if (!(now instanceof Date) || !Number.isFinite(now.getTime())) return 'bust_normal';
     const hour = hourInTokyo(now);
@@ -482,28 +581,8 @@
       : [missing()]));
     el('climate-update').replaceChildren('室温/外気 測定 ', measuredTimes[0], ' / ', measuredTimes[1]);
 
-    const briefs = el('briefs');
-    const brief = (label, value) => h('div', {class: 'brief'},
-      h('dt', {}, h('span', {}, label)),
-      h('dd', {}, value));
-    const trash = slots.get('trash');
-    const trashTimes = [trash.start, trash.end].filter(Boolean).join('〜');
-    const trashDetails = [trashTimes, familyNote(trash), trash.person].filter(Boolean).join(' · ');
-    const calendarTrash = hasValue(trash) && h('span', {class: 'brief-secondary'}, '回収 ', trash.value,
-      trashDetails && ' · ' + trashDetails);
-    const wallet = hasText(hub.wallet_short) ? hub.wallet_short.match(/[^｜|]+[｜|]?|[｜|]/g).map(segment =>
-      h('span', {class: 'wallet-segment'}, walletParts(segment).map(part => {
-        if (part.signal) return h('span', {class: 'wallet-signal ' + part.signal[0], role: 'img',
-          'aria-label': part.signal[1] + '信号'}, '●');
-        return part.amount ? h('span', {class: 'wallet-amount'}, part.amount) : part.text;
-      }))) : short(hub.wallet_short);
     const modeLabel = hub.mode === 'morning' ? '朝' : hub.mode === 'night' ? '夜' : hub.mode;
-    briefs.replaceChildren(
-      brief('ゴミ', [short(hub.garbage_short), calendarTrash]),
-      brief(['給食', h('small', {class: 'brief-qualifier'}, '次回')], short(hub.lunch_short)),
-      brief('家計', wallet),
-      brief('ひとこと', short(hub.shimai_message))
-    );
+    el('briefs').replaceChildren(...renderBriefs(hub, slots.get('trash')));
     el('hub-update').replaceChildren('HUB更新 ',
       h('time', {datetime: hub.updated_at}, tokyoUpdate.format(new Date(hub.updated_at))), ' · ', short(modeLabel));
 
@@ -536,7 +615,8 @@
   }
 
   if (typeof module === 'object' && module.exports) {
-    module.exports = {validate, familyRows, personLabel, familyTime, walletParts, paruruPose, render, ...schedule};
+    module.exports = {validate, familyRows, personLabel, familyTime, walletParts, paruruPose, render, renderBriefs,
+      ...schedule};
   } else {
     window.SignageHomeBoard = {...schedule, loadHomeBoard};
     if (!window.document.currentScript?.hasAttribute('data-shared')) loadHomeBoard({validate, render});

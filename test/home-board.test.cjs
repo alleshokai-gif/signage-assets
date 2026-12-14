@@ -128,6 +128,125 @@ test('formats both wallet signals and units', () => {
   assert.deepEqual(walletParts('🔴 目安/日 500円')[1].signal, ['sv-negative', '赤']);
 });
 
+function lifeRows(hub, trash = {}) {
+  function h(tag, attrs, ...children) {
+    const content = children.flat(Infinity).filter(Boolean);
+    return {tag, attrs, children: content,
+      textContent: content.map(child => child.textContent ?? child).join('')};
+  }
+  const context = {window: {SignageView: {h}}, module: {exports: {}}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../home/home-board.js'), 'utf8'), context);
+  return Array.from(context.module.exports.renderBriefs(hub, {
+    value: '', sub: '', start: '', end: '', person: '共通', ...trash
+  }));
+}
+
+const briefLines = ([, body]) => body.children.map(line => line.textContent);
+const trashLines = (garbage, trash) => briefLines(lifeRows({garbage_short: garbage}, trash)[0].children);
+
+test('deduplicates every same-day trash type and retains the collection deadline', () => {
+  for (const [hub, calendar] of [
+    ['普通🗑️', '🗑️普通ごみ'],
+    ['普通🗑️', '🗑️燃やすごみ'],
+    ['ｶﾝﾋﾞﾝﾍﾟｯﾄ♻️🪫', '🗑️缶/ペット/びん/電池'],
+    ['ｶﾝﾋﾞﾝﾍﾟｯﾄ♻️🪫', '🗑️カンビンペット'],
+    ['ﾐｯｸｽ📄', '🗑️ミックスペーパー'],
+    ['ﾐｯｸｽ📄', '🗑️雑がみ'],
+    ['プラ♻️', '🗑️プラスチック'],
+    ['プラ♻️', '🗑️プラ'],
+    ['📦📚', '🗑️段ボール/雑誌'],
+    ['📦📚', '🗑️本'],
+    ['粗大🛋️・小物🔩', '🗑️粗大ごみ/小物金属']
+  ]) {
+    assert.deepEqual(trashLines('🗑️ 今日：' + hub, {value: calendar, sub: '〜12:00'}),
+      ['今日：' + hub, '〜12:00まで'], calendar);
+    assert.deepEqual(trashLines('🗑️ 今日：' + hub, {value: calendar}), ['今日：' + hub], calendar);
+  }
+});
+
+test('keeps calendar-only items, time range and a non-shared person in one supplementary block', () => {
+  const [garbage] = lifeRows({garbage_short: '🗑️ 今日：粗大🛋️・小物🔩 / プラ♻️'}, {
+    value: '🗑️粗大ごみ/小物金属 / 🗑️缶/ペット/びん/電池', sub: '〜12:00',
+    start: '09:00', end: '12:00', person: '担当A'
+  });
+  const [primary, secondary] = garbage.children[1].children;
+  assert.deepEqual(primary.children.map(item => item.textContent ?? item),
+    ['今日：', '粗大🛋️・小物🔩', 'プラ♻️']);
+  assert.equal(secondary.attrs.class, 'brief-secondary');
+  assert.deepEqual(secondary.children.map(item => item.textContent), ['缶/ペット/びん/電池', '09:00〜12:00', '担当A']);
+  assert.ok([...primary.children.slice(1), ...secondary.children].every(item => item.attrs.class === 'brief-item'));
+  assert.deepEqual(trashLines('🗑️ 今日：粗大🛋️', {value: '🗑️粗大ごみ/小物金属'}), ['今日：粗大🛋️', '小物金属']);
+});
+
+test('keeps today calendar trash separate from tomorrow and next collection', () => {
+  for (const day of ['明日：プラ♻️', '次：プラ♻️（12/15）']) {
+    assert.deepEqual(trashLines('🗑️ ' + day, {value: '🗑️プラ', end: '12:00'}), [day, '今日：プラ〜12:00まで']);
+  }
+  assert.deepEqual(trashLines(null, {value: '🗑️普通ごみ'}), ['今日：普通ごみ']);
+});
+
+test('preserves no-collection reports and unknown items from both trash sources', () => {
+  for (const text of ['なし', '収集なし']) {
+    assert.deepEqual(trashLines('🗑️ 今日：' + text, {}), ['今日：' + text]);
+    assert.deepEqual(trashLines('🗑️ 今日：' + text, {value: '🗑️プラ'}), ['今日：' + text, 'プラ']);
+  }
+  assert.deepEqual(trashLines('🗑️ 今日：プラ♻️ / 架空品目', {
+    value: '🗑️架空品目 / 🗑️プラ/架空プラ用品'
+  }), ['今日：プラ♻️架空品目', '架空品目架空プラ用品']);
+  assert.deepEqual(trashLines('🗑️ 架空の回収案内', {value: '🗑️プラ'}), ['架空の回収案内', '今日：プラ']);
+});
+
+test('adds the lunch qualifier only when a day label is absent', () => {
+  for (const [body, qualifier] of [
+    ['今日：架空メニュー', ''], ['明日：架空メニュー', ''],
+    ['今日：給食なし', ''], ['明日：給食なし', ''],
+    ['明後日：架空メニュー', ''], ['12/15（火）架空メニュー', ''],
+    ['架空メニュー', '次回']
+  ]) {
+    const [heading, value] = lifeRows({lunch_short: '🍱 ' + body})[1].children;
+    assert.equal(heading.textContent, '🍱給食' + qualifier);
+    assert.equal(value.children[0].attrs.class, 'brief-line');
+    assert.equal(value.textContent, body);
+  }
+});
+
+test('renders a wallet heading and one line per means, even when the input is truncated', () => {
+  const wallet = value => lifeRows({wallet_short: value})[2].children;
+  const complete = wallet('💰 今日の目安：👛🟢 1,234/日｜💳🔴 0/日');
+  assert.deepEqual(briefLines(complete), ['今日の目安', '👛 ● 1,234円/日', '💳 ● 0円/日']);
+  assert.deepEqual(complete[1].children.slice(1).map(line => {
+    const signal = line.children.find(item => item.attrs?.role === 'img');
+    return {...signal.attrs};
+  }),
+    [{class: 'wallet-signal sv-positive', role: 'img', 'aria-label': '緑信号'},
+      {class: 'wallet-signal sv-negative', role: 'img', 'aria-label': '赤信号'}]);
+  for (const [value, expected] of [
+    ['💰 今日の目安：👛🟢 1,234/日｜💳🔴 0/', ['今日の目安', '👛 ● 1,234円/日', '💳 ● 0/']],
+    ['💰 今日の目安：👛🟢 1,234/日｜', ['今日の目安', '👛 ● 1,234円/日']],
+    ['💰 今日の目安：', ['今日の目安']],
+    ['💰 ｜', ['—']],
+    [null, ['—']]
+  ]) assert.deepEqual(briefLines(wallet(value)), expected);
+});
+
+test('moves one decorative icon to each heading and keeps meaningful body icons', () => {
+  const rows = lifeRows({
+    garbage_short: '🗑️ 今日：普通🗑️ / ﾐｯｸｽ📄', lunch_short: '🍱 今日：給食なし',
+    wallet_short: '💰 今日の目安：👛🟢 1,234/日｜💳🔴 0/日', shimai_message: '👩🏽‍🔬 架空のひとこと 🐧'
+  }, {value: '🗑️プラ / 🗑️段ボール/雑誌'});
+  const icons = rows.map(({children}) => children[0].children[0]);
+  assert.deepEqual(icons.map(icon => icon.textContent), ['🗑️', '🍱', '💰', '👩🏽‍🔬']);
+  assert.ok(icons.every(icon => icon.attrs['aria-hidden'] === 'true'));
+  const bodies = rows.map(({children}) => children[1].textContent);
+  assert.deepEqual(bodies, [
+    '今日：普通🗑️ﾐｯｸｽ📄プラ段ボール/雑誌', '今日：給食なし',
+    '今日の目安👛 ● 1,234円/日💳 ● 0円/日', '架空のひとこと 🐧'
+  ]);
+  const [heading, body] = lifeRows({shimai_message: '架空のひとこと'})[3].children;
+  assert.equal(heading.textContent, '🐧ひとこと');
+  assert.equal(body.textContent, '架空のひとこと');
+});
+
 test('renders independent family and school pages, warnings, and the parent pose message', () => {
   const nodes = new Map();
   const listeners = new Map();
@@ -252,14 +371,14 @@ test('renders independent family and school pages, warnings, and the parent pose
   assert.deepEqual(schoolLabels, ['ひかり小学校', '高校青空高校', '大学さざなみ大学']);
   assert.doesNotMatch(visible('school-days'), /合唱練習|地域交流会|別のページに表示/);
   assert.doesNotMatch(visible('briefs'), /学校日|登校日なし|校内イベント|合唱練習/);
-  assert.match(visible('briefs'), /ひとこと🐧 /);
+  assert.match(visible('briefs'), /🐧ひとこと/);
   assert.doesNotMatch(visible('briefs'), /今日のメッセージ|架空のメッセージ本文/);
   assert.equal(poses.at(-1), null);
   assert.equal(typeof checkPose, 'function');
   assert.match(visible('hub-update'), /HUB更新.*10:\d{2}:\d{2} · 朝/);
   assert.match(visible('briefs'), /●.*1,280円\/日.*●.*2,400円\/日/);
   assert.deepEqual(amounts, ['1,280円/日', '2,400円/日']);
-  assert.deepEqual(walletSegments, ['💰 今日の目安：👛● 1,280円/日｜', '💳● 2,400円/日']);
+  assert.deepEqual(walletSegments, ['👛 ● 1,280円/日', '💳 ● 2,400円/日']);
   assert.match(nodes.get('status').textContent, /10:15.*更新失敗/);
   assert.deepEqual(nodes.get('status').warning, ['sv-warning', true]);
   assert.equal(nodes.get('content').hidden, false);
