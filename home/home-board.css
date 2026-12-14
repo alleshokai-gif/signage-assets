@@ -175,7 +175,7 @@ body {
 
 .brief {
   display: grid;
-  grid-template-columns: 4.2em minmax(0, 1fr);
+  grid-template-columns: 5.4em minmax(0, 1fr);
   align-items: start;
   align-content: center;
   gap: .3em;
@@ -184,16 +184,19 @@ body {
 }
 
 .brief dt {
-  display: flex;
-  align-items: center;
-  gap: .2em;
+  display: grid;
+  grid-template-columns: 1.2em minmax(0, 1fr);
+  align-items: start;
+  gap: .15em;
   font-weight: 700;
 }
+.brief-icon { text-align: center; }
 .brief dd { white-space: pre-wrap; }
-.brief-secondary { display: block; }
-.brief-qualifier { margin-inline-start: .3em; color: var(--sv-muted); font-size: .72em; }
+.brief-line, .brief-secondary, .wallet-segment { display: block; }
+.brief-item { display: inline-block; max-width: 100%; margin-inline-end: .28em; }
+.brief-item:last-child { margin-inline-end: 0; }
+.brief-qualifier { display: block; color: var(--sv-muted); font-size: .72em; }
 .wallet-signal { font-size: .78em; vertical-align: .08em; }
-.wallet-segment { display: inline-block; max-width: 100%; }
 .wallet-amount { display: inline-block; white-space: nowrap; }
 
 .home-updates {
