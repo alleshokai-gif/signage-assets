@@ -180,7 +180,7 @@ body {
   font-size: var(--school-time-size);
 }
 .school-subtitle { margin: 0; font-weight: var(--school-bold); }
-.school-subsection + .school-subsection { margin-top: calc(2 * var(--school-space)); }
+.school-subsection:not([hidden]) + .school-subsection { margin-top: calc(2 * var(--school-space)); }
 /* A section whose items moved to another page keeps no orphan heading. */
 .school-subsection:has(> ul:empty) { display: none; }
 .school-class > .school-time,
@@ -196,6 +196,14 @@ body {
 .home-content .school-tag.is-cancelled { color: var(--sv-negative); }
 
 .weather-panel {
+  --weather-sun: #ffd371;
+  --weather-cloud: #cbd8e4;
+  --weather-rain: #82caff;
+  --weather-snow: #e7f7ff;
+  --weather-fog: #adc9ca;
+  --weather-thunder: #f7c078;
+  --weather-unknown: #b7c1cd;
+  --weather-precipitation: #9bbcd6;
   grid-column: 1 / -1;
   flex-direction: row;
   padding-block: .22em;
@@ -226,6 +234,32 @@ body {
 .weather-measured.is-stale { opacity: .72; }
 .weather-reading { white-space: nowrap; }
 .weather-measurements { font-size: .9em; }
+
+.weather-icon,
+.weather-droplet {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -.18em;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.weather-icon path, .weather-droplet path { stroke: currentColor; }
+.weather-icon .weather-sun { color: var(--weather-sun); }
+.weather-icon .weather-cloud { color: var(--weather-cloud); }
+.weather-icon .weather-rain { color: var(--weather-rain); }
+.weather-icon .weather-snow { color: var(--weather-snow); }
+.weather-icon .weather-fog { color: var(--weather-fog); }
+.weather-icon .weather-thunder { color: var(--weather-thunder); }
+.weather-icon .weather-unknown { color: var(--weather-unknown); }
+.weather-connector { margin-inline: .15em; color: var(--weather-unknown); font-size: .8em; }
+.weather-precipitation {
+  color: var(--weather-precipitation);
+  font-size: .86em;
+  white-space: nowrap;
+}
+.weather-droplet { width: .85em; height: .85em; margin-inline-end: .1em; }
 
 .brief {
   display: grid;
