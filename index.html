@@ -4,20 +4,22 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Signage Portal</title>
-  <script src="assets/signage-preview.js"></script>
   <script>
     (() => {
       const requested = new URL(location.href).searchParams.get('v');
       const versionKey = /^[\w.-]+$/.test(requested || '') ? requested : Date.now();
       // Keep APP_VERSION available to the inline portal scripts before they run.
       document.write('<script src="assets/version.js?v=' + versionKey + '"><\/script>');
+      document.write('<script src="assets/signage-preview.js?v=' + versionKey + '"><\/script>');
     })();
   </script>
   <script>
     (() => {
-      const version = window.APP_VERSION || "dev";
       const url = new URL(location.href);
-      const requested = url.searchParams.get('v');
+      const queryVersion = url.searchParams.get('v');
+      const requested = /^[\w.-]+$/.test(queryVersion || '') ? queryVersion : null;
+      const version = requested || window.APP_VERSION;
+      window.signageAssetVersion = version || String(Date.now());
       const preview = window.SignagePreview;
       const storage = () => window.localStorage;
       const refreshKey = value => 'signage-version-refreshed:' + value;
@@ -31,11 +33,7 @@
           return;
         }
       }
-      let refreshRequested = false;
-      try {
-        refreshRequested = requested !== null && alreadyRefreshed(requested);
-      } catch (_) {}
-      if (requested !== version && !refreshRequested) {
+      if (!requested && version) {
         url.searchParams.set("v", version);
         location.replace(url.toString());
         return;
@@ -342,6 +340,36 @@
       pointer-events: none;
     }
 
+    .previewReturn{
+      position: fixed;
+      top: 28px;
+      left: 10px;
+      z-index: 180;
+      min-height: 48px;
+      padding: 0 12px;
+      border: 1px solid #aeb9ce;
+      border-radius: 8px;
+      background: #202837;
+      color: #f2f5fc;
+      font: 600 16px system-ui, sans-serif;
+      cursor: pointer;
+    }
+
+    @media (max-width: 840px) {
+      .previewReturn { top: 128px; }
+    }
+
+    .navIconFallback{
+      display: grid;
+      place-items: center;
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      background: #202837;
+      color: #f2f5fc;
+      font: 600 16px system-ui, sans-serif;
+    }
+
     .subModal{
       position:fixed; inset:0;
       display:none;
@@ -534,7 +562,7 @@
 </head>
 <body>
   <div id="topMask"></div>
-  <div class="appVersion">v<script>document.write(window.APP_VERSION || 'dev')</script></div>
+  <div class="appVersion">v<script>document.write(window.signageAssetVersion)</script></div>
 
   <div id="rtClock" class="rtClock">
     <button id="rtClockTapTarget" class="rtClockTapTarget" type="button" aria-label="今日は何日？">
@@ -560,6 +588,7 @@
   <!-- デバッグ -->
   <div id="toast">boot...</div>
   <button id="adminGearButton" class="adminGearButton" type="button" aria-label="設定" title="設定" aria-haspopup="dialog">⚙</button>
+  <button id="previewReturn" class="previewReturn" type="button" hidden>PCプレビューへ戻る</button>
   <div id="settingsModal" class="subModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" aria-hidden="true">
     <div class="subPanel">
       <div class="subHead">
@@ -582,22 +611,22 @@
   <div id="menuWrap">
     <div id="menu" aria-label="menu">
       <button class="mBtn" data-page="home"   aria-label="home">
-        <img src="assets/icons/ICON_HOME.png" alt="home">
+        <img data-icon="ICON_HOME.png" alt="home">
       </button>
       <button class="mBtn" data-page="finance" aria-label="finance">
-        <img src="assets/icons/ICON_FINANCE.png" alt="finance">
+        <img data-icon="ICON_FINANCE.png" alt="finance">
       </button>
       <button class="mBtn" data-page="schedule" aria-label="schedule">
-        <img src="assets/icons/ICON_SCHEDULE.png" alt="schedule">
+        <img data-icon="ICON_SCHEDULE.png" alt="schedule">
       </button>
       <button class="mBtn" data-page="school" aria-label="school">
-        <img src="assets/icons/ICON_SCHOOL.png" alt="school">
+        <img data-icon="ICON_SCHOOL.png" alt="school">
       </button>
       <button class="mBtn" data-page="game"  aria-label="game">
-        <img src="assets/icons/ICON_GAME.png" alt="game">
+        <img data-icon="ICON_GAME.png" alt="game">
       </button>
       <button class="mBtn" data-page="alert" aria-label="アラート" title="アラート">
-        <img src="assets/icons/ICON_alert.png" alt="アラート">
+        <img data-icon="ICON_alert.png" alt="アラート">
       </button>
     </div>
   </div>
@@ -833,7 +862,7 @@
       }
     });
 
-    const APP_VERSION = window.APP_VERSION || 'dev';
+    const APP_VERSION = window.signageAssetVersion;
 
     function withVersionParam_(url, version = APP_VERSION){
       const [withoutHash, hash = ''] = String(url).split('#');
@@ -862,7 +891,7 @@
       alert:   { url: withVersionParam_('admin/alert/'), auto:false, immersive:true },
       admin:   { url: withVersionParam_('admin/index.html'), auto:false, immersive:true },
       setup:   { url: withVersionParam_('wi59-canary/setup/'), auto:false, immersive:true },
-      admin_energy: { url: 'admin/energy/index.html', auto:false, immersive:true },
+      admin_energy: { url: withVersionParam_('admin/energy/index.html'), auto:false, immersive:true },
     };
     
     // ★ GAS Webアプリ（JSON API）のURL（あとで入れる）
@@ -1101,8 +1130,14 @@
     const settingsModal = document.getElementById('settingsModal');
     const settingsClose = document.getElementById('settingsClose');
     const settingsPreview = document.getElementById('settingsPreview');
+    const previewReturn = document.getElementById('previewReturn');
     const previewMode = window.SignagePreview;
-    settingsPreview.hidden = window.top !== window || !previewMode?.isDesktop(window);
+    const previewStorage = () => localStorage;
+    const previewSettings = previewMode?.read(previewStorage);
+    const desktop = previewMode?.isDesktop(window);
+    settingsPreview.hidden = window.top !== window || !desktop;
+    previewReturn.hidden = !(previewMode?.canReturn?.(window, previewSettings)
+      ?? (window.top === window && (desktop || previewSettings?.full === true)));
 
     function updateDisplayInfo(){
       const viewport = window.visualViewport;
@@ -1139,10 +1174,13 @@
       closeSettings();
       navigate('admin', {reason: 'manual'});
     });
-    settingsPreview.addEventListener('click', () => {
-      previewMode.write(() => localStorage, {full: false});
-      location.assign(previewMode.portalUrl(new URL(location.href), 'preview/'));
-    });
+    function returnToPreview(){
+      previewMode.write(previewStorage, {full: false});
+      const url = new URL(location.href);
+      location.assign(previewMode.previewUrl?.(url) ?? previewMode.portalUrl(url, 'preview/'));
+    }
+    settingsPreview.addEventListener('click', returnToPreview);
+    previewReturn.addEventListener('click', returnToPreview);
 
     window.addEventListener('message', (event)=>{
       if (event?.data?.type === 'SIGNAGE_CLOSE_IFRAME') {
@@ -2194,6 +2232,23 @@ function bindLocalClock1830Test_(button,output,requestRadioItems){
 
 
     const ICON_BASE = 'assets/icons/';
+
+    function loadMenuIcon(img, icon, showLabel){
+      img.addEventListener('error', () => {
+        img.addEventListener('error', showLabel, {once: true});
+        img.src += '&r=' + Date.now();
+      }, {once: true});
+      img.src = withVersionParam_(ICON_BASE + icon);
+    }
+
+    for (const img of menu.querySelectorAll('img[data-icon]')) {
+      loadMenuIcon(img, img.dataset.icon, () => {
+        const label = document.createElement('span');
+        label.className = 'navIconFallback';
+        label.textContent = img.alt;
+        img.replaceWith(label);
+      });
+    }
     // --- 子メニューDOM ---
     const subModal = document.getElementById('subModal');
     const subGrid  = document.getElementById('subGrid');
@@ -2254,8 +2309,9 @@ function bindLocalClock1830Test_(button,output,requestRadioItems){
         // ===== アイコン（画像を直で配置） =====
         if (it.iconImg){
           const img = document.createElement('img');
-          img.src = ICON_BASE + it.iconImg;
+          img.alt = '';
           img.className = 'subIconImg';
+          loadMenuIcon(img, it.iconImg, () => img.remove());
           b.appendChild(img);
         }
         

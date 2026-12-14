@@ -111,7 +111,8 @@ test('orders family events by time, keeps all-day rows and excludes other source
   const rest = fixture.board.filter(row => row.key.startsWith('rest_'));
   assert.deepEqual(familyRows([...rest.slice().reverse(), {...rest[0], value: '-'}]), rest);
   assert.equal(personLabel('共通'), '家族共通');
-  assert.equal(personLabel('  '), '家族共通/不明');
+  assert.equal(personLabel(''), '不明');
+  assert.equal(personLabel('  '), '不明');
   assert.equal(personLabel('子ども'), '子ども');
   assert.equal(familyTime({allDay: 1, start: '09:00', end: '12:00'}), '終日');
   assert.equal(familyTime({allDay: false, start: '09:00', end: '12:00'}), '09:00〜12:00');
@@ -228,7 +229,7 @@ test('renders independent family and school pages, warnings, and the parent pose
   assert.equal(nodes.get('family-heading').textContent, 'これからの予定');
   assert.match(visible('family-list'), /家族10:45〜11:15広場で読み聞かせ 開館後/);
   assert.match(visible('family-list'), /家族共通終日読み聞かせ週間/);
-  assert.match(visible('family-list'), /家族共通\/不明終日架空の祝日/);
+  assert.match(visible('family-list'), /不明終日架空の祝日/);
   assert.equal(nodes.has('date-line'), false);
   assert.match(visible('weather'), /日比谷 —/);
   assert.equal(visible('weather').split('宮前').length, 2);
@@ -390,9 +391,9 @@ test('renders independent family and school pages, warnings, and the parent pose
   assert.equal(nodes.get('family-heading').textContent, '今日の予定');
   const rows = nodes.get('family-list').children;
   assert.deepEqual(rows.map(row => row.textContent), [
-    '家族共通/不明終日合奏の準備', '家族共通終日読み聞かせ週間', '家族共通/不明終日英語の口頭試験',
+    '不明終日合奏の準備', '家族共通終日読み聞かせ週間', '不明終日英語の口頭試験',
     'あおい09:00〜09:30図書館へ本を返す 済', 'みどり15:45〜16:30木の実を集める いま',
-    'みどり17:30〜18:15紙のランタンを作る', '家族共通/不明19:30明日の持ち物を用意'
+    'みどり17:30〜18:15紙のランタンを作る', '不明19:30明日の持ち物を用意'
   ]);
   assert.equal(rows[3].attrs.class, 'family-row is-done');
   assert.equal(rows[4].attrs.class, 'family-row is-now');

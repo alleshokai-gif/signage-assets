@@ -32,3 +32,53 @@ for (const [page, expected, shared] of [
     }
   });
 }
+
+const migratedPages = [
+  'climate/energy', 'climate/temp', 'finance/cashflow', 'finance/dashboard', 'finance/pickup',
+  'finance/spend-rank', 'finance/tuition', 'finance/utility', 'finance/vendor-rank', 'growth'
+];
+const root = path.join(__dirname, '..');
+const origin = 'https://example.test';
+
+function htmlFiles(dir) {
+  return fs.readdirSync(path.join(root, dir), {withFileTypes: true}).flatMap(entry => {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) return htmlFiles(file);
+    return entry.name.endsWith('.html') ? [file] : [];
+  });
+}
+
+function localAssets(html) {
+  // Also matches literal tags inside document.write, where the value can end in ?v=.
+  return [...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)]
+    .map(match => new URL(match[1] ?? match[2] ?? match[3], origin))
+    .filter(url => url.origin === origin && /\.(?:css|js)$/i.test(url.pathname));
+}
+
+test('every same-origin JS and CSS tag in the served pages carries a version query', () => {
+  const pages = ['index.html', ...[...migratedPages, 'preview', 'home', 'family', 'school/lunch'].flatMap(htmlFiles)];
+  for (const file of pages) {
+    const html = fs.readFileSync(path.join(root, file), 'utf8');
+    const assets = localAssets(html);
+    assert.ok(assets.length, file);
+    for (const asset of assets) assert.ok(asset.searchParams.get('v'), `${file}: ${asset.pathname}`);
+  }
+});
+
+test('climate, finance and growth loaders emit one key and keep scripts deferred', () => {
+  for (const page of migratedPages) {
+    const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
+    const [, loader] = html.match(/<script>([\s\S]*?)<\/script>/);
+    const expectedCount = page.startsWith('finance/') ? 6 : page === 'growth' ? 2 : 5;
+    for (const [search, global, version] of [['?v=fixture.1', 'ignored', 'fixture.1'],
+      ['', 'fixture.2', 'fixture.2'], ['', undefined, '123456789']]) {
+      const tags = [];
+      vm.runInNewContext(loader, {URLSearchParams, location: {search}, window: {APP_VERSION: global},
+        Date: {now: () => 123456789}, document: {write: tag => tags.push(tag)}});
+      const assets = localAssets(tags.join('\n'));
+      assert.equal(assets.length, expectedCount, page);
+      assert.ok(assets.every(url => url.searchParams.get('v') === version), page);
+      assert.ok(tags.filter(tag => tag.startsWith('<script')).every(tag => tag.startsWith('<script defer ')), page);
+    }
+  }
+});

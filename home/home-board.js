@@ -133,7 +133,7 @@
   }
 
   function personLabel(person) {
-    if (!person.trim()) return '家族共通/不明';
+    if (!person.trim()) return '不明';
     return person.trim() === '共通' ? '家族共通' : person;
   }
 

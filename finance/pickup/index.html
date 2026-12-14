@@ -4,12 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>収支診断</title>
-  <link rel="stylesheet" href="../../assets/signage-view/base.css">
-  <link rel="stylesheet" href="../finance.css">
-  <script src="../../assets/signage-view/client.js" defer></script>
-  <script src="../../assets/signage-view/chart.js" defer></script>
-  <script src="../finance-charts.js" defer></script>
-  <script src="../finance.js" defer></script>
+  <script>
+    (() => {
+      const version = encodeURIComponent(new URLSearchParams(location.search).get('v') || window.APP_VERSION || Date.now());
+      document.write('<link rel="stylesheet" href="../../assets/signage-view/base.css?v=' + version + '">');
+      document.write('<link rel="stylesheet" href="../finance.css?v=' + version + '">');
+      document.write('<script defer src="../../assets/signage-view/client.js?v=' + version + '"><\/script>');
+      document.write('<script defer src="../../assets/signage-view/chart.js?v=' + version + '"><\/script>');
+      document.write('<script defer src="../finance-charts.js?v=' + version + '"><\/script>');
+      document.write('<script defer src="../finance.js?v=' + version + '"><\/script>');
+    })();
+  </script>
 </head>
 <body>
   <main class="sv-board finance-board" data-finance-view="finance_pickup">
