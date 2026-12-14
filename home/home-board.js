@@ -22,6 +22,40 @@
     ['weather_miyamae', '宮前'], ['weather_hibiya', '日比谷'],
     ['weather_machida', '町田'], ['weather_tachikawa', '立川']
   ];
+  const cloud = 'M6 18a4 4 0 0 1-.8-7.9 6 6 0 0 1 11.5.4A3.8 3.8 0 1 1 18 18Z';
+  const sun = 'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z';
+  const cloudSun = ['sun', 'M9 2v2M2 9h2M4 4l1.4 1.4M15 4l-1.4 1.4M5.5 11a4 4 0 1 1 7-3'];
+  const rain = ['rain', 'm8 15-2 5m7-5-2 5m7-5-2 5'];
+  const snow = ['snow', 'M7 17h.01M12 17h.01M17 17h.01M9.5 21h.01M14.5 21h.01'];
+  const weatherIcons = {
+    clear: ['晴れ', ['sun', sun]],
+    partlyCloudy: ['晴れ時々くもり', cloudSun, ['cloud', cloud]],
+    cloudyBreaks: ['くもり時々晴れ', cloudSun, ['cloud', cloud]],
+    showers: ['晴れ時々雨', cloudSun, ['cloud', cloud, 'translate(0 -2)'], rain],
+    cloudy: ['くもり', ['cloud', cloud]],
+    rain: ['雨', ['cloud', cloud, 'translate(0 -4)'], rain],
+    snow: ['雪', ['cloud', cloud, 'translate(0 -4)'], snow],
+    sleet: ['みぞれ', ['cloud', cloud, 'translate(0 -4)'], ['rain', 'm8 15-2 5m12-5-2 5'],
+      ['snow', 'M12 17h.01m-1 4h.01']],
+    thunder: ['雷', ['cloud', cloud, 'translate(0 -4)'], ['thunder', 'm13 14-3 4h4l-3 4']],
+    fog: ['霧', ['fog', 'M4 8h14M2 12h20M5 16h14']],
+    unknown: ['不明', ['unknown', 'M8 8a4 4 0 1 1 5.3 3.8C12 12.3 12 13.8 12 15m0 4h.01']],
+    droplet: ['', ['rain', 'M12 3c-2.5 4-6 7-6 11a6 6 0 1 0 12 0c0-4-3.5-7-6-11Z']]
+  };
+  const weatherConditions = new Map([
+    ['☀', 'clear'], ['🌞', 'clear'], ['晴', 'clear'], ['晴れ', 'clear'],
+    ['🌤', 'partlyCloudy'], ['⛅', 'partlyCloudy'], ['🌥', 'cloudyBreaks'], ['🌦', 'showers'],
+    ['☁', 'cloudy'], ['曇', 'cloudy'], ['曇り', 'cloudy'], ['くもり', 'cloudy'],
+    ['🌧', 'rain'], ['雨', 'rain'],
+    ['❄', 'snow'], ['🌨', 'snow'], ['☃', 'snow'], ['雪', 'snow'],
+    ['みぞれ', 'sleet'], ['⛈', 'thunder'], ['🌩', 'thunder'], ['雷', 'thunder'],
+    ['🌫', 'fog'], ['霧', 'fog'], ['もや', 'fog'], ['❓', 'unknown']
+  ]);
+  const precipitationPattern = /(?:☔[\uFE0E\uFE0F]?|降水)\s*\d{1,3}[%％]/u;
+  const timedWeatherPattern = new RegExp(
+    `^(.+?)\\s+((?:[01]?\\d|2[0-3]):[0-5]\\d)\\s+(\\S+?℃)\\s*/\\s*(.+?℃)\\s+(${precipitationPattern.source})$`, 'u');
+  const weatherTextTokens = new RegExp(
+    `(${precipitationPattern.source}|\\p{Extended_Pictographic}[\\uFE0E\\uFE0F]?)`, 'u');
   const rooms = ['リビング', '外気'];
   const familyStatuses = new Set(['allday', 'done', 'now', 'upcoming']);
   const familyCategories = new Set(['school', 'trash', 'board', 'family']);
@@ -246,7 +280,7 @@
   function renderTopSchoolCell({type, group, state, events, makeList}) {
     const {h} = window.SignageView;
     const available = state === 'ready' || state === 'stale';
-    const stale = state === 'stale' && h('p', {class: 'school-state sv-warning'}, schoolStates.get(state));
+    const stale = state === 'stale';
     const omitted = available && Number.isInteger(group?.truncated) && group.truncated > 0 &&
       h('li', {class: 'school-state'}, 'ほか ' + group.truncated + ' 件');
     if (type === 'high_school') {
@@ -260,7 +294,8 @@
         if (!items.length) items.push(h('li', {class: 'school-state'}, ready ? '予定なし' : '未取得'));
         return h('div', {class: 'school-subsection'}, h('p', {class: 'school-subtitle'}, label), makeList(items, label));
       };
-      return [stale, section('学校', school), section('部活', club, omitted)];
+      return [stale && h('p', {class: 'school-state sv-warning'}, schoolStates.get(state)),
+        section('学校', school), section('部活', club, omitted)];
     }
 
     const summary = type === 'elementary' ? group?.day : undefined;
@@ -275,7 +310,8 @@
     }
     items.push(...events.map(event => renderSchoolEvent(event, type)));
     if (omitted) items.push(omitted);
-    return [stale, makeList(items)];
+    if (stale) items.unshift(h('li', {class: 'school-state sv-warning'}, schoolStates.get(state)));
+    return makeList(items);
   }
 
   function renderSchools(container, {date, schools}, {familyView = false} = {}) {
@@ -304,6 +340,7 @@
           if (!familyView && !hasSchoolSections(named)) formalName = name.split(/\s/u, 1)[0];
           if (familyView && hasText(named.clubName)) formalName = name + ' ' + named.clubName;
         }
+        const blockLists = [];
         const cells = days.map(([dayLabel, day], index) => {
           const group = groups[index];
           const validEvents = validSchoolEvents(group?.events);
@@ -317,15 +354,17 @@
           const events = showEvents && validEvents ? group.events : [];
           const makeList = (items, section = '') => {
             const list = h('ul', {'aria-label': [label, dayLabel, section].filter(Boolean).join(' ') + 'の予定'});
-            lists.push({list, items});
+            blockLists.push({list, items});
             return list;
           };
           const renderCell = familyView ? renderFamilySchoolCell : renderTopSchoolCell;
           return h('div', {class: 'school-cell', role: 'group', 'aria-label': dayLabel},
             renderCell({type, group, state, events, makeList}));
         });
-        return h('section', {class: 'school-row school-group', 'aria-label': label},
+        const block = h('section', {class: 'school-row school-group', 'aria-label': label},
           h('h3', {}, label, formalName && h('small', {class: 'school-name'}, formalName)), cells);
+        for (const entry of blockLists) lists.push(familyView ? entry : {...entry, block});
+        return block;
       })
     );
     return lists;
@@ -496,7 +535,77 @@
     return fragments;
   }
 
-  function createRemainingPager(board, body, indicator, {splitLongItems = false} = {}) {
+  function updateSchoolVisibility(entries) {
+    const visibleBlocks = new Set();
+    for (const {list, block} of entries) {
+      const empty = list.children.length === 0;
+      if (!empty) visibleBlocks.add(block);
+      const parent = list.parentElement;
+      if (parent.classList.contains('school-subsection')) parent.hidden = empty;
+    }
+    for (const {block} of entries) block.hidden = !visibleBlocks.has(block);
+  }
+
+  function packSchoolPages(entries, fits, clearLists) {
+    const blocks = new Map();
+    for (const entry of entries) {
+      if (!blocks.has(entry.block)) blocks.set(entry.block, []);
+      blocks.get(entry.block).push(entry);
+    }
+
+    const pages = [];
+    let current = [];
+    const finishPage = () => {
+      pages.push(current);
+      current = [];
+      clearLists();
+    };
+    for (const lists of blocks.values()) {
+      const whole = lists.flatMap(({list, items}) => items.map(item => ({list, item})));
+      if (!whole.length) continue;
+      for (const {list, items} of lists) list.replaceChildren(...items);
+      let wholeFits = fits();
+      if (!wholeFits && current.length) {
+        finishPage();
+        for (const {list, items} of lists) list.replaceChildren(...items);
+        wholeFits = fits();
+      }
+      if (wholeFits) {
+        current.push(...whole);
+        continue;
+      }
+
+      // A school too tall for its own page continues in round-robin list order.
+      clearLists();
+      const length = Math.max(...lists.map(({items}) => items.length));
+      for (let index = 0; index < length; index++) {
+        for (const {list, items} of lists) {
+          const item = items[index];
+          if (!item) continue;
+          list.appendChild(item);
+          if (!fits()) {
+            if (current.length) {
+              finishPage();
+              list.appendChild(item);
+            }
+            if (!fits()) {
+              const fragments = splitSchoolItem(list, item, fits);
+              for (const fragment of fragments.slice(0, -1)) pages.push([{list, item: fragment}]);
+              const last = fragments.at(-1);
+              list.appendChild(last);
+              current.push({list, item: last});
+              continue;
+            }
+          }
+          current.push({list, item});
+        }
+      }
+    }
+    if (current.length) pages.push(current);
+    return pages;
+  }
+
+  function createRemainingPager(board, body, indicator, {schoolCard} = {}) {
     let family;
     let schools;
     let paging = [];
@@ -511,22 +620,24 @@
     function showPage() {
       clearPagingLists();
       for (const {list, item} of pages[page] || []) list.appendChild(item);
+      if (schoolCard) updateSchoolVisibility(paging);
       indicator.hidden = pages.length < 2;
       indicator.textContent = indicator.hidden ? '' : `${page + 1} / ${pages.length}`;
     }
 
+    function nextPage() {
+      page = (page + 1) % pages.length;
+      showPage();
+    }
+
     function advance() {
-      if (!board.hidden) {
-        page = (page + 1) % pages.length;
-        showPage();
-      }
+      if (!board.hidden) nextPage();
       timer = window.setTimeout(advance, PAGE_INTERVAL_MS);
     }
 
     const fits = () => body.scrollHeight <= body.clientHeight;
 
-    function fitPages() {
-      if (board.hidden || !schools) return;
+    function fitFamilyPages() {
       for (const {list, items} of schools) list.replaceChildren(...items);
       paging = schools;
       if (family) {
@@ -545,7 +656,7 @@
         paging = fits() ? [family] : [family, ...schools];
       }
       clearPagingLists();
-      pages = [];
+      const familyPages = [];
       let current = [];
       const length = Math.max(...paging.map(({items}) => items.length));
       // Give each visible day and school its first event before adding its next one.
@@ -556,23 +667,30 @@
           if (!item) continue;
           list.appendChild(item);
           if (current.length && !fits()) {
-            pages.push(current);
+            familyPages.push(current);
             clearPagingLists();
             list.appendChild(item);
             current = [];
           }
-          if (splitLongItems && !fits()) {
-            const fragments = splitSchoolItem(list, item, fits);
-            for (const fragment of fragments.slice(0, -1)) pages.push([{list, item: fragment}]);
-            const last = fragments.at(-1);
-            list.appendChild(last);
-            current.push({list, item: last});
-          } else {
-            current.push({list, item});
-          }
+          current.push({list, item});
         }
       }
-      if (current.length) pages.push(current);
+      if (current.length) familyPages.push(current);
+      return familyPages;
+    }
+
+    function fitPages() {
+      if (board.hidden || !schools) return;
+      if (schoolCard) {
+        paging = schools;
+        clearPagingLists();
+        pages = packSchoolPages(paging, () => {
+          updateSchoolVisibility(paging);
+          return fits();
+        }, clearPagingLists);
+      } else {
+        pages = fitFamilyPages();
+      }
       page = Math.max(0, Math.min(page, pages.length - 1));
       showPage();
       if (pages.length < 2) {
@@ -583,19 +701,99 @@
       }
     }
 
+    function pauseAdvance() {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(advance, TOUCH_PAUSE_MS);
+    }
+
     window.addEventListener('resize', fitPages);
     window.document.fonts?.ready.then(fitPages);
     window.document.addEventListener('touchstart', () => {
-      if (board.hidden || pages.length < 2) return;
-      window.clearTimeout(timer);
-      timer = window.setTimeout(advance, TOUCH_PAUSE_MS);
+      if (!board.hidden && pages.length >= 2) pauseAdvance();
     }, {passive: true});
+    schoolCard?.addEventListener('click', () => {
+      if (board.hidden || pages.length < 2) return;
+      nextPage();
+      pauseAdvance();
+    });
 
     return (nextFamily, nextSchools) => {
       family = nextFamily;
       schools = nextSchools;
       fitPages();
     };
+  }
+
+  function weatherSvg(kind) {
+    const namespace = 'http://www.w3.org/2000/svg';
+    const [label, ...paths] = weatherIcons[kind];
+    const svg = window.document.createElementNS(namespace, 'svg');
+    svg.setAttribute('class', kind === 'droplet' ? 'weather-droplet' : 'weather-icon');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('focusable', 'false');
+    if (label) {
+      svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', label);
+    } else {
+      svg.setAttribute('aria-hidden', 'true');
+    }
+    for (const [color, data, transform] of paths) {
+      const path = window.document.createElementNS(namespace, 'path');
+      path.setAttribute('class', 'weather-' + color);
+      path.setAttribute('d', data);
+      if (transform) path.setAttribute('transform', transform);
+      svg.appendChild(path);
+    }
+    return svg;
+  }
+
+  function renderWeatherCondition(condition) {
+    const {h} = window.SignageView;
+    return condition.replace(/[\uFE0E\uFE0F]/gu, '').split(/\s*(?:時々|一時|のち|後)\s*/u)
+      .flatMap((part, index) => [
+        ...(index ? [h('span', {class: 'weather-connector'}, '/')] : []),
+        weatherSvg(weatherConditions.get(part.trim()) || 'unknown')
+      ]);
+  }
+
+  function renderPrecipitation(text) {
+    const {h} = window.SignageView;
+    const percent = text.match(/\d{1,3}/)?.[0];
+    const value = percent === undefined ? '' : percent + '%';
+    return h('span', {class: 'weather-precipitation', role: 'img',
+      'aria-label': value ? '降水確率 ' + value : '降水確率'}, weatherSvg('droplet'), value);
+  }
+
+  function renderWeatherText(text) {
+    return text.split(weatherTextTokens).flatMap((part, index) => {
+      if (index % 2 === 0) return part;
+      if (precipitationPattern.test(part) || part.startsWith('☔')) return renderPrecipitation(part);
+      return renderWeatherCondition(part);
+    });
+  }
+
+  function renderWeatherCell(value, label, weatherTimes) {
+    const {h} = window.SignageView;
+    const body = hasText(value) ? value.trim() : '';
+    const afterLabel = body.slice(label.length);
+    const weather = body.startsWith(label) && (!afterLabel || /^[\s：:]/.test(afterLabel))
+      ? afterLabel.replace(/^[\s：:]+/, '') : body;
+    const summary = weather.replace(`（${label}）`, '').replace(`(${label})`, '').trim();
+    const timed = summary.match(timedWeatherPattern);
+    const place = h('strong', {}, label);
+    if (!timed) {
+      const embedded = summary.indexOf(label);
+      const text = embedded < 0 ? [place, ' ', hasText(summary) ? renderWeatherText(summary)
+        : h('span', {class: 'sv-missing'}, '—')]
+        : [renderWeatherText(summary.slice(0, embedded)), place, renderWeatherText(summary.slice(embedded + label.length))];
+      return h('li', {}, h('div', {class: 'weather-text'}, text));
+    }
+    const [, condition, time, temperature, range, precipitation] = timed;
+    const clock = time.padStart(5, '0');
+    weatherTimes.add(clock);
+    return h('li', {'aria-describedby': 'weather-at-' + clock},
+      h('div', {class: 'weather-reading'}, place, ' ', renderWeatherCondition(condition), ' ', temperature),
+      h('div', {class: 'weather-reading'}, range, ' ', renderPrecipitation(precipitation)));
   }
 
   function render(data, meta) {
@@ -625,28 +823,8 @@
 
     const weatherTimes = new Set();
     const measuredTimes = [];
-    el('weather').replaceChildren(...places.map(([key, label]) => {
-      const value = hub[key];
-      const body = hasText(value) ? value.trim() : '';
-      const afterLabel = body.slice(label.length);
-      const weather = body.startsWith(label) && (!afterLabel || /^[\s：:]/.test(afterLabel))
-        ? afterLabel.replace(/^[\s：:]+/, '') : body;
-      const summary = weather.replace(`（${label}）`, '').replace(`(${label})`, '').trim();
-      // HUB's timed summary includes a condition, observation time, range and precipitation.
-      const timed = summary.match(/^(.+?)\s+((?:[01]?\d|2[0-3]):[0-5]\d)\s+(\S+?℃)\s*\/\s*(.+?℃)\s+((?:☔\uFE0F?|降水\s*)\d{1,3}[%％])$/u);
-      if (!timed) {
-        const embedded = summary.indexOf(label);
-        const text = embedded < 0 ? [h('strong', {}, label), ' ', short(summary)]
-          : [summary.slice(0, embedded), h('strong', {}, label), summary.slice(embedded + label.length)];
-        return h('li', {}, h('div', {class: 'weather-text'}, text));
-      }
-      const [, condition, time, temperature, range, precipitation] = timed;
-      const clock = time.padStart(5, '0');
-      weatherTimes.add(clock);
-      return h('li', {'aria-describedby': 'weather-at-' + clock},
-        h('div', {class: 'weather-reading'}, h('strong', {}, label), ' ', condition, ' ', temperature),
-        h('div', {class: 'weather-reading'}, range, ' ', precipitation));
-    }), ...rooms.map((room, index) => {
+    const forecasts = places.map(([key, label]) => renderWeatherCell(hub[key], label, weatherTimes));
+    el('weather').replaceChildren(...forecasts, ...rooms.map((room, index) => {
       const reading = climate?.state === 'ok' ? climate.rooms.find(entry => entry.room === room) : undefined;
       const temperature = Number.isFinite(reading?.tempC) ? reading.tempC + '℃' : null;
       const humidity = Number.isFinite(reading?.absHumidity) ? reading.absHumidity.toFixed(1) + ' g/m³' : null;
@@ -681,7 +859,9 @@
     if (!remainingPager) {
       const boardElement = window.document.querySelector('.sv-board');
       remainingPager = createRemainingPager(boardElement, el('schedule-body'), el('remaining-page'));
-      schoolPager = createRemainingPager(boardElement, el('school-body'), el('school-page'), {splitLongItems: true});
+      const schoolBody = el('school-body');
+      schoolPager = createRemainingPager(boardElement, schoolBody, el('school-page'),
+        {schoolCard: schoolBody.parentElement});
       window.setInterval(() => updatePose?.(new Date()), CHARACTER_INTERVAL_MS);
     }
     remainingPager({list: el('family-list'), items: familyItems}, []);
@@ -703,7 +883,7 @@
   }
 
   if (typeof module === 'object' && module.exports) {
-    module.exports = {validate, familyRows, personLabel, familyTime, walletParts, paruruPose, render, renderBriefs,
+    module.exports = {validate, familyRows, personLabel, familyTime, walletParts, paruruPose, render, renderBriefs, renderWeatherCell,
       ...schedule};
   } else {
     window.SignageHomeBoard = {...schedule, loadHomeBoard};

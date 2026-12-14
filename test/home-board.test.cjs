@@ -9,6 +9,13 @@ const {validate, familyRows, personLabel, familyTime, walletParts, paruruPose} =
 
 const now = new Date('2026-12-12T01:20:00Z');
 
+function svgElement(namespace, tag) {
+  assert.equal(namespace, 'http://www.w3.org/2000/svg');
+  return {tag, attrs: {}, children: [], textContent: '',
+    setAttribute(name, value) { this.attrs[name] = value; },
+    appendChild(child) { this.children.push(child); }};
+}
+
 test('chooses the Paruru pose at JST boundaries and from plans and school status', () => {
   for (const [time, hasPlans, schoolDay, expected] of [
     ['04:59', false, null, 'bust_sleepy'], ['05:00', false, null, 'action_coffee'],
@@ -255,6 +262,7 @@ test('renders independent family and school pages, warnings, and the parent pose
   const amounts = [];
   const walletSegments = [];
   const board = {hidden: false};
+  const schoolCard = {addEventListener(type, callback) { listeners.set('school-' + type, [callback]); }};
   let maximumFamilyItems = 100;
   let maximumSchoolItems = 100;
   let pending;
@@ -265,7 +273,10 @@ test('renders independent family and school pages, warnings, and the parent pose
     const events = new Map();
     const node = {tag, attrs, hidden: 'hidden' in attrs, events, style: {},
       addEventListener: (type, callback) => { events.set(type, callback); },
-      classList: {toggle: (name, enabled) => { node[name] = enabled; }},
+      classList: {
+        toggle: (name, enabled) => { node[name] = enabled; },
+        contains: name => (attrs.class || '').split(' ').includes(name)
+      },
       appendChild(item) { children.push(item); },
       replaceChildren(...items) { children = items; },
       get children() { return children.flat(Infinity).filter(Boolean); },
@@ -273,6 +284,9 @@ test('renders independent family and school pages, warnings, and the parent pose
       getBoundingClientRect: () => ({height: 30}), get textContent() {
       return children.flat(Infinity).map(item => item?.textContent ?? (item || '')).join('');
     }};
+    for (const child of node.children) {
+      if (typeof child === 'object') child.parentElement = node;
+    }
     if (attrs.class === 'wallet-amount') amounts.push(node.textContent);
     if (attrs.class === 'wallet-segment') walletSegments.push(node.textContent);
     if (attrs.id) nodes.set(attrs.id, node);
@@ -315,6 +329,7 @@ test('renders independent family and school pages, warnings, and the parent pose
       }
     },
     document: {
+      createElementNS: svgElement,
       addEventListener(name, callback) { listeners.set(name, [...(listeners.get(name) || []), callback]); },
       querySelector(selector) {
         assert.equal(selector, '.sv-board');
@@ -322,6 +337,7 @@ test('renders independent family and school pages, warnings, and the parent pose
       },
       getElementById(id) {
         if (!nodes.has(id)) nodes.set(id, {
+          parentElement: id === 'school-body' ? schoolCard : undefined,
           children: id === 'life' ? [this.getElementById('briefs')] : [],
           appendChild(child) { this.children.push(child); },
           replaceChildren(...children) { this.children = children.filter(Boolean); },
@@ -343,7 +359,7 @@ test('renders independent family and school pages, warnings, and the parent pose
     constructor(...args) { super(...(args.length ? args : [liveNow])); }
     static [Symbol.hasInstance](value) { return value instanceof Date; }
   }});
-  const visible = id => nodes.get(id).children.map(node => node.textContent ?? node).join('');
+  const visible = id => nodes.get(id).children.filter(node => !node.hidden).map(node => node.textContent ?? node).join('');
   assert.doesNotMatch(visible('family-list'), /図書館で本を借りる/);
   assert.equal(nodes.get('family-heading').textContent, 'これからの予定');
   assert.match(visible('family-list'), /家族10:45〜11:15広場で読み聞かせ 開館後/);
@@ -354,9 +370,10 @@ test('renders independent family and school pages, warnings, and the parent pose
   assert.equal(visible('weather').split('宮前').length, 2);
   assert.equal(visible('weather').split('立川').length, 2);
   assert.equal(visible('weather').split('町田').length, 2);
-  assert.match(visible('weather'), /宮前 ☀️ 9℃5–12℃ ☔10%/);
-  assert.match(visible('weather'), /町田 ☁️ 8℃3–11℃ ☔20%/);
-  assert.match(visible('weather'), /立川 ☁️ 14℃12–15℃ ☔20%/);
+  assert.match(visible('weather'), /宮前  9℃5–12℃ 10%/);
+  assert.match(visible('weather'), /町田  8℃3–11℃ 20%/);
+  assert.match(visible('weather'), /立川  14℃12–15℃ 20%/);
+  assert.doesNotMatch(visible('weather'), /\p{Extended_Pictographic}/u);
   assert.doesNotMatch(visible('weather'), /取得|10:30|11:05/);
   assert.equal(visible('weather-update'), '天気取得 10:30 / 11:05');
   assert.equal(visible('climate-update'), '室温/外気 測定 欠測 / 欠測');
@@ -410,7 +427,7 @@ test('renders independent family and school pages, warnings, and the parent pose
   render(data, {source: 'fixture', warning: false, statusText: '更新 9:05',
     generatedAt: '2026-12-12T00:05:00Z', now});
   assert.equal(nodes.get('status').textContent, '09:05');
-  assert.match(visible('weather'), /立川 くもり　最高 15℃ \/ 最低 12℃　降水 20%/);
+  assert.match(visible('weather'), /立川 くもり　最高 15℃ \/ 最低 12℃　20%/);
   assert.equal(poses.at(-1), 'action_memo');
   assert.deepEqual(window.document.getElementById('life').children, [nodes.get('briefs')], 'ぱるる belongs to the parent screen');
   assert.doesNotMatch(visible('briefs'), /今日のメッセージ|今日の文/);
@@ -615,7 +632,10 @@ test('TOP renders the new school fields and keeps the old high school feed in �
   const schools = {days: [{date, which: 'today', state: 'ready', groups},
     {date: '2026-12-15', which: 'tomorrow', state: 'ready', groups: next}]};
   const render = () => {
-    for (const {list, items} of renderSchools(container, {date, schools})) list.replaceChildren(...items);
+    const lists = renderSchools(container, {date, schools});
+    const sections = container.children.slice(1);
+    assert.deepEqual(Array.from(lists, entry => sections.indexOf(entry.block)), [0, 0, 1, 1, 1, 1, 2, 2]);
+    for (const {list, items} of lists) list.replaceChildren(...items);
     return container.children.slice(1).map(section => section.children);
   };
 
@@ -653,17 +673,22 @@ test('TOP renders the new school fields and keeps the old high school feed in �
   assert.deepEqual(today.children.map(section => section.textContent), ['学校未取得', '部活〜17:25 架空の旧部活動']);
 });
 
-test('pages an oversized school row without dropping text or breaking a grapheme', () => {
+function schoolPagerHarness(blockItems, height, rowHeight = () => 1) {
   const idle = new Map();
+  const listeners = new Map();
+  const schoolCard = {addEventListener(type, callback) { listeners.set(type, callback); }};
+  const indicator = {};
   const context = {
     module: {exports: {}},
     window: {
-      addEventListener() {},
-      document: {addEventListener() {}},
+      addEventListener(type, callback) { listeners.set(type, callback); },
+      document: {
+        addEventListener(type, callback) { listeners.set(type, callback); },
+        fonts: {ready: {then(callback) { listeners.set('fonts', callback); }}}
+      },
       setTimeout(callback, delay) {
-        assert.equal(delay, 20_000);
         const id = Symbol();
-        idle.set(id, callback);
+        idle.set(id, {callback, delay});
         return id;
       },
       clearTimeout(id) { idle.delete(id); }
@@ -671,35 +696,179 @@ test('pages an oversized school row without dropping text or breaking a grapheme
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../home/home-board.js'), 'utf8'), context);
   const {createRemainingPager} = context.module.exports;
-  const item = {textContent: '架空の予定👩‍🔬続きまで表示', cloneNode: () => ({textContent: ''})};
-  const list = {
-    children: [],
-    appendChild(node) { this.children.push(node); },
-    replaceChildren(...nodes) { this.children = nodes; }
-  };
-  const indicator = {};
-  const segmenter = new Intl.Segmenter('ja');
+  const headings = ['小学校 架空第一小学校', '高校 架空第二高校', '大学 架空第三大学'];
+  const blocks = blockItems.map((lists, index) => ({
+    heading: headings[index],
+    entries: lists.map(items => {
+      const list = {children: [],
+        parentElement: {classList: {contains: name => name === 'school-subsection' && index === 1}},
+        appendChild(node) { this.children.push(node); },
+        replaceChildren(...nodes) { this.children = nodes; }};
+      return {list, items: items.map(textContent => ({textContent, cloneNode: () => ({textContent: ''})}))};
+    })
+  }));
+  const entries = blocks.flatMap(block => block.entries.map(entry => ({...entry, block})));
   const body = {
-    clientHeight: 3,
+    clientHeight: height,
     get scrollHeight() {
-      return list.children.reduce((count, node) => count + [...segmenter.segment(node.textContent)].length, 0);
+      return 1 + blocks.filter(block => !block.hidden).reduce((total, block) => total + 1 +
+        block.entries.filter(({list}) => !list.parentElement.hidden).reduce((sum, {list}) =>
+          sum + list.children.reduce((count, node) => count + rowHeight(node), 0), 0), 0);
     }
   };
-  createRemainingPager({hidden: false}, body, indicator, {splitLongItems: true})(
-    null, [{list, items: [item, {...item, textContent: '次の予定'}]}]);
+  createRemainingPager({hidden: false}, body, indicator, {schoolCard})(null, entries);
+  function advance() {
+    assert.equal(idle.size, 1);
+    const [[id, {callback}]] = idle;
+    idle.delete(id);
+    callback();
+  }
+  function visible() {
+    return ['今日 / 明日', ...blocks.filter(block => !block.hidden).map(block => [
+      block.heading,
+      ...block.entries.flatMap(({list}) => list.children.map(node => node.textContent))
+    ])];
+  }
+  return {blocks, body, indicator, listeners, idle, advance, visible};
+}
 
+test('TOP school pages pack whole schools in order and tap resets the timer', () => {
+  const {blocks, body, indicator, listeners, idle, advance, visible} = schoolPagerHarness([
+    [['架空の行事甲']], [['架空の行事乙'], ['架空の行事丙'], []], [['架空の行事丁']]
+  ], 8);
+  assert.equal(indicator.hidden, true);
+  assert.equal(visible().length, 4);
+  assert.equal(idle.size, 0);
+  listeners.get('click')();
+  assert.equal(idle.size, 0);
+
+  body.clientHeight = 6;
+  listeners.get('resize')();
+  assert.equal(indicator.textContent, '1 / 2');
+  assert.deepEqual(visible(), ['今日 / 明日', ['小学校 架空第一小学校', '架空の行事甲'],
+    ['高校 架空第二高校', '架空の行事乙', '架空の行事丙']]);
+  assert.deepEqual(blocks.map(block => block.hidden), [false, false, true]);
+  assert.deepEqual(blocks[1].entries.map(({list}) => list.parentElement.hidden), [false, false, true]);
+  assert.equal([...idle.values()][0].delay, 20_000);
+  listeners.get('touchstart')();
+  assert.equal(indicator.textContent, '1 / 2');
+  assert.equal([...idle.values()][0].delay, 60_000);
+  listeners.get('click')();
+  assert.equal(indicator.textContent, '2 / 2');
+  assert.deepEqual(visible(), ['今日 / 明日', ['大学 架空第三大学', '架空の行事丁']]);
+  assert.deepEqual(blocks.map(block => block.hidden), [true, true, false]);
+  assert.ok(blocks[1].entries.every(({list}) => list.parentElement.hidden));
+  assert.deepEqual([...idle.values()].map(({delay}) => delay), [60_000]);
+  advance();
+  assert.equal(indicator.textContent, '1 / 2');
+  assert.equal([...idle.values()][0].delay, 20_000);
+  body.clientHeight = 8;
+  listeners.get('fonts')();
+  assert.equal(indicator.hidden, true);
+  assert.equal(visible().length, 4);
+  assert.equal(idle.size, 0);
+});
+
+test('an oversized school continues in list order with its heading and no empty pages', () => {
+  const {blocks, body, indicator, advance, visible} = schoolPagerHarness([
+    [[]], [['架空の今日甲', '架空の今日乙', '架空の今日丙'], ['架空の明日甲', '架空の明日乙']], [[]]
+  ], 4);
+  for (const [index, items] of [
+    ['架空の今日甲', '架空の明日甲'], ['架空の今日乙', '架空の明日乙'], ['架空の今日丙']
+  ].entries()) {
+    assert.equal(indicator.textContent, `${index + 1} / 3`);
+    assert.deepEqual(visible(), ['今日 / 明日', ['高校 架空第二高校', ...items]]);
+    assert.deepEqual(blocks.map(block => block.hidden), [true, false, true]);
+    assert.equal(blocks[1].entries[1].list.parentElement.hidden, index === 2);
+    assert.ok(body.scrollHeight <= body.clientHeight);
+    advance();
+  }
+  const empty = schoolPagerHarness([[[]], [[]], [[]]], 4);
+  assert.equal(empty.indicator.hidden, true);
+  assert.ok(empty.blocks.every(block => block.hidden));
+  assert.equal(empty.idle.size, 0);
+});
+
+test('pages an oversized school row without dropping text or breaking a grapheme', () => {
+  const segmenter = new Intl.Segmenter('ja');
+  const {body, indicator, advance, visible} = schoolPagerHarness(
+    [[['架空の予定👩‍🔬続きまで表示', '次の予定']]], 5,
+    node => [...segmenter.segment(node.textContent)].length);
   const pages = [];
   const count = Number(indicator.textContent.split(' / ')[1]);
   for (let page = 1; page <= count; page++) {
     assert.equal(indicator.textContent, `${page} / ${count}`);
     assert.ok(body.scrollHeight <= body.clientHeight);
-    pages.push(list.children.map(node => node.textContent).join(''));
-    const [[id, advance]] = idle;
-    idle.delete(id);
+    const [days, [heading, ...items]] = visible();
+    assert.equal(days, '今日 / 明日');
+    assert.equal(heading, '小学校 架空第一小学校');
+    pages.push(items.join(''));
     advance();
   }
   assert.deepEqual(pages, ['架空の', '予定👩‍🔬', '続きま', 'で表示', '次の予', '定']);
   assert.equal(indicator.textContent, `1 / ${count}`);
+});
+
+test('weather renders SVG labels for HUB emoji and Japanese conditions without emoji text', () => {
+  const h = (tag, attrs, ...content) => ({
+    tag, attrs, children: content.flat(Infinity),
+    get textContent() { return this.children.map(child => child.textContent ?? child).join(''); }
+  });
+  const context = {module: {exports: {}}, window: {SignageView: {h}, document: {createElementNS: svgElement}}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../home/home-board.js'), 'utf8'), context);
+  const {renderWeatherCell} = context.module.exports;
+  const render = (value, place = '宮前') => {
+    const times = new Set();
+    const cell = renderWeatherCell(value, place, times);
+    assert.doesNotMatch(cell.textContent, /\p{Extended_Pictographic}|\uFE0F/u);
+    return {cell, times};
+  };
+  const labels = node => node.children.filter(child => child.tag === 'svg').map(svg => {
+    assert.equal(svg.attrs.role, 'img');
+    assert.equal(svg.attrs.class, 'weather-icon');
+    assert.equal(svg.attrs.viewBox, '0 0 24 24');
+    assert.ok(svg.children.every(path => path.tag === 'path' && path.attrs.d));
+    return svg.attrs['aria-label'];
+  });
+  const cases = [
+    ['⛈', '雷'], ['🌧', '雨'], ['❄', '雪'], ['🌫', '霧'], ['☀', '晴れ'], ['🌤', '晴れ時々くもり'],
+    ['☁', 'くもり'], ['❓', '不明'], ['🌦', '晴れ時々雨'], ['🌥', 'くもり時々晴れ'],
+    ['⛅', '晴れ時々くもり'], ['🌨', '雪'], ['☃', '雪'], ['🌩', '雷'], ['🌞', '晴れ']
+  ];
+  for (const [emoji, label] of cases) {
+    for (const variation of ['', '\uFE0F']) {
+      const {cell, times} = render(`宮前 ${emoji}${variation} 8:09 8℃ / 8–10℃ ☔${variation}100%`);
+      const [reading, lowHigh] = cell.children;
+      assert.deepEqual(labels(reading), [label], emoji + variation);
+      assert.equal(reading.textContent, '宮前  8℃');
+      assert.equal(lowHigh.textContent, '8–10℃ 100%');
+      const drop = lowHigh.children.at(-1);
+      assert.equal(drop.attrs['aria-label'], '降水確率 100%');
+      assert.equal(drop.children[0].attrs.class, 'weather-droplet');
+      assert.equal(drop.children[0].attrs['aria-hidden'], 'true');
+      assert.deepEqual([...times], ['08:09']);
+      assert.equal(cell.attrs['aria-describedby'], 'weather-at-08:09');
+    }
+  }
+  for (const [condition, ...expected] of [
+    ['晴れ時々曇り', '晴れ', 'くもり'], ['曇り一時雨', 'くもり', '雨'], ['雨のち雪', '雨', '雪'],
+    ['霧 後 晴', '霧', '晴れ'], ['くもり時々みぞれ', 'くもり', 'みぞれ'], ['もや', '霧'], ['雷', '雷'],
+    ['通信待ち', '不明']
+  ]) {
+    const {cell} = render(`${condition} 08:09 8℃ / 8–10℃ 降水 10％`);
+    assert.deepEqual(labels(cell.children[0]), expected);
+    assert.equal(cell.children[0].children.filter(node => node.attrs?.class === 'weather-connector').length, expected.length - 1);
+    assert.equal(cell.children[1].children.at(-1).attrs['aria-label'], '降水確率 10%');
+  }
+  const {cell, times} = render('🌫️ 最高 10℃ ☔30% / 🌩 ☔');
+  const [fallback] = cell.children;
+  assert.deepEqual(labels(fallback), ['霧', '雷']);
+  assert.equal(fallback.children.filter(child => child.attrs?.class === 'weather-precipitation').length, 2);
+  assert.match(fallback.textContent, /最高 10℃ 30%/);
+  assert.equal(times.size, 0);
+  const icons = ['宮前', '日比谷', '町田', '立川'].map(place =>
+    render('🌫️ 08:09 8℃ / 8–10℃ 降水10%', place).cell.children[0].children.find(node => node.tag === 'svg'));
+  assert.ok(icons.every(icon => JSON.stringify(icon) === JSON.stringify(icons[0])));
 });
 
 test('uses three TOP cards and a common footer, with Paruru in the parent', () => {
