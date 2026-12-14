@@ -22,25 +22,54 @@
     ['weather_miyamae', '宮前'], ['weather_hibiya', '日比谷'],
     ['weather_machida', '町田'], ['weather_tachikawa', '立川']
   ];
-  const cloud = 'M6 18a4 4 0 0 1-.8-7.9 6 6 0 0 1 11.5.4A3.8 3.8 0 1 1 18 18Z';
-  const sun = 'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z';
-  const cloudSun = ['sun', 'M9 2v2M2 9h2M4 4l1.4 1.4M15 4l-1.4 1.4M5.5 11a4 4 0 1 1 7-3'];
-  const rain = ['rain', 'm8 15-2 5m7-5-2 5m7-5-2 5'];
-  const snow = ['snow', 'M7 17h.01M12 17h.01M17 17h.01M9.5 21h.01M14.5 21h.01'];
+  const sunRay = 'M14.5 3a1.5 1.5 0 0 1 3 0v2a1.5 1.5 0 0 1-3 0Zm0 24a1.5 1.5 0 0 1 3 0v2a1.5 1.5 0 0 1-3 0Z';
+  const sunShapes = [
+    ['path', 'sun-ray', {d: sunRay}],
+    ...[45, 90, 135].map(angle => ['path', 'sun-ray', {d: sunRay, transform: `rotate(${angle} 16 16)`}]),
+    ['circle', 'sun', {cx: 16, cy: 16, r: 8.2}],
+    ['ellipse', 'sun-glint', {cx: 13.4, cy: 12.7, rx: 2.8, ry: 1.4, transform: 'rotate(-25 13.4 12.7)'}]
+  ];
+  function placeWeatherShapes(shapes, placement) {
+    return shapes.map(([tag, color, {transform, ...attrs}]) =>
+      [tag, color, {...attrs, transform: transform ? `${placement} ${transform}` : placement}]);
+  }
+
+  const cloudShapes = [
+    ['path', 'cloud', {d: 'M8.4 25C4.6 25 2 22.5 2 19.1a6 6 0 0 1 6.4-6A8 8 0 0 1 23.8 14a5.5 5.5 0 1 1 .7 11Z'}],
+    ['path', 'cloud-shade', {d: 'M2.3 20.9c1.5 1.2 3.8 1.5 6.1 1.5h16.1c2.2 0 4.1-.7 5.4-1.8a5.5 5.5 0 0 1-5.4 4.4H8.4c-3.1 0-5.4-1.7-6.1-4.1Z'}],
+    ['ellipse', 'glint', {cx: 13.9, cy: 11.5, rx: 2.7, ry: 1.2, transform: 'rotate(-28 13.9 11.5)'}]
+  ];
+  const highCloud = placeWeatherShapes(cloudShapes, 'translate(0 -6)');
+  const raindrop = (x, y) => ['path', 'rain', {
+    d: 'M0 0c1.1 1.6 3 4.1 3 5.8a3 3 0 0 1-6 0C-3 4.1-1.1 1.6 0 0Z',
+    transform: `translate(${x} ${y})`
+  }];
+  const snowDot = (cx, cy) => ['circle', 'snow', {cx, cy, r: 2.2}];
   const weatherIcons = {
-    clear: ['晴れ', ['sun', sun]],
-    partlyCloudy: ['晴れ時々くもり', cloudSun, ['cloud', cloud]],
-    cloudyBreaks: ['くもり時々晴れ', cloudSun, ['cloud', cloud]],
-    showers: ['晴れ時々雨', cloudSun, ['cloud', cloud, 'translate(0 -2)'], rain],
-    cloudy: ['くもり', ['cloud', cloud]],
-    rain: ['雨', ['cloud', cloud, 'translate(0 -4)'], rain],
-    snow: ['雪', ['cloud', cloud, 'translate(0 -4)'], snow],
-    sleet: ['みぞれ', ['cloud', cloud, 'translate(0 -4)'], ['rain', 'm8 15-2 5m12-5-2 5'],
-      ['snow', 'M12 17h.01m-1 4h.01']],
-    thunder: ['雷', ['cloud', cloud, 'translate(0 -4)'], ['thunder', 'm13 14-3 4h4l-3 4']],
-    fog: ['霧', ['fog', 'M4 8h14M2 12h20M5 16h14']],
-    unknown: ['不明', ['unknown', 'M8 8a4 4 0 1 1 5.3 3.8C12 12.3 12 13.8 12 15m0 4h.01']],
-    droplet: ['', ['rain', 'M12 3c-2.5 4-6 7-6 11a6 6 0 1 0 12 0c0-4-3.5-7-6-11Z']]
+    clear: ['晴れ', ...sunShapes],
+    partlyCloudy: ['晴れ時々くもり', ...placeWeatherShapes(sunShapes, 'translate(1 1) scale(.74)'),
+      ...placeWeatherShapes(cloudShapes, 'translate(9 9) scale(.73)')],
+    cloudyBreaks: ['くもり時々晴れ', ...placeWeatherShapes(sunShapes, 'translate(15 1) scale(.5)'),
+      ...placeWeatherShapes(cloudShapes, 'translate(0 5)')],
+    showers: ['晴れ時々雨', ...placeWeatherShapes(sunShapes, 'translate(1 1) scale(.58)'),
+      ...placeWeatherShapes(cloudShapes, 'translate(5 1) scale(.85)'), raindrop(12, 22), raindrop(22, 22)],
+    cloudy: ['くもり', ...cloudShapes],
+    rain: ['雨', ...highCloud, raindrop(9, 20), raindrop(16, 22), raindrop(23, 20)],
+    snow: ['雪', ...highCloud, snowDot(8.5, 23.7), snowDot(16, 27.5), snowDot(23.5, 23.7)],
+    sleet: ['みぞれ', ...highCloud, raindrop(11.5, 21), snowDot(21, 26.5)],
+    thunder: ['雷', ...highCloud,
+      ['path', 'thunder', {d: 'M15.3 15.6a1.5 1.5 0 0 1 1.3-.8h4.1c.8 0 1.1.7.7 1.3l-3.5 5.3h4.2c.7 0 1 .8.5 1.3l-8.4 7.7c-.6.5-1.4-.1-1.1-.8l2.5-6h-4c-.7 0-1.1-.7-.7-1.3Z'}]],
+    fog: ['霧・もや', ...placeWeatherShapes(cloudShapes, 'translate(1 -3)'),
+      ['path', 'mist', {d: 'M5 19.5h20a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4Z'}],
+      ['path', 'mist-shade', {d: 'M9 25.5h19a1.8 1.8 0 0 1 0 3.6H9a1.8 1.8 0 0 1 0-3.6Z'}]],
+    unknown: ['不明',
+      ['circle', 'unknown', {cx: 16, cy: 16, r: 12}],
+      ['ellipse', 'badge-glint', {cx: 10.4, cy: 10, rx: 2.8, ry: 1.4, transform: 'rotate(-36 10.4 10)'}],
+      ['path', 'question', {d: 'M11.1 13.2a4.9 4.9 0 1 1 7 4.4c-.8.4-1.1.9-1.1 1.5a1.25 1.25 0 0 1-2.5 0c0-1.8 1-2.9 2.5-3.7a2.4 2.4 0 1 0-3.4-2.2 1.25 1.25 0 0 1-2.5 0Z'}],
+      ['circle', 'question', {cx: 15.8, cy: 23.6, r: 1.4}]],
+    droplet: ['降水確率',
+      ['path', 'rain', {d: 'M16 2.5c2.1 3.4 9.2 11 9.2 17.6a9.2 9.2 0 1 1-18.4 0C6.8 13.5 13.9 5.9 16 2.5Z'}],
+      ['ellipse', 'glint', {cx: 12.2, cy: 17.3, rx: 1.6, ry: 3.1, transform: 'rotate(23 12.2 17.3)'}]]
   };
   const weatherConditions = new Map([
     ['☀', 'clear'], ['🌞', 'clear'], ['晴', 'clear'], ['晴れ', 'clear'],
@@ -305,7 +334,9 @@
     if (hasText(summary?.label)) items.push(h('li', {class: 'school-day-label'}, summary.label));
     if (periods) items.push(h('li', {}, /^\d+$/.test(periods) ? periods + '校時' : summary.periods));
     if (dismissal) items.push(h('li', {class: 'school-time'}, '下校 ' + dismissal));
-    if ((!available || !events.length) && !stale && !omitted) {
+    // A ready day that already shows attendance/dismissal needs no extra 「予定なし」 line.
+    const dayShown = hasText(summary?.label) || Boolean(dismissal) || Boolean(periods);
+    if ((!available || (!events.length && !dayShown)) && !stale && !omitted) {
       items.push(h('li', {class: 'school-state ' + schoolStateClass(state)}, schoolStates.get(state)));
     }
     items.push(...events.map(event => renderSchoolEvent(event, type)));
@@ -726,23 +757,19 @@
 
   function weatherSvg(kind) {
     const namespace = 'http://www.w3.org/2000/svg';
-    const [label, ...paths] = weatherIcons[kind];
+    const [label, ...shapes] = weatherIcons[kind];
     const svg = window.document.createElementNS(namespace, 'svg');
-    svg.setAttribute('class', kind === 'droplet' ? 'weather-droplet' : 'weather-icon');
-    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('class', kind === 'droplet' ? 'weather-droplet' :
+      kind === 'thunder' ? 'weather-icon weather-storm' : 'weather-icon');
+    svg.setAttribute('viewBox', '0 0 32 32');
     svg.setAttribute('focusable', 'false');
-    if (label) {
-      svg.setAttribute('role', 'img');
-      svg.setAttribute('aria-label', label);
-    } else {
-      svg.setAttribute('aria-hidden', 'true');
-    }
-    for (const [color, data, transform] of paths) {
-      const path = window.document.createElementNS(namespace, 'path');
-      path.setAttribute('class', 'weather-' + color);
-      path.setAttribute('d', data);
-      if (transform) path.setAttribute('transform', transform);
-      svg.appendChild(path);
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', label);
+    for (const [tag, color, attrs] of shapes) {
+      const shape = window.document.createElementNS(namespace, tag);
+      shape.setAttribute('class', 'weather-' + color);
+      for (const [name, value] of Object.entries(attrs)) shape.setAttribute(name, value);
+      svg.appendChild(shape);
     }
     return svg;
   }
@@ -750,10 +777,15 @@
   function renderWeatherCondition(condition) {
     const {h} = window.SignageView;
     return condition.replace(/[\uFE0E\uFE0F]/gu, '').split(/\s*(?:時々|一時|のち|後)\s*/u)
-      .flatMap((part, index) => [
-        ...(index ? [h('span', {class: 'weather-connector'}, '/')] : []),
-        weatherSvg(weatherConditions.get(part.trim()) || 'unknown')
-      ]);
+      .flatMap((part, index) => {
+        const kind = weatherConditions.get(part.trim()) || 'unknown';
+        const icon = weatherSvg(kind);
+        return [
+          ...(index ? [h('span', {class: 'weather-connector'}, '/')] : []),
+          kind === 'fog' ? h('span', {class: 'weather-fog'}, icon,
+            h('small', {class: 'weather-fog-label', 'aria-hidden': 'true'}, '霧')) : icon
+        ];
+      });
   }
 
   function renderPrecipitation(text) {

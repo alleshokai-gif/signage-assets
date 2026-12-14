@@ -381,7 +381,7 @@ test('renders independent family and school pages, warnings, and the parent pose
   assert.deepEqual(window.document.getElementById('life').children, [nodes.get('briefs')]);
   assert.match(visible('weather'), /リビング 実測欠測 — g\/m³外気 実測欠測 — g\/m³$/);
   assert.match(visible('briefs'), /ゴミ—/);
-  assert.match(visible('school-days'), /今日明日小学校ひかり小学校登校日下校 14:10.*予定なし高校.*13:00〜14:30 合奏の合わせ.*大学/);
+  assert.match(visible('school-days'), /今日明日小学校ひかり小学校登校日下校 14:10(?!予定なし)おやすみ高校.*13:00〜14:30 合奏の合わせ.*大学/);
   assert.match(visible('school-days'), /時刻未定フィールド実習 休講 実習/);
   const schoolLabels = nodes.get('school-days').children.filter(node => node.tag === 'section')
     .map(node => node.children[0].textContent);
@@ -500,7 +500,9 @@ test('renders independent family and school pages, warnings, and the parent pose
     const sections = nodes.get('school-days').children.filter(node => node.tag === 'section');
     assert.deepEqual(sections.map(node => node.attrs['aria-label']), ['小学校', '高校', '大学']);
     const today = sections.map(node => node.children[1].textContent);
-    assert.ok(today[0].includes(expected) && today[2].includes(expected), state);
+    // The elementary day already shows attendance/dismissal, so a ready empty day adds no 「予定なし」.
+    assert.ok((state === 'ready' ? !today[0].includes(expected) : today[0].includes(expected)) &&
+      today[2].includes(expected), state);
     const clubState = ['ready', 'stale'].includes(state) ? '予定なし' : '未取得';
     assert.equal(today[1], (state === 'stale' ? '古いデータ' : '') + '学校未取得部活' + clubState);
   }
@@ -809,7 +811,7 @@ test('pages an oversized school row without dropping text or breaking a grapheme
   assert.equal(indicator.textContent, `1 / ${count}`);
 });
 
-test('weather renders SVG labels for HUB emoji and Japanese conditions without emoji text', () => {
+test('weather renders filled SVGs and Japanese labels without emoji text', () => {
   const h = (tag, attrs, ...content) => ({
     tag, attrs, children: content.flat(Infinity),
     get textContent() { return this.children.map(child => child.textContent ?? child).join(''); }
@@ -823,15 +825,36 @@ test('weather renders SVG labels for HUB emoji and Japanese conditions without e
     assert.doesNotMatch(cell.textContent, /\p{Extended_Pictographic}|\uFE0F/u);
     return {cell, times};
   };
-  const labels = node => node.children.filter(child => child.tag === 'svg').map(svg => {
+  const css = fs.readFileSync(path.join(__dirname, '../home/home-board.css'), 'utf8');
+  const assertFilledIcon = svg => {
+    assert.equal(svg.tag, 'svg');
     assert.equal(svg.attrs.role, 'img');
-    assert.equal(svg.attrs.class, 'weather-icon');
-    assert.equal(svg.attrs.viewBox, '0 0 24 24');
-    assert.ok(svg.children.every(path => path.tag === 'path' && path.attrs.d));
+    assert.equal(svg.attrs.viewBox, '0 0 32 32');
+    assert.ok(svg.children.length > 0);
+    for (const shape of svg.children) {
+      assert.match(shape.tag, /^(path|circle|ellipse)$/);
+      assert.notEqual(shape.attrs.fill, 'none');
+      assert.match(css, new RegExp(`\\.${shape.attrs.class}\\s*\\{\\s*fill:\\s*var\\(--weather-`));
+    }
+  };
+  const iconsIn = node => node.children.flatMap(child => {
+    if (child.attrs?.class === 'weather-fog') {
+      const [icon, label] = child.children;
+      assert.equal(label.attrs.class, 'weather-fog-label');
+      assert.equal(label.attrs['aria-hidden'], 'true');
+      assert.equal(label.textContent, '霧');
+      return [icon];
+    }
+    return child.tag === 'svg' ? [child] : [];
+  });
+  const labels = node => iconsIn(node).map(svg => {
+    assertFilledIcon(svg);
+    assert.match(svg.attrs.class, /^weather-icon\b/);
     return svg.attrs['aria-label'];
   });
+  const drawing = svg => svg.children.map(({tag, attrs}) => ({tag, attrs}));
   const cases = [
-    ['⛈', '雷'], ['🌧', '雨'], ['❄', '雪'], ['🌫', '霧'], ['☀', '晴れ'], ['🌤', '晴れ時々くもり'],
+    ['⛈', '雷'], ['🌧', '雨'], ['❄', '雪'], ['🌫', '霧・もや'], ['☀', '晴れ'], ['🌤', '晴れ時々くもり'],
     ['☁', 'くもり'], ['❓', '不明'], ['🌦', '晴れ時々雨'], ['🌥', 'くもり時々晴れ'],
     ['⛅', '晴れ時々くもり'], ['🌨', '雪'], ['☃', '雪'], ['🌩', '雷'], ['🌞', '晴れ']
   ];
@@ -840,19 +863,27 @@ test('weather renders SVG labels for HUB emoji and Japanese conditions without e
       const {cell, times} = render(`宮前 ${emoji}${variation} 8:09 8℃ / 8–10℃ ☔${variation}100%`);
       const [reading, lowHigh] = cell.children;
       assert.deepEqual(labels(reading), [label], emoji + variation);
-      assert.equal(reading.textContent, '宮前  8℃');
+      assert.equal(reading.textContent, emoji === '🌫' ? '宮前 霧 8℃' : '宮前  8℃');
       assert.equal(lowHigh.textContent, '8–10℃ 100%');
       const drop = lowHigh.children.at(-1);
       assert.equal(drop.attrs['aria-label'], '降水確率 100%');
-      assert.equal(drop.children[0].attrs.class, 'weather-droplet');
-      assert.equal(drop.children[0].attrs['aria-hidden'], 'true');
+      const [dropIcon] = drop.children;
+      assertFilledIcon(dropIcon);
+      assert.equal(dropIcon.attrs.class, 'weather-droplet');
+      assert.equal(dropIcon.attrs['aria-label'], '降水確率');
+      assert.ok(dropIcon.children.every(shape => !shape.attrs.class.startsWith('weather-cloud')));
+      if (emoji === '🌧') {
+        const [rainIcon] = iconsIn(reading);
+        assert.ok(rainIcon.children.some(shape => shape.attrs.class === 'weather-cloud'));
+        assert.notDeepEqual(drawing(rainIcon), drawing(dropIcon));
+      }
       assert.deepEqual([...times], ['08:09']);
       assert.equal(cell.attrs['aria-describedby'], 'weather-at-08:09');
     }
   }
   for (const [condition, ...expected] of [
     ['晴れ時々曇り', '晴れ', 'くもり'], ['曇り一時雨', 'くもり', '雨'], ['雨のち雪', '雨', '雪'],
-    ['霧 後 晴', '霧', '晴れ'], ['くもり時々みぞれ', 'くもり', 'みぞれ'], ['もや', '霧'], ['雷', '雷'],
+    ['霧 後 晴', '霧・もや', '晴れ'], ['くもり時々みぞれ', 'くもり', 'みぞれ'], ['もや', '霧・もや'], ['雷', '雷'],
     ['通信待ち', '不明']
   ]) {
     const {cell} = render(`${condition} 08:09 8℃ / 8–10℃ 降水 10％`);
@@ -862,13 +893,18 @@ test('weather renders SVG labels for HUB emoji and Japanese conditions without e
   }
   const {cell, times} = render('🌫️ 最高 10℃ ☔30% / 🌩 ☔');
   const [fallback] = cell.children;
-  assert.deepEqual(labels(fallback), ['霧', '雷']);
+  assert.deepEqual(labels(fallback), ['霧・もや', '雷']);
   assert.equal(fallback.children.filter(child => child.attrs?.class === 'weather-precipitation').length, 2);
   assert.match(fallback.textContent, /最高 10℃ 30%/);
   assert.equal(times.size, 0);
   const icons = ['宮前', '日比谷', '町田', '立川'].map(place =>
-    render('🌫️ 08:09 8℃ / 8–10℃ 降水10%', place).cell.children[0].children.find(node => node.tag === 'svg'));
-  assert.ok(icons.every(icon => JSON.stringify(icon) === JSON.stringify(icons[0])));
+    iconsIn(render('🌫️ 08:09 8℃ / 8–10℃ 降水10%', place).cell.children[0])[0]);
+  for (const icon of icons) assert.deepEqual(drawing(icon), drawing(icons[0]));
+  assert.deepEqual(icons[0].children.filter(shape => /weather-(cloud|mist|mist-shade)$/.test(shape.attrs.class))
+    .map(shape => shape.attrs.class), ['weather-cloud', 'weather-mist', 'weather-mist-shade']);
+  const compounds = ['🌤', '🌥', '🌦'].map(condition =>
+    iconsIn(render(`${condition} 08:09 8℃ / 8–10℃ 降水10%`).cell.children[0])[0]);
+  assert.equal(new Set(compounds.map(icon => JSON.stringify(drawing(icon)))).size, 3);
 });
 
 test('uses three TOP cards and a common footer, with Paruru in the parent', () => {
