@@ -298,6 +298,56 @@
   display: block;
   overflow-wrap: anywhere;
 }
+.finance-vendor-v2 { flex: 1; }
+.finance-vendor-v2 .finance-vendor-controls {
+  flex-flow: row wrap;
+  justify-content: space-between;
+}
+.finance-vendor-controls button { min-width: 48px; }
+.finance-vendor-controls button:disabled {
+  color: var(--sv-missing);
+  background: var(--sv-surface);
+  opacity: .65;
+}
+.finance-vendor-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .15em 1em;
+}
+.finance-vendor-heading time, .finance-vendor-coverage { color: var(--sv-muted); }
+.finance-vendor-coverage { flex: none; }
+.finance-vendor-rows { flex: 1; min-height: 0; overflow: hidden; }
+[data-finance-view="finance_vendor_rank"] .finance-vendor-v2 :is(th,td) {
+  padding-block: .3em;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+[data-finance-view="finance_vendor_rank"] .finance-vendor-v2 th:nth-child(3) { width: clamp(8ch,22%,16ch); }
+[data-finance-view="finance_vendor_rank"] .finance-vendor-v2 th:last-child { width: clamp(7ch,21%,20ch); }
+.finance-vendor-v2 .finance-vendor-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* One-line ellipsis box must be as tall as the glyphs, or they are clipped. */
+  line-height: 1.4;
+}
+.finance-vendor-share {
+  display: block;
+  height: 3px;
+  margin-top: .16em;
+  background: var(--sv-rule);
+}
+.finance-vendor-share::before {
+  display: block;
+  content: '';
+  width: var(--vendor-share);
+  height: 100%;
+  background: var(--sv-saturday);
+}
+.finance-vendor-v2 tfoot { color: var(--sv-muted); background: var(--sv-surface); }
+.finance-vendor-v2 tfoot .finance-vendor-share::before { background: var(--sv-muted); }
 @media (max-width: 900px) {
   .finance-field-grid, .finance-pickup-summary .finance-field-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
