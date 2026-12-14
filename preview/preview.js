@@ -1,6 +1,6 @@
 (() => {
   const preview = window.SignagePreview;
-  if (window.top !== window || !preview.isDesktop(window)) return;
+  if (window.top !== window || !preview) return;
 
   const url = new URL(location.href);
   const storage = () => localStorage;
@@ -23,7 +23,6 @@
     : stored.fit === false ? '0' : '1';
   custom.hidden = size.value !== 'custom';
   input.value = box.value;
-  frame.src = preview.portalUrl(url, '../index.html', {preview: '1'});
   normal.href = preview.portalUrl(url, '../index.html', {full: '1'});
   normal.addEventListener('click', () => preview.write(storage, {full: true}));
 
@@ -70,4 +69,21 @@
   window.addEventListener('resize', layout);
   if (typeof ResizeObserver === 'function') new ResizeObserver(layout).observe(main);
   save();
+
+  async function openPortal() {
+    const portal = preview.portalUrl(url, '../index.html', {preview: '1'});
+    if (!/^[\w.-]+$/.test(portal.searchParams.get('v') || '')) {
+      portal.searchParams.delete('v');
+      try {
+        const response = await fetch('../assets/version.js?t=' + Date.now(), {cache: 'no-store'});
+        if (response.ok) {
+          const version = (await response.text()).match(/\bversion\s*:\s*"([\w.-]+)"/)?.[1];
+          if (version) portal.searchParams.set('v', version);
+        }
+      } catch (_) { /* The portal can resolve its release on load. */ }
+    }
+    frame.src = portal.href;
+  }
+
+  openPortal();
 })();

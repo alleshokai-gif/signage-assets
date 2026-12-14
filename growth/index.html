@@ -4,9 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>成長曲線</title>
-  <link rel="stylesheet" href="assets/css/style.css">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js" defer></script>
-  <script src="assets/js/app.js?v=20260623-9" defer></script>
+  <script>
+    (() => {
+      const version = encodeURIComponent(new URLSearchParams(location.search).get('v') || window.APP_VERSION || Date.now());
+      document.write('<link rel="stylesheet" href="assets/css/style.css?v=' + version + '">');
+      document.write('<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js"><\/script>');
+      document.write('<script defer src="assets/js/app.js?v=' + version + '"><\/script>');
+    })();
+  </script>
 </head>
 <body>
   <main class="app-shell">

@@ -4,13 +4,43 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>シャオ美 プレビュー</title>
-  <script src="../assets/signage-preview.js"></script>
   <script>
-    if (window.top !== window || !SignagePreview.isDesktop(window)) {
-      location.replace(SignagePreview.portalUrl(new URL(location.href), '../index.html', {preview: '1'}));
+    (() => {
+      const url = new URL(location.href);
+      if (window.top !== window) {
+        const portal = new URL('../index.html', url);
+        for (const name of ['vp', 'fit', 'full']) url.searchParams.delete(name);
+        url.searchParams.set('preview', '1');
+        portal.search = url.search;
+        portal.hash = url.hash;
+        location.replace(portal.href);
+        return;
+      }
+
+      const requested = url.searchParams.get('v');
+      const version = /^[\w.-]+$/.test(requested || '') ? requested : Date.now();
+      document.write('<script src="../assets/signage-preview.js?v=' + version + '"><\/script>');
+      document.write('<script defer src="preview.js?v=' + version + '"><\/script>');
+    })();
+  </script>
+  <script>
+    if (window.top === window) {
+      const preview = window.SignagePreview;
+      if (preview) preview.write(() => localStorage, {full: false});
+      else {
+        // Clear only the full-display preference even if the shared script is missing.
+        try {
+          const key = 'signage-preview-v1';
+          const settings = JSON.parse(localStorage.getItem(key));
+          localStorage.setItem(key, JSON.stringify({...settings, full: false}));
+        } catch (_) {}
+      }
+      document.addEventListener('DOMContentLoaded', () => {
+        const summary = document.getElementById('summary');
+        if (!summary.textContent) summary.textContent = 'プレビューを読み込めませんでした。再読み込みしてください。';
+      }, {once: true});
     }
   </script>
-  <script defer src="preview.js"></script>
   <style>
     * { box-sizing: border-box; }
     html, body { height: 100%; margin: 0; }

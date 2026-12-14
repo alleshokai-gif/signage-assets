@@ -28,6 +28,10 @@
       && url.searchParams.get('full') !== '1' && settings.full !== true && isDesktop(win);
   }
 
+  function canReturn(win, settings) {
+    return win.top === win && (settings.full === true || isDesktop(win));
+  }
+
   function viewport(value) {
     const match = /^(\d{1,5})x(\d{1,5})$/.exec(value || '');
     if (!match) return null;
@@ -49,5 +53,14 @@
     return url;
   }
 
-  return {presets, read, write, isDesktop, shouldPreview, viewport, scale, portalUrl};
+  function previewUrl(base) {
+    const url = new URL('preview/', base);
+    url.search = base.search;
+    url.hash = base.hash;
+    url.searchParams.delete('full');
+    url.searchParams.delete('preview');
+    return url;
+  }
+
+  return {presets, read, write, isDesktop, shouldPreview, canReturn, viewport, scale, portalUrl, previewUrl};
 });
