@@ -18,6 +18,9 @@
   const tokyoTime = new Intl.DateTimeFormat('ja-JP', {
     timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
   });
+  const tokyoDatedTime = new Intl.DateTimeFormat('ja-JP', {
+    timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  });
   const places = [
     ['weather_miyamae', '宮前'], ['weather_hibiya', '日比谷'],
     ['weather_machida', '町田'], ['weather_tachikawa', '立川']
@@ -99,6 +102,8 @@
   const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
   const isoStamp = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
     Number.isFinite(Date.parse(value));
+  const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const nullableText = value => value === null || typeof value === 'string';
   // Today_Board (signage-hub/calendar.js) writes these slots even when empty.
   const requiredSlots = ['date', ...focusSlots, 'trash',
     'school_1', 'school_2', 'school_3', 'school_tomorrow_1', 'school_tomorrow_2', 'school_tomorrow_3'];
@@ -141,10 +146,26 @@
         .every(value => value === null || Number.isFinite(value)));
   }
 
+  function validateHubSources(sources) {
+    if (sources === undefined) return true;
+    if (!isRecord(sources)) return false;
+    const {weather} = sources;
+    if (weather !== undefined && (!isRecord(weather) || !['status', 'hub', null].includes(weather.source) ||
+        !(weather.at === null || isoStamp(weather.at)) || typeof weather.stale !== 'boolean')) return false;
+    return ['garbage', 'lunch', 'school', 'wallet', 'message'].every(key => {
+      const entry = sources[key];
+      return entry === undefined || (isRecord(entry) && nullableText(entry.source) &&
+        (key === 'wallet' || key === 'message' || entry.date === null ||
+          (typeof entry.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry.date))));
+    });
+  }
+
   function validate(data, {now}) {
     if (!validateSchedule(data, {now}) || !Array.isArray(data.board) ||
-        !data.board.length || data.board.length > BOARD_SOURCE_LIMIT || !data.hub) return false;
-    const {board, hub, climate} = data;
+        data.board.length > BOARD_SOURCE_LIMIT || !isRecord(data.hub)) return false;
+    const {board, boardState, hub, climate} = data;
+    if (board.length ? boardState !== undefined && boardState !== 'ok'
+      : !['update_pending', 'unavailable'].includes(boardState)) return false;
     if (!validateClimate(climate)) return false;
     const {message} = data;
     if (message != null && (typeof message.text !== 'string' || !message.text.trim() ||
@@ -154,14 +175,10 @@
         [row.start, row.end].every(time => time === '' || clockTime.test(time)) &&
         [false, true, 0, 1].includes(row.allDay))) return false;
     const keys = new Set(board.map(row => row.key));
-    if (keys.size !== board.length || !requiredSlots.every(key => keys.has(key))) return false;
-    if (!hubText.every(key => typeof hub[key] === 'string' || hub[key] === null) ||
-        !(typeof hub.mode === 'string' || hub.mode === null) ||
-        ![null, false, true, '', 0, 1].includes(hub.is_school_day) ||
-        typeof hub.updated_at !== 'string' ||
-        !/^\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d{2}:\d{2})$/.test(hub.updated_at)) return false;
-    const stamp = new Date(hub.updated_at);
-    return Number.isFinite(stamp.getTime()) && stamp <= now && dateKey(stamp) === data.date;
+    if (keys.size !== board.length || (board.length && !requiredSlots.every(key => keys.has(key)))) return false;
+    return hubText.every(key => nullableText(hub[key])) && nullableText(hub.mode) &&
+      [null, false, true, '', 0, 1].includes(hub.is_school_day) && validateHubSources(hub.sources) &&
+      (hub.updated_at === null || (isoStamp(hub.updated_at) && Date.parse(hub.updated_at) <= now));
   }
 
   function validateSchedule(data, {now}) {
@@ -804,7 +821,7 @@
     });
   }
 
-  function renderWeatherCell(value, label, weatherTimes) {
+  function renderWeatherCell(value, label, weatherTimes, weatherUpdateId) {
     const {h} = window.SignageView;
     const body = hasText(value) ? value.trim() : '';
     const afterLabel = body.slice(label.length);
@@ -823,7 +840,7 @@
     const [, condition, time, temperature, range, precipitation] = timed;
     const clock = time.padStart(5, '0');
     weatherTimes.add(clock);
-    return h('li', {'aria-describedby': 'weather-at-' + clock},
+    return h('li', {'aria-describedby': weatherUpdateId || 'weather-at-' + clock},
       h('div', {class: 'weather-reading'}, place, ' ', renderWeatherCondition(condition), ' ', temperature),
       h('div', {class: 'weather-reading'}, range, ' ', renderPrecipitation(precipitation)));
   }
@@ -846,16 +863,19 @@
       : legacy && meta.warning ? '古いデータ（家族予定）' : '';
     warning.hidden = !warning.textContent;
     const empty = el('schedule-empty');
-    empty.hidden = rows.length > 0 || (legacy && meta.warning) || family?.state === 'stale';
+    empty.hidden = rows.length > 0 || (legacy && board.length > 0 && meta.warning) || family?.state === 'stale';
     empty.textContent = legacy ? '今日のこれからの予定はありません'
       : !fullDay ? '予定を取得できません'
       : family.events.length || family.count > 0 || family.truncated ? '表示する予定はありません' : '今日の予定はありません';
     el('family-continuation').hidden = rows.length === 0;
     const familyItems = renderFamilyItems(rows, legacy);
 
+    const weatherSource = hub.sources?.weather;
+    const weatherAt = weatherSource?.at;
+    const weatherUpdateId = weatherAt ? 'weather-at-source' : undefined;
     const weatherTimes = new Set();
     const measuredTimes = [];
-    const forecasts = places.map(([key, label]) => renderWeatherCell(hub[key], label, weatherTimes));
+    const forecasts = places.map(([key, label]) => renderWeatherCell(hub[key], label, weatherTimes, weatherUpdateId));
     el('weather').replaceChildren(...forecasts, ...rooms.map((room, index) => {
       const reading = climate?.state === 'ok' ? climate.rooms.find(entry => entry.room === room) : undefined;
       const temperature = Number.isFinite(reading?.tempC) ? reading.tempC + '℃' : null;
@@ -873,16 +893,28 @@
         h('div', {class: 'weather-reading weather-measurements'}, temperature ?? missingReading(), ' ',
           humidity ?? h('span', {class: 'sv-missing', title: '絶対湿度 欠測'}, '— g/m³')));
     }));
-    el('weather-update').replaceChildren('天気取得 ', ...(weatherTimes.size
-      ? [...weatherTimes].flatMap((time, index) => [
-        ...(index ? [' / '] : []), h('time', {datetime: time, id: 'weather-at-' + time}, time)])
-      : [missing()]));
+    if (weatherAt) {
+      const time = h('time', {datetime: weatherAt, id: weatherUpdateId}, tokyoTime.format(new Date(weatherAt)));
+      el('weather-update').replaceChildren('天気取得 ', time,
+        ...(weatherSource.stale ? [' ', h('span', {class: 'sv-caution'}, '古い')] : []));
+    } else {
+      el('weather-update').replaceChildren('天気取得 ', ...(weatherTimes.size
+        ? [...weatherTimes].flatMap((time, index) => [
+          ...(index ? [' / '] : []), h('time', {datetime: time, id: 'weather-at-' + time}, time)])
+        : [missing()]));
+    }
     el('climate-update').replaceChildren('室温/外気 測定 ', measuredTimes[0], ' / ', measuredTimes[1]);
 
-    const modeLabel = hub.mode === 'morning' ? '朝' : hub.mode === 'night' ? '夜' : hub.mode;
     el('briefs').replaceChildren(...renderBriefs(hub, slots.get('trash')));
-    el('hub-update').replaceChildren('HUB更新 ',
-      h('time', {datetime: hub.updated_at}, tokyoUpdate.format(new Date(hub.updated_at))), ' · ', short(modeLabel));
+    if (hub.updated_at === null) {
+      el('hub-update').replaceChildren('HUB更新 ', missing());
+    } else {
+      const stamp = new Date(hub.updated_at);
+      const format = dateKey(stamp) === data.date ? tokyoUpdate : tokyoDatedTime;
+      const modeLabel = hub.mode === 'morning' ? '朝' : hub.mode === 'night' ? '夜' : hub.mode;
+      el('hub-update').replaceChildren('HUB更新 ',
+        h('time', {datetime: hub.updated_at}, format.format(stamp)), ' · ', short(modeLabel));
+    }
 
     el('status').textContent = !meta.warning && isoStamp(meta.generatedAt)
       ? tokyoTime.format(new Date(meta.generatedAt)) : meta.statusText;
