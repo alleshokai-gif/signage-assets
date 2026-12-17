@@ -29,12 +29,13 @@ test('chooses the Paruru pose at JST boundaries and from plans and school status
   assert.equal(paruruPose(new Date(NaN), false, null), 'bust_normal');
 });
 
-test('accepts complete same-day data and rejects stale, future and malformed data', () => {
+test('accepts complete same-day data and rejects a stale board date, future HUB updates and malformed data', () => {
   assert.equal(validate(fixture, {now}), true);
   assert.equal(validate(fixture, {now: new Date('2026-12-12T15:00:00Z')}), false);
   for (const mutate of [
-    copy => { copy.hub.updated_at = '2026-12-11T14:59:00Z'; },
     copy => { copy.hub.updated_at = '2026-12-12T01:21:00Z'; },
+    copy => { copy.hub.updated_at = '2026-12-12T01:15:00'; },
+    copy => { delete copy.hub.updated_at; },
     copy => { delete copy.hub.weather_hibiya; },
     copy => { delete copy.hub.mode; },
     copy => { copy.hub.is_school_day = 'true'; },
@@ -52,6 +53,39 @@ test('accepts complete same-day data and rejects stale, future and malformed dat
   const {message, schools, family, climate, ...legacy} = fixture;
   assert.equal(validate(legacy, {now}), true);
   assert.equal(validate({...legacy, message: null}, {now}), true);
+});
+
+test('validates board state and optional HUB sources', () => {
+  for (const boardState of ['update_pending', 'unavailable']) {
+    assert.equal(validate({...fixture, board: [], boardState}, {now}), true);
+  }
+  for (const boardState of [undefined, null, 'ok', 'unknown']) {
+    assert.equal(validate({...fixture, board: [], boardState}, {now}), false);
+  }
+  assert.equal(validate({...fixture, boardState: 'ok'}, {now}), true);
+  assert.equal(validate({...fixture, boardState: 'unavailable'}, {now}), false);
+
+  const sources = {
+    weather: {source: 'status', at: '2026-12-12T01:10:00Z', stale: false},
+    garbage: {source: 'status', date: '2026-12-12'},
+    lunch: {source: 'hub', date: '2026-12-13'},
+    school: {source: null, date: null},
+    wallet: {source: 'hub'},
+    message: {source: null}
+  };
+  const validateSources = sources => validate({...fixture, hub: {...fixture.hub, sources}}, {now});
+  assert.equal(validateSources(sources), true);
+  assert.equal(validateSources({weather: {source: null, at: null, stale: false}}), true);
+  for (const invalid of [
+    null, [], {weather: null},
+    {weather: {...sources.weather, source: 'other'}},
+    {weather: {...sources.weather, at: '10:10'}},
+    {weather: {...sources.weather, stale: 'false'}},
+    {lunch: {...sources.lunch, date: 20261213}},
+    {wallet: {source: 1}}
+  ]) {
+    assert.equal(validateSources(invalid), false);
+  }
 });
 
 test('validates optional family and climate views, including unavailable and old payloads', () => {
@@ -254,7 +288,7 @@ test('moves one decorative icon to each heading and keeps meaningful body icons'
   assert.equal(body.textContent, '架空のひとこと');
 });
 
-test('renders independent family and school pages, warnings, and the parent pose message', () => {
+test('renders independent family and school pages, warnings, and the parent pose message', async t => {
   const nodes = new Map();
   const listeners = new Map();
   const poses = [];
@@ -392,7 +426,7 @@ test('renders independent family and school pages, warnings, and the parent pose
   assert.doesNotMatch(visible('briefs'), /今日のメッセージ|架空のメッセージ本文/);
   assert.equal(poses.at(-1), null);
   assert.equal(typeof checkPose, 'function');
-  assert.match(visible('hub-update'), /HUB更新.*10:\d{2}:\d{2} · 朝/);
+  assert.equal(visible('hub-update'), 'HUB更新 12/12 10:15:00 · 朝');
   assert.match(visible('briefs'), /●.*1,280円\/日.*●.*2,400円\/日/);
   assert.deepEqual(amounts, ['1,280円/日', '2,400円/日']);
   assert.deepEqual(walletSegments, ['👛 ● 1,280円/日', '💳 ● 2,400円/日']);
@@ -586,6 +620,65 @@ test('renders independent family and school pages, warnings, and the parent pose
   showAt('16:00:00');
   assert.equal(nodes.get('family-heading').textContent, 'これからの予定');
   assert.match(visible('family-list'), /図書館で本を借りる/);
+
+  const midnight = new Date('2026-12-12T00:01:00+09:00');
+  const partial = {
+    ...structuredClone(fixture), board: [], boardState: 'update_pending', message: null,
+    hub: {...fixture.hub, updated_at: '2026-12-11T09:16:59Z', mode: 'night', is_school_day: null,
+      lunch_short: '🍱 今日：テストカレー', wallet_short: null}
+  };
+  partial.family.fetchedAt = '2026-12-11T15:00:00Z';
+  for (const reading of partial.climate.rooms) reading.at = '2026-12-11T14:50:00Z';
+  const showPartial = (data, warning = false) => {
+    assert.equal(validate(data, {now: midnight}), true);
+    render(data, {source: 'fixture', warning, statusText: '更新', now: midnight});
+  };
+
+  await t.test('renders lunch, family, school and climate with an empty board just after midnight', () => {
+    showPartial(partial);
+    assert.equal(visible('hub-update'), 'HUB更新 12/11 18:16 · 夜');
+    assert.match(visible('briefs'), /🍱給食今日：テストカレー/);
+    const wallet = nodes.get('briefs').children.find(row => row.children[0].textContent === '💰家計');
+    assert.equal(wallet.children[1].textContent, '—');
+    assert.equal(wallet.children[1].children[0].attrs.class, 'sv-missing');
+    assert.match(visible('family-list'), /紙のランタンを作る/);
+    assert.match(visible('school-days'), /ひかり小学校登校日/);
+    assert.match(visible('weather'), /リビング 実測21\.4℃ 9\.2 g\/m³/);
+    assert.equal(poses.at(-1), 'bust_sleepy');
+    assert.equal(validate({...partial, hub: {...partial.hub, updated_at: '2026-12-11T15:02:00Z'}},
+      {now: midnight}), false);
+  });
+
+  await t.test('marks missing HUB fields and shows the legacy empty state without board rows', () => {
+    const hub = Object.fromEntries(Object.keys(fixture.hub).map(key => [key, null]));
+    const unavailable = {...partial, hub, family: {state: 'not_published'}, boardState: 'unavailable'};
+    showPartial(unavailable);
+    assert.equal(visible('hub-update'), 'HUB更新 —');
+    assert.equal(visible('weather-update'), '天気取得 —');
+    assert.match(visible('weather'), /宮前 —.*リビング 実測21\.4℃/);
+    assert.match(visible('briefs'), /ゴミ—.*給食—.*家計—.*ひとこと—/);
+    assert.match(visible('school-days'), /ひかり小学校登校日/);
+    assert.equal(visible('family-list'), '');
+    assert.equal(nodes.get('schedule-empty').hidden, false);
+    assert.equal(nodes.get('schedule-empty').textContent, '今日のこれからの予定はありません');
+    showPartial(unavailable, true);
+    assert.equal(nodes.get('schedule-empty').hidden, false);
+    showPartial({...partial, hub: {...partial.hub, updated_at: null}});
+    assert.equal(visible('hub-update'), 'HUB更新 —');
+  });
+
+  await t.test('uses the weather source time and shows caution only when it is stale', () => {
+    const at = '2026-12-11T12:31:00Z';
+    for (const stale of [true, false]) {
+      const sources = {weather: {source: 'status', at, stale}};
+      showPartial({...partial, hub: {...partial.hub, sources}});
+      assert.equal(visible('weather-update'), stale ? '天気取得 21:31 古い' : '天気取得 21:31');
+      const update = nodes.get('weather-update').children;
+      assert.equal(update[1].attrs.datetime, at);
+      assert.equal(nodes.get('weather').children[0].attrs['aria-describedby'], update[1].attrs.id);
+      assert.equal(update.filter(node => node.attrs?.class === 'sv-caution').length, Number(stale));
+    }
+  });
 });
 
 test('uses the available schedule height with no manual scrolling and keeps money units together', () => {
