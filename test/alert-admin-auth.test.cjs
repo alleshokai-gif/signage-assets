@@ -29,7 +29,7 @@ function load(respond, credential = DEVICE_KEY) {
   context.window = context;
   vm.runInContext(boundary, context);
   vm.runInContext(script, context);
-  return {calls, clearToday: () => context.clearTodayAlerts(), callApi: values => context.callApi(new URLSearchParams(values))};
+  return {calls, clearDate: date => { element.value = date; return context.clearTodayAlerts(); }, callApi: values => context.callApi(new URLSearchParams(values))};
 }
 const json = value => () => ({ok: true, json: async () => value});
 
@@ -76,16 +76,20 @@ test('a rejected credential is reported in plain words', async () => {
   await assert.rejects(app.callApi({action: 'listAlerts', date: '2026-12-22'}), /この端末では操作できません/);
 });
 
-test('saving again after clearing creates a new alert', async () => {
-  const app = load(json({ok: true, disabled: 1, alerts: []}));
-  const timer = {action: 'setAlert', category: 'kitchen', mode: 'timer3', date: '2026-12-22', time: '', durationMin: '3', notify5min: 'false', target: '家族'};
-  await app.callApi(timer);
-  await app.clearToday();
-  await app.callApi(timer);
-  const ids = app.calls.map(call => JSON.parse(call.options.body)).filter(body => body.action === 'setAlert').map(body => body.operationId);
-  assert.equal(ids.length, 2);
-  assert.notEqual(ids[0], ids[1]);
-});
+for (const [cleared, reused] of [['2026-12-22', false], ['2026-12-23', true]]) {
+  test(`clearing ${cleared} ${reused ? 'keeps' : 'resets'} the retry ID of a 2026-12-22 timer`, async () => {
+    const app = load(json({ok: true, disabled: 1, alerts: []}));
+    const timer = {action: 'setAlert', category: 'kitchen', mode: 'timer3', date: '2026-12-22', time: '', durationMin: '3', notify5min: 'false', target: '家族'};
+    await app.callApi(timer);
+    await app.clearDate(cleared);
+    await app.callApi(timer);
+    const bodies = app.calls.map(call => JSON.parse(call.options.body));
+    assert.equal(bodies.find(body => body.action === 'clearAlerts').date, cleared);
+    const ids = bodies.filter(body => body.action === 'setAlert').map(body => body.operationId);
+    assert.equal(ids.length, 2);
+    assert.equal(ids[0] === ids[1], reused);
+  });
+}
 
 test('a server configuration fault is not reported as an unregistered device', async () => {
   const app = load(json({ok: false, error: 'key_configuration_unavailable', category: 'configuration'}));

@@ -503,7 +503,8 @@ async function clearTodayAlerts() {
     const json = await callApi(params);
     if (!json.ok) throw new Error(json.error || "clearAlerts failed");
     // Cleared alerts must not absorb a later save with the same content.
-    SignageBoundary.newTimerSubmission();
+    // A pending retry for another date keeps its operation ID.
+    if (pendingTimerDate() === date) SignageBoundary.newTimerSubmission();
     setStatus(`disabled: ${json.disabled || 0}`);
     await loadAlerts();
   } catch (error) {
@@ -530,6 +531,15 @@ async function callApi(params) {
     throw new Error(REQUEST_ERROR_MESSAGES[error.code] || REQUEST_ERROR_MESSAGES[error.category] || "処理を完了できません。入力内容を確認してください。");
   } finally {
     if (writing) timerRequestsInFlight--;
+  }
+}
+
+// signage-boundary.js stores the signature as [category, mode, date, ...].
+function pendingTimerDate() {
+  try {
+    return JSON.parse(JSON.parse(localStorage.getItem("signage.timer-pending.v1")).signature)[2];
+  } catch (error) {
+    return null;
   }
 }
 
