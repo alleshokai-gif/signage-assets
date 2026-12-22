@@ -1,22 +1,16 @@
 const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxImsH4sWBlEbYaiEl4X7mUmAsuzr3j8hRJeg7Hlq6fXSQRh79XCGB8PoX7arfbPrnbXQ/exec";
-const SIGNAGE_API_TOKEN = "SIGNAGE_API_TOKEN_PLACEHOLDER";
 
 const MODE_OPTIONS = {
   outing: [
     ["gakudo", "学童"],
     ["school", "学校"],
-    ["lesson", "習い事"],
-    ["custom", "自由"]
+    ["lesson", "習い事"]
   ],
   kitchen: [
     ["ramen3", "ラーメン3分"],
     ["ramen5", "ラーメン5分"],
     ["timer3", "3分タイマー"],
-    ["timer5", "5分タイマー"],
-    ["custom", "自由"]
-  ],
-  custom: [
-    ["custom", "自由"]
+    ["timer5", "5分タイマー"]
   ]
 };
 
@@ -67,8 +61,7 @@ const REQUIRED_DOM_IDS = [
   "notify5min",
   "target",
   "voiceStatus",
-  "messageField",
-  "message",
+  "newTimerSubmission",
   "clearToday",
   "reloadList",
   "showHistory",
@@ -78,6 +71,7 @@ const REQUIRED_DOM_IDS = [
 ];
 
 let isInitialized = false;
+let timerRequestsInFlight = 0;
 const ALERT_DEVICE_ID = resolveAlertDevice();
 const ALERT_CHECK_ENABLED = ALERT_DEVICE_ID === "living";
 console.log(`[alert device]\ndevice=${ALERT_DEVICE_ID}\nenabled=${ALERT_CHECK_ENABLED}`);
@@ -91,6 +85,7 @@ function initialize() {
   initializeAlertDeviceControls();
   $("date").value = todayYmd();
   bindEvents();
+  $("newTimerSubmission").addEventListener("click", prepareNewSubmission);
   updateModeOptions();
   updateTimeMode();
   loadAlerts();
@@ -231,7 +226,6 @@ function bindEvents() {
     updateVoiceStatus();
   });
   $("notify5min").addEventListener("change", updateVoiceStatus);
-  $("message").addEventListener("input", updateVoiceStatus);
   document.querySelectorAll("[data-duration]").forEach((button) => {
     button.addEventListener("click", () => {
       $("durationMin").value = button.dataset.duration || "3";
@@ -263,7 +257,7 @@ function setTimeMode(value) {
 
 function updateModeOptions() {
   const category = $("category").value;
-  $("mode").innerHTML = (MODE_OPTIONS[category] || MODE_OPTIONS.custom)
+  $("mode").innerHTML = (MODE_OPTIONS[category] || [])
     .map(([value, label]) => `<option value="${value}">${label}</option>`)
     .join("");
   syncDurationFromMode();
@@ -307,7 +301,6 @@ async function saveAlert(event) {
   const voiceSummary = await getCurrentVoiceSummary();
   console.log("[alert admin save voice]", {
     selectedSound: voiceSummary.selectedSound || "",
-    message: $("message").value.trim(),
     usePresetSound: !!voiceSummary.usePresetSound,
     entries: (voiceSummary.entries || []).map((entry) => ({
       label: entry.label,
@@ -315,10 +308,8 @@ async function saveAlert(event) {
       fileStatus: entry.fileStatus || ""
     }))
   });
-  if (voiceSummary.requiresMessage && !$("message").value.trim()) {
-    setStatus("定型音声がないため、読み上げメッセージを入力してください。", true);
-    $("messageField").classList.add("is-required");
-    $("message").focus();
+  if (voiceSummary.requiresMessage) {
+    setStatus("この組み合わせには音声がないため、保存できません。別のモードを選んでください。", true);
     return;
   }
 
@@ -333,9 +324,8 @@ async function saveAlert(event) {
     time: $("time").value,
     durationMin: $("durationMin").value,
     notify5min: String($("notify5min").checked),
-    target: $("target").value.trim(),
-    message: $("message").value.trim(),
-    token: SIGNAGE_API_TOKEN
+    target: $("target").value.trim()
+
   });
 
   try {
@@ -356,14 +346,12 @@ async function updateVoiceStatus() {
   try {
     const summary = await getCurrentVoiceSummary();
     renderVoiceSummary(summary);
-    updateMessageRequirement(summary);
   } catch (error) {
     status.classList.add("warn");
     status.textContent = "⚠ 音声状態を確認できません";
     const detail = document.createElement("small");
     detail.textContent = error.message || "fetch failed";
     status.appendChild(detail);
-    updateMessageRequirement({ requiresMessage: $("category").value === "custom" });
   }
 }
 
@@ -372,17 +360,6 @@ async function getCurrentVoiceSummary() {
   const mode = $("mode").value;
   const entries = getVoiceEntries(category, mode);
 
-  if (category === "custom") {
-    return {
-      type: "tts",
-      entries: [],
-      requiresMessage: true,
-      selectedSound: "",
-      usePresetSound: false,
-      message: "読み上げメッセージで通知します"
-    };
-  }
-
   if (!entries.length) {
     return {
       type: "missing",
@@ -390,7 +367,7 @@ async function getCurrentVoiceSummary() {
       requiresMessage: true,
       selectedSound: "",
       usePresetSound: false,
-      message: "⚠ 定型音声なし。読み上げメッセージを入力してください。"
+      message: "⚠ 定型音声がありません。別のモードを選んでください。"
     };
   }
 
@@ -411,7 +388,7 @@ async function getCurrentVoiceSummary() {
     selectedSound: checkedEntries.map((entry) => entry.key).filter(Boolean).join(","),
     usePresetSound: !hasMissing && checkedEntries.some((entry) => entry.key),
     message: hasMissing
-      ? "⚠ 定型音声ファイルなし。読み上げメッセージを入力してください。"
+      ? "⚠ 定型音声のファイルがありません。別のモードを選んでください。"
       : hasUnknown
         ? "⚠ 定型音声ファイルを確認できません"
         : "✅ 定型音声あり"
@@ -472,7 +449,7 @@ function renderVoiceSummary(summary) {
   status.textContent = summary.message;
   if (summary.usePresetSound) {
     const note = document.createElement("small");
-    note.textContent = "定型音声ありONの場合、定型音声を優先します。自由文を読み上げたい場合は定型音声をOFFにしてください。";
+    note.textContent = "決まった音声で通知します。";
     status.appendChild(note);
   }
   summary.entries.forEach((entry) => {
@@ -483,13 +460,6 @@ function renderVoiceSummary(summary) {
   });
 }
 
-function updateMessageRequirement(summary = null) {
-  const requiresMessage = summary
-    ? summary.requiresMessage
-    : $("category").value === "custom";
-  $("messageField").classList.toggle("is-required", requiresMessage);
-}
-
 async function loadAlerts() {
   const date = normalizeDateForApi($("date").value || todayYmd());
   $("listDate").textContent = date;
@@ -497,21 +467,19 @@ async function loadAlerts() {
 
   const params = new URLSearchParams({
     action: "listAlerts",
-    date,
-    token: SIGNAGE_API_TOKEN
+    date
+
   });
 
   try {
     const json = await callApi(params);
-    console.log("[listAlerts response]", json);
     if (!json.ok) throw new Error(json.error || "listAlerts failed");
     const alerts = extractAlertsFromResponse(json);
     const visibleAlerts = filterAlertsForDisplay(alerts);
     console.log("[listAlerts render]", {
       count: visibleAlerts.length,
       total: alerts.length,
-      showHistory: $("showHistory").checked,
-      debug: json.debug || null
+      showHistory: $("showHistory").checked
     });
     renderAlerts(visibleAlerts);
     setStatus("ready");
@@ -527,13 +495,16 @@ async function clearTodayAlerts() {
 
   const params = new URLSearchParams({
     action: "clearAlerts",
-    date,
-    token: SIGNAGE_API_TOKEN
+    date
+
   });
 
   try {
     const json = await callApi(params);
     if (!json.ok) throw new Error(json.error || "clearAlerts failed");
+    // Cleared alerts must not absorb a later save with the same content.
+    // A pending retry for another date keeps its operation ID.
+    if (pendingTimerDate() === date) SignageBoundary.newTimerSubmission();
     setStatus(`disabled: ${json.disabled || 0}`);
     await loadAlerts();
   } catch (error) {
@@ -541,12 +512,45 @@ async function clearTodayAlerts() {
   }
 }
 
+const REQUEST_ERROR_MESSAGES = {
+  auth: "この端末では操作できません。管理メニューの「Signage 認証状態・設定」を確認してください。",
+  SIGNAGE_KEY_NOT_CONFIGURED: "この端末はまだ登録されていません。管理メニューの「Signage 認証状態・設定」から登録してください。",
+  configuration: "サーバー側の設定に問題があります。時間をおいてもう一度お試しください。",
+  storage: "このブラウザに設定を保存できません。",
+  transport: "通信の結果を確認できません。もう一度お試しください。",
+  parse: "サーバーの応答を読めません。もう一度お試しください。"
+};
+
+// Uses the credential registered on this device. A retry of the same timer keeps its operation ID.
 async function callApi(params) {
-  const url = `${GAS_API_URL}?${params.toString()}`;
-  console.log("[alert API]", url);
-  const response = await fetch(url, { cache: "no-store" });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return response.json();
+  const writing = params.get("action") === "setAlert";
+  if (writing) timerRequestsInFlight++;
+  try {
+    return await SignageBoundary.request(GAS_API_URL, Object.fromEntries(params));
+  } catch (error) {
+    throw new Error(REQUEST_ERROR_MESSAGES[error.code] || REQUEST_ERROR_MESSAGES[error.category] || "処理を完了できません。入力内容を確認してください。");
+  } finally {
+    if (writing) timerRequestsInFlight--;
+  }
+}
+
+// signage-boundary.js stores the signature as [category, mode, date, ...].
+function pendingTimerDate() {
+  try {
+    return JSON.parse(JSON.parse(localStorage.getItem("signage.timer-pending.v1")).signature)[2];
+  } catch (error) {
+    return null;
+  }
+}
+
+function prepareNewSubmission() {
+  if (timerRequestsInFlight) return;
+  try {
+    SignageBoundary.newTimerSubmission();
+    setStatus("次の保存で、同じ内容をもう1件登録します。");
+  } catch (error) {
+    setStatus(REQUEST_ERROR_MESSAGES.storage, true);
+  }
 }
 
 const alertPageInterval = 12000;
