@@ -473,15 +473,13 @@ async function loadAlerts() {
 
   try {
     const json = await callApi(params);
-    console.log("[listAlerts response]", json);
     if (!json.ok) throw new Error(json.error || "listAlerts failed");
     const alerts = extractAlertsFromResponse(json);
     const visibleAlerts = filterAlertsForDisplay(alerts);
     console.log("[listAlerts render]", {
       count: visibleAlerts.length,
       total: alerts.length,
-      showHistory: $("showHistory").checked,
-      debug: json.debug || null
+      showHistory: $("showHistory").checked
     });
     renderAlerts(visibleAlerts);
     setStatus("ready");
@@ -504,6 +502,8 @@ async function clearTodayAlerts() {
   try {
     const json = await callApi(params);
     if (!json.ok) throw new Error(json.error || "clearAlerts failed");
+    // Cleared alerts must not absorb a later save with the same content.
+    SignageBoundary.newTimerSubmission();
     setStatus(`disabled: ${json.disabled || 0}`);
     await loadAlerts();
   } catch (error) {
@@ -513,7 +513,8 @@ async function clearTodayAlerts() {
 
 const REQUEST_ERROR_MESSAGES = {
   auth: "この端末では操作できません。管理メニューの「Signage 認証状態・設定」を確認してください。",
-  configuration: "この端末はまだ登録されていません。管理メニューの「Signage 認証状態・設定」から登録してください。",
+  SIGNAGE_KEY_NOT_CONFIGURED: "この端末はまだ登録されていません。管理メニューの「Signage 認証状態・設定」から登録してください。",
+  configuration: "サーバー側の設定に問題があります。時間をおいてもう一度お試しください。",
   storage: "このブラウザに設定を保存できません。",
   transport: "通信の結果を確認できません。もう一度お試しください。",
   parse: "サーバーの応答を読めません。もう一度お試しください。"
@@ -526,7 +527,7 @@ async function callApi(params) {
   try {
     return await SignageBoundary.request(GAS_API_URL, Object.fromEntries(params));
   } catch (error) {
-    throw new Error(REQUEST_ERROR_MESSAGES[error.category] || "処理を完了できません。入力内容を確認してください。");
+    throw new Error(REQUEST_ERROR_MESSAGES[error.code] || REQUEST_ERROR_MESSAGES[error.category] || "処理を完了できません。入力内容を確認してください。");
   } finally {
     if (writing) timerRequestsInFlight--;
   }
