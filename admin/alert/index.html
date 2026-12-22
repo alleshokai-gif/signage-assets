@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>アラート設定</title>
   <script src="../../assets/version.js?v=1"></script>
+  <script src="../../wi59-canary/assets/signage-boundary.js"></script>
   <script>
     (() => {
       const version = window.APP_VERSION || "dev";
@@ -64,7 +65,6 @@
           <select id="category" name="category">
             <option value="outing">お出かけ</option>
             <option value="kitchen">キッチンタイマー</option>
-            <option value="custom">自由</option>
           </select>
         </label>
 
@@ -116,16 +116,9 @@
 
         <div id="voiceStatus" class="voice-status wide" aria-live="polite"></div>
 
-        <label id="messageField" class="field wide message-field">
-          <span>読み上げメッセージ</span>
-          <textarea id="message" name="message" rows="3" placeholder="例：洗濯物を取り込むのだ"></textarea>
-          <small id="messageHelp">定型音声がない場合、または自由通知で読み上げる文章</small>
-          <small>定型音声ありONの場合、定型音声を優先します。自由文を読み上げたい場合は定型音声をOFFにしてください。</small>
-          <small>通常は定型のずんだもん音声を使います。自由通知や定型音声がない場合は入力メッセージを読み上げます。</small>
-        </label>
-
         <div class="actions wide">
           <button class="primary" type="submit">保存</button>
+          <button id="newTimerSubmission" type="button">同じ内容でもう1件</button>
           <button id="clearToday" type="button">今日の予約削除</button>
           <button id="reloadList" type="button">一覧更新</button>
         </div>

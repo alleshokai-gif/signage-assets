@@ -111,7 +111,7 @@ No direct reason-name mismatch was found.
 
 Potential operational issue:
 
-- `signage-assets/index.html` currently has `SIGNAGE_API_TOKEN_PLACEHOLDER` as the frontend token value.
+- `signage-assets/index.html` had a placeholder as the frontend token value (removed; production now accepts only registered-device credentials).
 - `signage-main-api` requires the request token to exactly match script property `SIGNAGE_API_TOKEN`.
 - If production is really serving the placeholder token and the GAS script property is not also that same placeholder, every Radio Items request returns `unauthorized`.
 - If other Radio slots are working in production, token mismatch is not the specific cause of the 07:40-only issue.

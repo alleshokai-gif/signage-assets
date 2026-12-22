@@ -465,7 +465,8 @@ button.primary {
 @media (max-width: 760px) {
   .shell { padding: 16px; }
   .header { align-items: flex-start; }
-  .statusArea { flex-shrink: 0; }
+  .statusArea { flex-wrap: wrap; margin-left: 0; max-width: 100%; }
+  .status.error { order: 1; flex-basis: 100%; border-radius: 8px; }
   .form { grid-template-columns: 1fr; }
   .item { grid-template-columns: 1fr; }
   .itemMeta { justify-items: start; }
