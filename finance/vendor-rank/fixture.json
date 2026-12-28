@@ -107,6 +107,102 @@
       ]
     }
   },
+  "store": {
+    "coverage": {
+      "totalRows": 100,
+      "totalSpend": 400000,
+      "nonStoreRows": 20,
+      "nonStoreAmount": 160000,
+      "storeRows": 80,
+      "storeSpend": 240000,
+      "storeClassifiedRows": 72,
+      "storeClassifiedAmount": 204000,
+      "storeUnclassifiedRows": 8,
+      "storeUnclassifiedAmount": 36000,
+      "rateByCount": 0.9,
+      "rateByAmount": 0.85
+    },
+    "nonStore": [
+      ["loan", "ローン", 12, 120000],
+      ["tax", "税", 8, 40000]
+    ],
+    "unclassified": [
+      ["no_rule", "分類ルールなし", 8, 36000]
+    ],
+    "master": {
+      "rules": 20,
+      "activeRules": 18,
+      "hitRules": 10,
+      "learnedRules": 4,
+      "newRulesThisRun": 2,
+      "updatedAt": "2026-12-14T20:05:00+09:00"
+    },
+    "rankings": {
+      "monthly": [
+        {
+          "period": "2026-10",
+          "total": 35000,
+          "unclassified": {"amount": 5000, "share": 0.14285714285714285},
+          "rows": [
+            [1, "架空十月商店", 24000, 0.6857142857142857],
+            [2, "架空十月文具", 6000, 0.17142857142857143]
+          ],
+          "scope": {"total": 60000, "nonStore": 25000, "store": 35000, "storeUnclassified": 5000}
+        },
+        {
+          "period": "2026-11",
+          "total": 60000,
+          "unclassified": {"amount": 10000, "share": 0.16666666666666666},
+          "rows": [
+            [1, "架空こもれび商店", 15000, 0.25],
+            [2, "架空あおぞら文具", 12000, 0.2],
+            [3, "架空しらかば食堂", 9000, 0.15],
+            [4, "架空つばめ電器", 6000, 0.1],
+            [5, "架空わかば薬局", 5000, 0.08333333333333333],
+            [6, "架空すずらん書店", 3000, 0.05]
+          ],
+          "scope": {"total": 100000, "nonStore": 40000, "store": 60000, "storeUnclassified": 10000}
+        }
+      ],
+      "annual": [
+        {
+          "period": "2025",
+          "through": "2025-12",
+          "total": 55000,
+          "unclassified": {"amount": 8000, "share": 0.14545454545454545},
+          "rows": [
+            [1, "架空前年商店", 40000, 0.7272727272727273]
+          ],
+          "scope": {"total": 100000, "nonStore": 45000, "store": 55000, "storeUnclassified": 8000}
+        },
+        {
+          "period": "2026",
+          "through": "2026-11",
+          "total": 125000,
+          "unclassified": {"amount": 20000, "share": 0.16},
+          "rows": [
+            [1, "架空こもれび商店", 35000, 0.28],
+            [2, "架空あおぞら文具", 30000, 0.24],
+            [3, "架空十月商店", 25000, 0.2]
+          ],
+          "scope": {"total": 200000, "nonStore": 75000, "store": 125000, "storeUnclassified": 20000}
+        }
+      ],
+      "all": {
+        "firstMonth": "2019-12",
+        "lastMonth": "2026-11",
+        "total": 240000,
+        "unclassified": {"amount": 36000, "share": 0.15},
+        "rows": [
+          [1, "架空こもれび商店", 60000, 0.25],
+          [2, "架空あおぞら文具", 48000, 0.2],
+          [3, "架空前年商店", 40000, 0.16666666666666666],
+          [4, "架空十月商店", 36000, 0.15]
+        ],
+        "scope": {"total": 400000, "nonStore": 160000, "store": 240000, "storeUnclassified": 36000}
+      }
+    }
+  },
   "month": "2026-11",
   "window": "全期間",
   "current": [

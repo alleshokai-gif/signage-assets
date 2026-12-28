@@ -133,22 +133,39 @@
     rows:rows => vendorRows(rows) && rows.length <= 20 && rows.every(([,label,value,share]) =>
       label.trim() !== '未分類' && number(value) && number(share))
   };
-  function vendorV2(data, now) {
+  function vendorV2Rankings(rankings, month, now, summary) {
     const throughNow = value => isMonth(value) && value <= now;
     const groups = (values, fields, check) => Array.isArray(values) &&
-      values.every(value => row(value,{...fields,...vendorV2Summary})) &&
+      values.every(value => row(value,{...fields,...summary})) &&
       (!values.length || ordered(values.map(value => value.period),check));
+    return row(rankings,{
+      monthly:values => groups(values,{period:throughNow},throughNow),
+      annual:values => groups(values,{period:vendorYear,through:throughNow},vendorYear) &&
+        values.every(value => value.through.startsWith(value.period + '-')),
+      all:value => row(value,{firstMonth:throughNow,lastMonth:throughNow,...summary}) &&
+        value.firstMonth <= value.lastMonth
+    }) && latest(rankings.monthly)?.period === month;
+  }
+  const vendorReasons = values => Array.isArray(values) && values.every(item => Array.isArray(item) &&
+    item.length === 4 && detailText(item[0]) && !!item[0].trim() && detailText(item[1]) && !!item[1].trim() &&
+    count(item[2]) && number(item[3]));
+  const vendorStoreSummary = {...vendorV2Summary,
+    scope:value => row(value,{total:number,nonStore:number,store:number,storeUnclassified:number})};
+  function vendorV2(data, now) {
     return detailText(data.generatedAt) && Number.isFinite(Date.parse(data.generatedAt)) &&
       (number(data.ruleVersion) || detailText(data.ruleVersion) && !!data.ruleVersion.trim()) &&
       row(data.coverage,{targetRows:count,classifiedRows:count,targetSpend:number,classifiedAmount:number,
         unclassifiedRows:count,unclassifiedAmount:number,rateByCount:number,rateByAmount:number}) &&
-      row(data.rankings,{
-        monthly:values => groups(values,{period:throughNow},throughNow),
-        annual:values => groups(values,{period:vendorYear,through:throughNow},vendorYear) &&
-          values.every(value => value.through.startsWith(value.period + '-')),
-        all:value => row(value,{firstMonth:throughNow,lastMonth:throughNow,...vendorV2Summary}) &&
-          value.firstMonth <= value.lastMonth
-      }) && latest(data.rankings.monthly)?.period === data.month;
+      vendorV2Rankings(data.rankings,data.month,now,vendorV2Summary) &&
+      (data.store === undefined || row(data.store,{
+        coverage:value => row(value,{totalRows:count,totalSpend:number,nonStoreRows:count,nonStoreAmount:number,
+          storeRows:count,storeSpend:number,storeClassifiedRows:count,storeClassifiedAmount:number,
+          storeUnclassifiedRows:count,storeUnclassifiedAmount:number,rateByCount:number,rateByAmount:number}),
+        nonStore:vendorReasons,unclassified:vendorReasons,
+        master:value => row(value,{rules:count,activeRules:count,hitRules:count,learnedRules:count,newRulesThisRun:count,
+          updatedAt:value => detailText(value) && Number.isFinite(Date.parse(value))}),
+        rankings:value => vendorV2Rankings(value,data.month,now,vendorStoreSummary)
+      }));
   }
   const walletBudgetStates = new Map([
     ['unset','予算未設定'],['stale','予算が更新されていません'],
@@ -265,7 +282,7 @@
   };
   function validate(view, data, now) {
     const keys = view === 'finance_vendor_rank' && data?.source === 'v2'
-      ? [...expectedKeys[view],'generatedAt','ruleVersion','coverage'] : expectedKeys[view];
+      ? [...expectedKeys[view],'generatedAt','ruleVersion','coverage',{optional:'store'}] : expectedKeys[view];
     return Boolean(keys && now instanceof Date && Number.isFinite(now.getTime()) &&
       row(data,Object.fromEntries(keys.map(key => typeof key === 'string' ? [key,() => true] : [key.optional,optional(() => true)]))) && validators[view](data,monthAt(now)));
   }
@@ -511,17 +528,24 @@
   const vendorUpdated = new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',
     hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const vendorModes = [['monthly','月'],['annual','年'],['all','全期間']];
+  const vendorScopes = [['store','店舗'],['allSpend','支出全体']];
   let vendorMode = 'monthly';
+  let vendorScope = 'store';
   const vendorPeriodsSelected = {};
   let fitVendorRows;
 
-  function renderVendorV2({rankings,generatedAt,coverage}) {
-    const groups = {...rankings,all:[rankings.all]};
-    if (!groups[vendorMode].length) vendorMode = 'monthly';
-    const selected = Object.fromEntries(vendorModes.map(([key]) => {
-      const i = groups[key].findIndex(group => group.period === vendorPeriodsSelected[key]);
-      return [key,i < 0 ? groups[key].length - 1 : i];
-    }));
+  function renderVendorV2({rankings,generatedAt,coverage,store}) {
+    let groups, selected;
+    function selectScope() {
+      const ranking = store && vendorScope === 'store' ? store.rankings : rankings;
+      groups = {...ranking,all:[ranking.all]};
+      if (!groups[vendorMode].length) vendorMode = 'monthly';
+      selected = Object.fromEntries(vendorModes.map(([key]) => {
+        const i = groups[key].findIndex(group => group.period === vendorPeriodsSelected[key]);
+        return [key,i < 0 ? groups[key].length - 1 : i];
+      }));
+    }
+    selectScope();
     const heading = h('h2',{'aria-live':'polite'});
     const date = h('time',{datetime:generatedAt},'更新 ' + vendorUpdated.format(new Date(generatedAt)));
     const previous = h('button',{type:'button','aria-label':'前の期間'},'‹');
@@ -529,7 +553,6 @@
     const navigation = h('div',{class:'finance-cf-presets',role:'group','aria-label':'期間移動'},previous,next);
     const buttons = vendorModes.map(([key,label]) => {
       const button = h('button',{type:'button'},label);
-      button.disabled = !groups[key].length;
       button.onclick = () => {
         if (key === vendorMode || button.disabled) return;
         vendorMode = key;
@@ -537,11 +560,25 @@
       };
       return button;
     });
+    const scopeButtons = store ? vendorScopes.map(([key,label]) => {
+      const button = h('button',{type:'button'},label);
+      button.onclick = () => {
+        if (key === vendorScope) return;
+        vendorScope = key;
+        selectScope();
+        showPeriod();
+      };
+      return button;
+    }) : [];
+    const periods = h('div',{class:'finance-cf-presets',role:'group','aria-label':'集計区分'},buttons);
+    const filters = store ? h('div',{class:'finance-vendor-filters'},periods,
+      h('div',{class:'finance-cf-presets',role:'group','aria-label':'集計範囲'},scopeButtons)) : periods;
     const viewport = h('div',{class:'finance-vendor-rows'});
     const head = h('thead',{},h('tr',{},['順位','支払先','金額','構成比'].map((label,i) =>
       h('th',{scope:'col',class:i === 1 ? null : 'numeric'},label))));
     const body = h('tbody');
     const foot = h('tfoot');
+    const coverageLine = h('footer',{class:'finance-vendor-coverage'});
     viewport.appendChild(h('table',{class:'sv-table finance-table'},head,body,foot));
     const shareCell = share => h('td',{class:'numeric'},vendorPercent.format(share),
       h('span',{class:'finance-vendor-share','aria-hidden':'true',
@@ -564,7 +601,12 @@
       navigation.hidden = vendorMode === 'all';
       previous.disabled = i <= 0;
       next.disabled = i >= groups[vendorMode].length - 1;
-      buttons.forEach((button,j) => button.setAttribute('aria-pressed',vendorModes[j][0] === vendorMode));
+      buttons.forEach((button,j) => {
+        const [key] = vendorModes[j];
+        button.disabled = !groups[key].length;
+        button.setAttribute('aria-pressed',key === vendorMode);
+      });
+      scopeButtons.forEach((button,j) => button.setAttribute('aria-pressed',vendorScopes[j][0] === vendorScope));
       const labels = {
         monthly:() => period(group.period),
         annual:() => group.period + '年（' + monthNumber(group.through) + 'まで）',
@@ -573,8 +615,29 @@
       heading.textContent = labels[vendorMode]();
       rows = group.rows.map(([rank,label,value,share]) => h('tr',{},h('td',{class:'numeric'},rank),
         h('td',{},h('span',{class:'finance-vendor-name',title:label},label)),moneyCell(value),shareCell(share)));
-      foot.replaceChildren(h('tr',{},h('td'),h('th',{scope:'row'},'未分類'),
-        moneyCell(group.unclassified.amount),shareCell(group.unclassified.share)));
+      const unclassified = h('tr',{},h('td'),h('th',{scope:'row'},'未分類'),
+        moneyCell(group.unclassified.amount),shareCell(group.unclassified.share));
+      const {scope} = group;
+      if (scope) {
+        const nonStoreShare = scope.total ? shareCell(scope.nonStore / scope.total) : h('td',{class:'numeric'},'—');
+        foot.replaceChildren(unclassified,h('tr',{},h('td'),
+          h('th',{scope:'row',class:'finance-vendor-non-store'},'対象外（ローン・税など）'),
+          moneyCell(scope.nonStore),nonStoreShare));
+        coverageLine.replaceChildren(
+          h('span',{},'店舗の分類率 件数 ' + vendorPercent.format(store.coverage.rateByCount)),
+          h('wbr'),
+          h('span',{},' ・ 金額 ' + vendorPercent.format(store.coverage.rateByAmount)),
+          h('wbr'),
+          h('span',{},' ｜ 支出 ' + vendorYen.format(scope.total)),
+          h('wbr'),
+          h('span',{},' = 店舗 ' + vendorYen.format(scope.store)),
+          h('wbr'),
+          h('span',{},' + 対象外 ' + vendorYen.format(scope.nonStore)));
+      } else {
+        foot.replaceChildren(unclassified);
+        coverageLine.replaceChildren(document.createTextNode('分類率 件数 ' + vendorPercent.format(coverage.rateByCount) +
+          ' ・ 金額 ' + vendorPercent.format(coverage.rateByAmount)));
+      }
       fitVendorRows();
     }
 
@@ -589,11 +652,8 @@
     next.onclick = () => move(1);
     showPeriod();
     return h('section',{class:'finance-panel finance-vendor-v2'},
-      h('div',{class:'finance-cf-range finance-vendor-controls'},
-        h('div',{class:'finance-cf-presets',role:'group','aria-label':'集計区分'},buttons),navigation),
-      h('div',{class:'finance-vendor-heading'},heading,date),viewport,
-      h('footer',{class:'finance-vendor-coverage'},'分類率 件数 ' + vendorPercent.format(coverage.rateByCount) +
-        ' ・ 金額 ' + vendorPercent.format(coverage.rateByAmount)));
+      h('div',{class:'finance-cf-range finance-vendor-controls'},filters,navigation),
+      h('div',{class:'finance-vendor-heading'},heading,date),viewport,coverageLine);
   }
   function details(title, children) {
     const tables = [].concat(children);
