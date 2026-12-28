@@ -572,7 +572,7 @@
     }) : [];
     const periods = h('div',{class:'finance-cf-presets',role:'group','aria-label':'集計区分'},buttons);
     const filters = store ? h('div',{class:'finance-vendor-filters'},periods,
-      h('div',{class:'finance-cf-presets',role:'group','aria-label':'集計範囲'},scopeButtons)) : periods;
+      h('div',{class:'finance-cf-presets finance-vendor-scope',role:'group','aria-label':'集計範囲'},scopeButtons)) : periods;
     const viewport = h('div',{class:'finance-vendor-rows'});
     const head = h('thead',{},h('tr',{},['順位','支払先','金額','構成比'].map((label,i) =>
       h('th',{scope:'col',class:i === 1 ? null : 'numeric'},label))));
@@ -619,10 +619,10 @@
         moneyCell(group.unclassified.amount),shareCell(group.unclassified.share));
       const {scope} = group;
       if (scope) {
-        const nonStoreShare = scope.total ? shareCell(scope.nonStore / scope.total) : h('td',{class:'numeric'},'—');
+        const nonStoreShare = scope.total ? '支出の ' + vendorPercent.format(scope.nonStore / scope.total) : '—';
         foot.replaceChildren(unclassified,h('tr',{},h('td'),
           h('th',{scope:'row',class:'finance-vendor-non-store'},'対象外（ローン・税など）'),
-          moneyCell(scope.nonStore),nonStoreShare));
+          moneyCell(scope.nonStore),h('td',{class:'numeric'},nonStoreShare)));
         coverageLine.replaceChildren(
           h('span',{},'店舗の分類率 件数 ' + vendorPercent.format(store.coverage.rateByCount)),
           h('wbr'),

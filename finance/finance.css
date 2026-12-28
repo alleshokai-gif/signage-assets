@@ -303,6 +303,23 @@
   flex-flow: row wrap;
   justify-content: space-between;
 }
+@media (max-width: 380px) {
+  .finance-vendor-filters {
+    flex: 0 0 100%;
+    flex-direction: column;
+    row-gap: .5rem;
+  }
+}
+@media (min-width: 381px) {
+  .finance-vendor-filters {
+    --vendor-filter-spacing: clamp(8px, .625vw, 12px);
+    column-gap: var(--vendor-filter-spacing);
+  }
+  .finance-vendor-scope {
+    padding-inline-start: var(--vendor-filter-spacing);
+    border-inline-start: 1px solid var(--sv-rule);
+  }
+}
 .finance-vendor-controls button { min-width: 48px; }
 .finance-vendor-controls button:disabled {
   color: var(--sv-missing);
