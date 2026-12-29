@@ -28,12 +28,11 @@
   const moneyOrNull = value => value === null || isMoney(value);
   const isText = value => typeof value === 'string' && value.length <= 400;
   const isYear = value => Number.isInteger(value) && value >= 2000 && value < 2200;
-  const near = (a, b, tolerance = 1) => Math.abs(a - b) <= tolerance;
+  const near = (a, b, tolerance = .5) => Math.abs(a - b) <= tolerance;
   const ascending = (rows, key) => rows.every((row, i) => i === 0 || row[key] > rows[i - 1][key]);
-  const sections = ['tax','social','credit','benefit','income','refund','settlement'];
 
-  function validItems(items) {
-    return Array.isArray(items) && items.length <= 60 && items.every(item => isObject(item) && sections.includes(item.section) &&
+  function validItems(items, allowed) {
+    return Array.isArray(items) && items.length <= 60 && items.every(item => isObject(item) && allowed.includes(item.section) &&
       isText(item.id) && isText(item.label) && item.label && ['confirmed','provisional','estimated','missing'].includes(item.status) &&
       (item.status === 'missing' ? item.amount === null : isMoney(item.amount) && item.amount >= 0) &&
       [item.target, item.evidence, item.note].every(isText)) &&
@@ -42,7 +41,7 @@
   const part = (items, ...names) => sum(items.filter(item => names.includes(item.section)));
 
   function validCash(cash) {
-    return cash === null || isObject(cash) && ['complete','provisional'].includes(cash.status) && validItems(cash.items) &&
+    return cash === null || isObject(cash) && ['complete','provisional'].includes(cash.status) && validItems(cash.items, ['tax','social','settlement','refund','benefit']) && cash.items.every(item => item.amount !== null) &&
       [cash.paid, cash.refunds, cash.benefits, cash.net].every(isMoney) && Array.isArray(cash.notes) && cash.notes.every(isText) &&
       near(cash.paid, part(cash.items,'tax','social','settlement')) && near(cash.refunds, part(cash.items,'refund')) &&
       near(cash.benefits, part(cash.items,'benefit')) && near(cash.net, cash.paid - cash.refunds - cash.benefits);
@@ -53,12 +52,13 @@
         !isMoney(entry.burden) || ![entry.credits, entry.preCredit, entry.benefits, entry.net, entry.income, entry.rate].every(moneyOrNull) ||
         !Array.isArray(entry.missing) || !entry.missing.every(isText) || !Array.isArray(entry.notes) || !entry.notes.every(isText) ||
         !isObject(entry.checks) || !['ok','diff','na'].every(key => Number.isInteger(entry.checks[key]) && entry.checks[key] >= 0) ||
-        !validItems(entry.items) || !validCash(entry.cash)) return false;
+        !validItems(entry.items, ['tax','social','credit','benefit','income']) || !validCash(entry.cash)) return false;
     if (!near(entry.burden, part(entry.items,'tax','social')) || !near(entry.credits ?? 0, part(entry.items,'credit')) ||
         !near(entry.benefits ?? 0, part(entry.items,'benefit')) ||
+        entry.income !== null && !near(entry.income, part(entry.items,'income')) ||
         entry.preCredit !== null && !near(entry.preCredit, entry.burden + (entry.credits ?? 0))) return false;
     if (entry.status === 'partial') return entry.net === null && entry.rate === null && entry.preCredit === null;
-    return isMoney(entry.net) && isMoney(entry.rate) && entry.income > 0 &&
+    return entry.items.every(item => item.amount !== null) && isMoney(entry.net) && isMoney(entry.rate) && entry.income > 0 &&
       near(entry.net, entry.burden - (entry.benefits ?? 0)) && near(entry.rate, entry.net / entry.income, 1e-6);
   }
 
@@ -127,7 +127,8 @@
         svg(pattern,'rect',{width:7,height:7,fill:'var(--pb-card)'});
         svg(pattern,'rect',{width:3,height:7,fill,opacity:.6});
       }
-      const top = 24, low = height - 50, max = Math.max(1, ...rows.map(row => sum(row.parts)));
+      const max = Math.max(1, ...rows.map(row => sum(row.parts))), min = Math.min(0, ...rows.map(row => row.net ?? 0));
+      const top = 24, low = height - 50 - (height - 74) * -min / (max - min);
       const slot = width / rows.length, bar = Math.min(slot * .6, 56);
       const scale = value => value * (low - top) / max;
       rows.forEach((row, i) => {
@@ -292,7 +293,7 @@
       h('thead',{},h('tr',{},['年度','もとの所得','年税額','うち寄附控除'].map(label => h('th',{scope:'col'},label)))),
       h('tbody',{},rows.slice().reverse().slice(0,11).map(row => h('tr',{}, h('td',{},row.fiscalYear + '年度'), h('td',{},row.incomeYear + '年'),
         h('td',{},row.total === null ? row.evidence || '資料なし' : yen(row.total)), h('td',{},row.donationCredit === null ? '—' : yen(row.donationCredit))))))),
-    h('p',{class:'pb-detail'},'住民税は前年の所得をもとに、6月から翌年5月に納めます。寄附控除は年税額に反映済み。—は資料に記載なし。')];
+    h('p',{class:'pb-detail'},'住民税は前年の所得をもとに、6月から翌年5月に納めます。寄附控除は年税額に反映済み。—は資料に記載なし。直近11年度まで表示。')];
   }
 
   function draw() {

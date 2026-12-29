@@ -43,6 +43,10 @@ const rejected = {
   'cash total mismatch':data => { year(data,2025).cash.net += 5; },
   'refund counted as paid':data => { year(data,2025).cash.items.find(item => item.section === 'refund').section = 'tax'; },
   'missing resident total with an amount':data => { data.residentFiscal.find(row => row.status === 'missing').total = 5; },
+  'missing benefit in a year with a rate':data => { const entry = year(data,2025); for (const item of entry.items) if (item.section === 'benefit') Object.assign(item, {amount:null, status:'missing'}); entry.benefits = null; entry.net = entry.burden; entry.rate = entry.net / entry.income; },
+  'income that is not the sum of its items':data => { const entry = year(data,2025); entry.income *= 2; entry.rate /= 2; },
+  'cash settlement in the annual view':data => { const entry = year(data,2025); entry.items.push({...entry.items[0], section:'settlement', id:'tax_payment'}); },
+  'missing cash item':data => { Object.assign(year(data,2025).cash.items.at(-1), {amount:null, status:'missing'}); },
   'missing definition':data => { delete data.definitions.rate; }
 };
 for (const [name, change] of Object.entries(rejected)) {
