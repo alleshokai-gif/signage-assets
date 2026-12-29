@@ -340,9 +340,9 @@
         const now = meta.now || new Date();
         const next = JSON.stringify([data, now.toDateString()]);
         if (next === snapshot) return;
-        snapshot = next;
         shown = {data, meta:{now}};
         draw();
+        snapshot = next;
       }});
   }
   window.SignagePublicBurden = {validate};

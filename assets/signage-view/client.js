@@ -37,7 +37,7 @@
     access_check: '閲覧権限の確認に失敗しました。ログインの問題ではありません。'
   };
   const DENIED = ['forbidden', 'login'];
-  const HOST_KEEP_MS = 15 * 60 * 1000;
+  const HOST_RETRY_MS = 30000;
 
   // PALURU embeds the same pages from the same origin and offers its signed-in session.
   // Reading a cross-origin parent throws, so only a same-origin page can act as the host.
@@ -134,10 +134,11 @@
     const key = (cacheKey || `signage.view.${view}.cache.v1`) + (canary ? ':canary' : '');
     const board = window.document.querySelector('.sv-board');
     const host = fixture ? null : accountHost();
-    // PALURU data stays in this page's memory, never in browser storage.
-    let hostRecord;
-    let hostRecordAt;
+    // PALURU data is never kept in browser storage.
+    let hostShown = false;
     let hostCleared = false;
+    let hostRetry;
+    let hostAttempt;
     let errorScreen;
     let busy = false;
     let nextRefreshAt;
@@ -186,35 +187,59 @@
     }
 
     async function refreshFromHost() {
+      // One check at a time. Only going offline ends the one under way, and its answer is then ignored.
+      if (hostAttempt) return;
+      const attempt = hostAttempt = {};
+      window.clearTimeout(hostRetry);
       try {
-        const idToken = await Promise.resolve(host.idToken()).catch(() => { throw failure('access_check'); });
+        const idToken = await hostToken();
+        if (attempt !== hostAttempt) return;
         if (typeof idToken !== 'string' || !idToken) throw failure('login');
         const now = new Date();
-        hostRecord = readResponse(await request(endpoint, view, {idToken}), view, validate, now);
-        hostRecordAt = now.getTime();
+        const result = await request(endpoint, view, {idToken});
+        if (attempt !== hostAttempt) return;
+        const record = readResponse(result, view, validate, now);
         if (hostCleared) {
-          // The page was emptied after a denial; start it again rather than redraw parts of it.
+          // The page was emptied; start it again rather than redraw parts of it.
           window.location.reload();
           return;
         }
-        show(hostRecord, 'live', now);
+        show(record, 'live', now);
+        hostShown = true;
       } catch (error) {
-        const category = error && Object.prototype.hasOwnProperty.call(ERROR_MESSAGES, error.category)
-          ? error.category : 'invalid_data';
-        // Without a fresh permission check, figures stay on screen only for a short outage.
-        if (DENIED.includes(category) || (hostRecord && new Date().getTime() - hostRecordAt > HOST_KEEP_MS)) {
-          hostRecord = undefined;
-          hostCleared = true;
-          const content = board && board.querySelector('.sv-content');
-          if (content) content.replaceChildren();
-          if (category === 'forbidden' && typeof host.denied === 'function') host.denied();
-        }
-        if (hostRecord) show(hostRecord, 'cache', new Date());
-        else showError(category);
+        if (attempt !== hostAttempt) return;
+        clearForHost(error && Object.prototype.hasOwnProperty.call(ERROR_MESSAGES, error.category)
+          ? error.category : 'invalid_data');
+      } finally {
+        if (attempt === hostAttempt) hostAttempt = undefined;
       }
     }
 
+    function hostToken() {
+      return new Promise((resolve, reject) => {
+        const timer = window.setTimeout(() => reject(failure('access_check')), TIMEOUT);
+        Promise.resolve().then(() => host.idToken()).then(resolve, () => reject(failure('access_check')))
+          .finally(() => window.clearTimeout(timer));
+      });
+    }
+
+    // Inside PALURU, figures stay only while this person's permission can be confirmed.
+    function clearForHost(category) {
+      hostAttempt = undefined;
+      hostCleared = hostCleared || hostShown;
+      const content = board && board.querySelector('.sv-content');
+      if (content) content.replaceChildren();
+      showError(category);
+      if (category === 'forbidden' && typeof host.denied === 'function') host.denied();
+      window.clearTimeout(hostRetry);
+      if (!DENIED.includes(category)) hostRetry = window.setTimeout(refresh, HOST_RETRY_MS);
+    }
+
     async function refresh() {
+      if (host) {
+        await refreshFromHost();
+        return;
+      }
       if (busy) return;
       busy = true;
       let storage;
@@ -228,11 +253,6 @@
           const now = Number.isFinite(timestamp) ? new Date(timestamp) : new Date();
           const record = {ok: true, schema: SCHEMA, view, generatedAt: now.toISOString(), data};
           show(readResponse(record, view, validate, now), 'fixture', now);
-          return;
-        }
-
-        if (host) {
-          await refreshFromHost();
           return;
         }
 
@@ -282,6 +302,13 @@
       // Browser timer delays are converted to signed 32-bit milliseconds.
       const interval = Math.max(1, refreshMs | 0);
       nextRefreshAt = new Date().getTime() + interval;
+      if (host) {
+        window.addEventListener('offline', () => clearForHost('transport'));
+        window.addEventListener('online', refresh);
+        window.document.addEventListener('visibilitychange', () => {
+          if (window.document.visibilityState === 'visible') refresh();
+        });
+      }
       window.setInterval(() => {
         nextRefreshAt = new Date().getTime() + interval;
         return refresh();
