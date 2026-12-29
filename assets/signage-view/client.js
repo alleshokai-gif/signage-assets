@@ -20,6 +20,7 @@
     timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric',
     hour: 'numeric', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
   });
+  const PALURU_URL = 'https://alleshokai-gif.github.io/paruru-mini/';
   const UNREGISTERED = 'この端末はサイネージ表示用に登録されていません';
   const ERROR_MESSAGES = {
     device_key: UNREGISTERED,
@@ -30,8 +31,24 @@
     source: 'データ元から情報を取得できませんでした。',
     application: 'サイネージのデータ要求を処理できませんでした。',
     invalid_data: '受け取ったデータを表示できませんでした。',
-    fixture: '表示確認用のデータを読み込めませんでした。'
+    fixture: '表示確認用のデータを読み込めませんでした。',
+    forbidden: 'このページを見る権限がありません。管理者がPALURUの「家族の利用権限」で変更できます。',
+    login: 'PALURUのログインを確認できませんでした。ホームに戻って、もう一度開いてください。',
+    access_check: '閲覧権限の確認に失敗しました。ログインの問題ではありません。'
   };
+  const DENIED = ['forbidden', 'login'];
+  const HOST_KEEP_MS = 15 * 60 * 1000;
+
+  // PALURU embeds the same pages from the same origin and offers its signed-in session.
+  // Reading a cross-origin parent throws, so only a same-origin page can act as the host.
+  function accountHost() {
+    try {
+      const host = window.parent && window.parent !== window && window.parent.PALURU_FINANCE_HOST;
+      return host && typeof host.idToken === 'function' ? host : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   function failure(category) {
     return Object.assign(new Error('signage_view_failed'), {category});
@@ -57,24 +74,25 @@
     return {ok: true, schema: SCHEMA, view, generatedAt: record.generatedAt, data: record.data};
   }
 
-  async function request(endpoint, view, credential) {
+  async function request(endpoint, view, access) {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), TIMEOUT);
     try {
       const response = await window.fetch(endpoint, {
         method: 'POST',
         headers: {'Content-Type': 'text/plain;charset=utf-8'},
-        body: JSON.stringify({action: 'signageView', view, credential}),
+        body: JSON.stringify({action: access.idToken ? 'paluruFinanceView' : 'signageView', view, ...access}),
         credentials: 'omit',
         cache: 'no-store',
         signal: controller.signal
       });
       if (!response.ok) {
-        throw failure(response.status === 401 || response.status === 403 ? 'auth' : 'transport');
+        throw failure(!access.idToken && (response.status === 401 || response.status === 403) ? 'auth' : 'transport');
       }
       const result = await response.json();
       if (result && result.ok === false) {
         const category = result.category;
+        if (access.idToken && [...DENIED, 'access_check'].includes(category)) throw failure(category);
         throw failure(['auth', 'configuration', 'source'].includes(category) ? category : 'application');
       }
       return result;
@@ -115,6 +133,11 @@
     const timestamp = fixture ? fixedTime(query.get('now')) : NaN;
     const key = (cacheKey || `signage.view.${view}.cache.v1`) + (canary ? ':canary' : '');
     const board = window.document.querySelector('.sv-board');
+    const host = fixture ? null : accountHost();
+    // PALURU data stays in this page's memory, never in browser storage.
+    let hostRecord;
+    let hostRecordAt;
+    let hostCleared = false;
     let errorScreen;
     let busy = false;
     let nextRefreshAt;
@@ -142,14 +165,53 @@
       const retryTime = nextRefreshAt === undefined ? null : new Date(nextRefreshAt);
       errorScreen.textContent = '';
       errorScreen.appendChild(h('div', {class: 'sv-error-card'},
-        h('h1', {}, errorTitle),
-        h('p', {}, ERROR_MESSAGES[category]),
+        h('h1', {}, host ? '表示できません' : errorTitle),
+        h('p', {}, host ? ERROR_MESSAGES[category].replace(/サイネージの/g, '') : ERROR_MESSAGES[category]),
         needsRegistration ? h('a', {href: SETUP_URL + (category === 'auth' ? '?replace=1' : ''), target: '_top'},
           '端末の登録画面を開く') :
-          retryTime && h('p', {}, '次回の再試行 ', h('time', {datetime: retryTime.toISOString()},
+          host && !DENIED.includes(category) ? retryButton() :
+          retryTime && !DENIED.includes(category) && h('p', {}, '次回の再試行 ', h('time', {datetime: retryTime.toISOString()},
             retryClock.format(retryTime) + '（日本時間）')),
+        needsRegistration && /^finance_/.test(view) ? h('p', {}, h('a', {target: '_top',
+          href: PALURU_URL + '#finance/' + window.location.pathname.split('/').filter(part => part && part !== 'index.html').pop()},
+        '家族の方はPALURUで開く')) : null,
         h('p', {class: 'sv-error-code'}, `理由コード ${category}`)));
       errorScreen.hidden = false;
+    }
+
+    function retryButton() {
+      const button = h('button', {type: 'button'}, 'もう一度読み込む');
+      button.onclick = refresh;
+      return button;
+    }
+
+    async function refreshFromHost() {
+      try {
+        const idToken = await Promise.resolve(host.idToken()).catch(() => { throw failure('access_check'); });
+        if (typeof idToken !== 'string' || !idToken) throw failure('login');
+        const now = new Date();
+        hostRecord = readResponse(await request(endpoint, view, {idToken}), view, validate, now);
+        hostRecordAt = now.getTime();
+        if (hostCleared) {
+          // The page was emptied after a denial; start it again rather than redraw parts of it.
+          window.location.reload();
+          return;
+        }
+        show(hostRecord, 'live', now);
+      } catch (error) {
+        const category = error && Object.prototype.hasOwnProperty.call(ERROR_MESSAGES, error.category)
+          ? error.category : 'invalid_data';
+        // Without a fresh permission check, figures stay on screen only for a short outage.
+        if (DENIED.includes(category) || (hostRecord && new Date().getTime() - hostRecordAt > HOST_KEEP_MS)) {
+          hostRecord = undefined;
+          hostCleared = true;
+          const content = board && board.querySelector('.sv-content');
+          if (content) content.replaceChildren();
+          if (category === 'forbidden' && typeof host.denied === 'function') host.denied();
+        }
+        if (hostRecord) show(hostRecord, 'cache', new Date());
+        else showError(category);
+      }
     }
 
     async function refresh() {
@@ -169,6 +231,11 @@
           return;
         }
 
+        if (host) {
+          await refreshFromHost();
+          return;
+        }
+
         let credential;
         try {
           storage = window.localStorage;
@@ -178,7 +245,7 @@
         }
         if (!/^sg1_[A-Za-z0-9_-]{43,128}$/.test(credential || '')) throw failure('device_key');
 
-        const result = await request(endpoint, view, credential);
+        const result = await request(endpoint, view, {credential});
         const now = new Date();
         const record = readResponse(result, view, validate, now);
         loadCache(storage, key, maxCacheAgeMs, view, now);

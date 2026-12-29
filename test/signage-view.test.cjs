@@ -403,3 +403,92 @@ test('ranking sorts finite readings, includes zero in its scale, and labels sign
   const [positive, negative] = rows.map(node => node.children[2].attributes);
   assert.equal(Number(negative.x) + Number(negative.width), Number(positive.x));
 });
+
+// ---- Opened inside PALURU (kaz-context#768) ----
+function insidePaluru(options, idToken = async () => 'a.b.c') {
+  const env = environment(options);
+  env.denied = 0;
+  env.content = new Element('div');
+  env.board.querySelector = selector => selector === '.sv-content' ? env.content : null;
+  env.window.parent = {PALURU_FINANCE_HOST: {idToken, denied: () => { env.denied++; }}};
+  return env;
+}
+
+test('inside PALURU the member session is used and nothing touches browser storage', async () => {
+  const env = insidePaluru({cached: payload});
+  await env.open();
+  assert.deepEqual(JSON.parse(env.requests[0].options.body), {action: 'paluruFinanceView', view: 'synthetic', idToken: 'a.b.c'});
+  assert.equal(env.requests[0].options.body.includes(credential), false);
+  assert.equal(env.renders[0].meta.source, 'live');
+  assert.deepEqual(env.cacheEvents, []);
+});
+
+test('losing permission clears figures already on screen; a failed connection keeps them', async () => {
+  let reply = payload;
+  const env = insidePaluru({respond: async () => {
+    if (reply === 'offline') throw new TypeError('offline');
+    return {ok: true, status: 200, json: async () => reply};
+  }});
+  await env.open();
+  env.content.appendChild(new Element('table'));
+  for (const transient of ['offline', {ok: false, error: 'access_check', category: 'access_check'}]) {
+    reply = transient;
+    await env.intervals[0].callback();
+    assert.equal(env.renders.at(-1).meta.source, 'cache');
+    assert.equal(env.content.children.length, 1);
+    assert.equal(env.denied, 0);
+  }
+  reply = {ok: false, error: 'forbidden', category: 'forbidden'};
+  await env.intervals[0].callback();
+  assert.equal(env.content.children.length, 0);
+  assert.equal(env.denied, 1);
+  assertError(env, 'forbidden');
+  reply = 'offline';
+  await env.intervals[0].callback();
+  assertError(env, 'transport');
+  let reloads = 0;
+  env.window.location.reload = () => { reloads++; };
+  reply = payload;
+  await env.intervals[0].callback();
+  assert.equal(reloads, 1);
+});
+
+test('figures are not kept through a long outage without a permission check', async () => {
+  let reply = payload;
+  const env = insidePaluru({respond: async () => {
+    if (!reply) throw new TypeError('offline');
+    return {ok: true, status: 200, json: async () => reply};
+  }});
+  await env.open();
+  env.content.appendChild(new Element('table'));
+  reply = null;
+  env.advanceTime(14 * 60000);
+  await env.intervals[0].callback();
+  assert.equal(env.content.children.length, 1);
+  env.advanceTime(2 * 60000);
+  await env.intervals[0].callback();
+  assert.equal(env.content.children.length, 0);
+  assertError(env, 'transport');
+});
+
+test('inside PALURU an HTTP refusal is a connection problem, not device registration', async () => {
+  const env = insidePaluru({httpStatus: 403});
+  await env.open();
+  assert.equal(assertError(env, 'transport').link, undefined);
+});
+
+test('inside PALURU sign-in and check failures are told apart and never ask for device registration', async () => {
+  for (const [idToken, code] of [[async () => null, 'login'], [async () => { throw new Error('offline'); }, 'access_check']]) {
+    const env = insidePaluru({}, idToken);
+    await env.open();
+    assert.equal(env.requests.length, 0);
+    assert.equal(assertError(env, code).link, undefined);
+  }
+});
+
+test('an unreadable parent page falls back to the device key', async () => {
+  const env = environment();
+  env.window.parent = {get PALURU_FINANCE_HOST() { throw new Error('cross origin'); }};
+  await env.open();
+  assert.equal(JSON.parse(env.requests[0].options.body).action, 'signageView');
+});

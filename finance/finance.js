@@ -49,6 +49,9 @@
     period(from) + '〜' + (yearOf(from) === yearOf(to) ? monthNumber(to) : period(to));
   const yens = {unit:'万円', scaleBy:moneyScale, format:amount};
 
+  // Phone layout: one natural vertical scroll, so tables show every row. Same query as finance.css.
+  const scrollLayout = () => Boolean(window.matchMedia?.('(max-width: 620px), (max-width: 1000px) and (max-height: 500px)').matches);
+
   const isMonth = value => typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
   const index = key => Number(key.slice(0,4)) * 12 + Number(key.slice(5));
   const yearOf = key => Number(key.slice(0,4));
@@ -399,8 +402,8 @@
     const counter = h('span',{class:'finance-table-page-count','aria-live':'polite'});
     const previous = h('button',{type:'button','aria-label':'前のページ'},'‹');
     const next = h('button',{type:'button','aria-label':'次のページ'},'›');
-    const pager = h('div',{class:'finance-table-pager'},viewport,
-      h('div',{class:'finance-table-page-controls'},previous,counter,next));
+    const controls = h('div',{class:'finance-table-page-controls'},previous,counter,next);
+    const pager = h('div',{class:'finance-table-pager'},viewport,controls);
     let page = 0;
     let starts = [0];
     let width;
@@ -412,6 +415,7 @@
       if (intro) intro.hidden = page !== 0 && !repeatIntro;
       grid.hidden = starts[page] === end;
       body.replaceChildren(...tableRows.slice(starts[page],end));
+      controls.hidden = scrollLayout();
       counter.textContent = (page + 1) + ' / ' + starts.length + ' ページ';
       previous.hidden = next.hidden = starts.length === 1;
     }
@@ -422,6 +426,13 @@
     }
 
     function fit() {
+      if (scrollLayout()) {
+        page = 0;
+        starts = [0];
+        width = height = undefined;
+        draw();
+        return;
+      }
       const available = viewport.clientHeight;
       const wide = viewport.clientWidth;
       if (!available || !wide || (available === height && wide === width)) return;
@@ -582,6 +593,7 @@
     if (more) foot.hidden = true;
     if (!height) return;
     body.replaceChildren(...rows);
+    if (scrollLayout()) return;
     if (more && window.getComputedStyle(viewport).overflowY === 'visible') return;
     const heights = rows.map(item => item.getBoundingClientRect().height);
     let remaining = height - head.getBoundingClientRect().height - (more ? 0 : foot.getBoundingClientRect().height) - 1;
@@ -645,7 +657,11 @@
       const row = h('tr',{class:isUnknown ? 'finance-vendor-muted' : null},
         h('td',{class:'numeric'},rank),h('td',{},button),vendorMoneyCell(value),vendorShareCell(share));
       const choice = {row,button,id,label,value,share};
-      button.onclick = () => select(choice);
+      button.onclick = () => {
+        select(choice);
+        // On a phone the breakdown sits below the list, so bring it into view.
+        if (scrollLayout()) right.scrollIntoView({block:'start',behavior:'smooth'});
+      };
       return choice;
     });
     let active;
@@ -1108,7 +1124,7 @@
     return [h('section',{class:'finance-cf-summary'},h('h2',{},label + 'の集計'),
         h('div',{class:'sv-kpis finance-kpis finance-cf-kpis'},kpis)),
       split(cashflowMonthlyGraph(months),cashflowBridgeGraph(bridge)),
-      ...(bridge.steps ? [table(bridgeLabels,[bridge.steps.map(item => ({
+      ...(bridge.steps ? [table(bridgeLabels,[bridge.steps.map((item,i) => ({label:bridgeLabels[i],
         value:item.kind.startsWith('Balance') ? amount(item.amount) : delta(item.amount,amount),
         className:item.kind.startsWith('Balance') ? '' : sign(item.amount)}))],[0,1,2,3,4,5,6],bridge.title)] : [])
     ];
@@ -1138,7 +1154,7 @@
       const selectedMonths = months.filter(inRange);
       if (selected === '1') return panel(span([from,to]),
         pagedTable(['月',...cashNames.map(([,name]) => name)],selectedMonths.slice().reverse().map(item =>
-          [item.month,...cashNames.map(([key]) => amount(item[key]))]),cashNames.map((_,i) => i+1)));
+          [item.month,...cashNames.map(([key,label]) => ({value:amount(item[key]),label}))]),cashNames.map((_,i) => i+1)));
       const selectedHistory = history.filter(inRange);
       const bridge = cashflowBridge(selectedHistory,from,to);
       if (selected === '0') return cashflowOverview(selectedMonths,bridge,from,to);
@@ -1168,7 +1184,8 @@
   }
 
   function monthlyComparison(labels, through) {
-    return {...yens,labels,short:labels.map(monthNumber),allLabels:true,tight:true,compact:true,
+    return {...yens,labels,short:labels.map(monthNumber),
+      narrowLabels:labels.map(key => String(Number(key.slice(5)))),allLabels:true,tight:true,compact:true,
       gapSlots:labels.flatMap((month,i) => !through || month > through ? [i] : []),
       gapLabel:'未取得',gapTitle:'未取得'};
   }
@@ -1491,7 +1508,8 @@
               ' · 優先度 ' + (item.priority ?? '—')),
             commonUpdate ? null : h('small',{},'更新 ' + showText(item.updated))),
           h('div',{},h('strong',{},showText(item.title)),'　'+showText(item.detail)),
-          {value:amount(item.amount),className:missing(item.amount)},delta(item.change,amount),risk(item.risk)
+          {value:amount(item.amount),className:missing(item.amount),label:'金額'},
+          {value:delta(item.change,amount),label:'前月差'},{...risk(item.risk),label:'リスク'}
         ]),[2,3],intro);
       };
       return periods ? monthChoices('対象月',periods,breakdown) : panel(period(month),breakdown({items}));
