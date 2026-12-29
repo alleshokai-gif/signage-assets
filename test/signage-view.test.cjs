@@ -473,6 +473,55 @@ test('going offline clears at once; coming back online or to the front checks ag
   assert.equal(env.requests.length, before + 1);
 });
 
+test('an answer from before the connection was lost never brings figures back', async () => {
+  let release;
+  const env = insidePaluru({respond: () => new Promise(resolve => {
+    release = () => resolve({ok: true, status: 200, json: async () => payload});
+  })});
+  let reloads = 0;
+  env.window.location.reload = () => { reloads++; };
+  const opening = env.open();
+  await new Promise(resolve => setImmediate(resolve));
+  env.events.offline();
+  release();
+  await opening;
+  assert.equal(env.renders.length, 0);
+  assertError(env, 'transport');
+  const recovering = env.events.online();
+  await new Promise(resolve => setImmediate(resolve));
+  release();
+  await recovering;
+  assert.deepEqual([env.renders.length, reloads], [1, 0]);
+});
+
+test('a stuck session lookup ends in a cleared page that can still recover', async () => {
+  let stuck = false;
+  const env = insidePaluru({}, () => stuck ? new Promise(() => {}) : Promise.resolve('a.b.c'));
+  let reloads = 0;
+  env.window.location.reload = () => { reloads++; };
+  await env.open();
+  env.content.appendChild(new Element('table'));
+  stuck = true;
+  const waiting = env.intervals[0].callback();
+  env.timers.at(-1).callback();
+  await waiting;
+  assert.equal(env.content.children.length, 0);
+  assertError(env, 'access_check');
+  stuck = false;
+  await env.events.online();
+  assert.equal(reloads, 1);
+});
+
+test('a page that cannot draw its data does not reload itself', async () => {
+  const env = insidePaluru({});
+  let reloads = 0;
+  env.window.location.reload = () => { reloads++; };
+  await env.open({render: () => { throw new Error('draw'); }});
+  assertError(env, 'invalid_data');
+  await env.events.online();
+  assert.equal(reloads, 0);
+});
+
 test('a registered signage device keeps its cached figures through an outage', async () => {
   let down = false;
   const env = environment({respond: async () => {

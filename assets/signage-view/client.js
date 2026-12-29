@@ -138,6 +138,7 @@
     let hostShown = false;
     let hostCleared = false;
     let hostRetry;
+    let hostRound = 0;
     let errorScreen;
     let busy = false;
     let nextRefreshAt;
@@ -186,27 +187,42 @@
     }
 
     async function refreshFromHost() {
+      // Only the latest attempt may change the screen; going offline ends the one under way.
+      const round = ++hostRound;
       window.clearTimeout(hostRetry);
       try {
-        const idToken = await Promise.resolve(host.idToken()).catch(() => { throw failure('access_check'); });
+        const idToken = await hostToken();
+        if (round !== hostRound) return;
         if (typeof idToken !== 'string' || !idToken) throw failure('login');
         const now = new Date();
-        const record = readResponse(await request(endpoint, view, {idToken}), view, validate, now);
+        const result = await request(endpoint, view, {idToken});
+        if (round !== hostRound) return;
+        const record = readResponse(result, view, validate, now);
         if (hostCleared) {
           // The page was emptied; start it again rather than redraw parts of it.
           window.location.reload();
           return;
         }
-        hostShown = true;
         show(record, 'live', now);
+        hostShown = true;
       } catch (error) {
+        if (round !== hostRound) return;
         clearForHost(error && Object.prototype.hasOwnProperty.call(ERROR_MESSAGES, error.category)
           ? error.category : 'invalid_data');
       }
     }
 
+    function hostToken() {
+      return new Promise((resolve, reject) => {
+        const timer = window.setTimeout(() => reject(failure('access_check')), TIMEOUT);
+        Promise.resolve().then(() => host.idToken()).then(resolve, () => reject(failure('access_check')))
+          .finally(() => window.clearTimeout(timer));
+      });
+    }
+
     // Inside PALURU, figures stay only while this person's permission can be confirmed.
     function clearForHost(category) {
+      hostRound += 1;
       hostCleared = hostCleared || hostShown;
       const content = board && board.querySelector('.sv-content');
       if (content) content.replaceChildren();
@@ -217,6 +233,10 @@
     }
 
     async function refresh() {
+      if (host) {
+        await refreshFromHost();
+        return;
+      }
       if (busy) return;
       busy = true;
       let storage;
@@ -230,11 +250,6 @@
           const now = Number.isFinite(timestamp) ? new Date(timestamp) : new Date();
           const record = {ok: true, schema: SCHEMA, view, generatedAt: now.toISOString(), data};
           show(readResponse(record, view, validate, now), 'fixture', now);
-          return;
-        }
-
-        if (host) {
-          await refreshFromHost();
           return;
         }
 
