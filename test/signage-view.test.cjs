@@ -494,6 +494,24 @@ test('an answer from before the connection was lost never brings figures back', 
   assert.deepEqual([env.renders.length, reloads], [1, 0]);
 });
 
+test('a refusal is honoured even when the page returns to the front during the check', async () => {
+  let answer;
+  const env = insidePaluru({respond: () => env.requests.length === 1
+    ? {ok: true, status: 200, json: async () => payload} : new Promise(resolve => { answer = resolve; })});
+  await env.open();
+  env.content.appendChild(new Element('table'));
+  const check = env.intervals[0].callback();
+  await new Promise(resolve => setImmediate(resolve));
+  env.window.document.visibilityState = 'visible';
+  env.events.visibilitychange();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(env.requests.length, 2);
+  answer({ok: true, status: 200, json: async () => ({ok: false, error: 'forbidden', category: 'forbidden'})});
+  await check;
+  assert.equal(env.content.children.length, 0);
+  assertError(env, 'forbidden');
+});
+
 test('a stuck session lookup ends in a cleared page that can still recover', async () => {
   let stuck = false;
   const env = insidePaluru({}, () => stuck ? new Promise(() => {}) : Promise.resolve('a.b.c'));

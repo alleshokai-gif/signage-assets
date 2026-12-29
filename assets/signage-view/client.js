@@ -138,7 +138,7 @@
     let hostShown = false;
     let hostCleared = false;
     let hostRetry;
-    let hostRound = 0;
+    let hostAttempt;
     let errorScreen;
     let busy = false;
     let nextRefreshAt;
@@ -187,16 +187,17 @@
     }
 
     async function refreshFromHost() {
-      // Only the latest attempt may change the screen; going offline ends the one under way.
-      const round = ++hostRound;
+      // One check at a time. Only going offline ends the one under way, and its answer is then ignored.
+      if (hostAttempt) return;
+      const attempt = hostAttempt = {};
       window.clearTimeout(hostRetry);
       try {
         const idToken = await hostToken();
-        if (round !== hostRound) return;
+        if (attempt !== hostAttempt) return;
         if (typeof idToken !== 'string' || !idToken) throw failure('login');
         const now = new Date();
         const result = await request(endpoint, view, {idToken});
-        if (round !== hostRound) return;
+        if (attempt !== hostAttempt) return;
         const record = readResponse(result, view, validate, now);
         if (hostCleared) {
           // The page was emptied; start it again rather than redraw parts of it.
@@ -206,9 +207,11 @@
         show(record, 'live', now);
         hostShown = true;
       } catch (error) {
-        if (round !== hostRound) return;
+        if (attempt !== hostAttempt) return;
         clearForHost(error && Object.prototype.hasOwnProperty.call(ERROR_MESSAGES, error.category)
           ? error.category : 'invalid_data');
+      } finally {
+        if (attempt === hostAttempt) hostAttempt = undefined;
       }
     }
 
@@ -222,7 +225,7 @@
 
     // Inside PALURU, figures stay only while this person's permission can be confirmed.
     function clearForHost(category) {
-      hostRound += 1;
+      hostAttempt = undefined;
       hostCleared = hostCleared || hostShown;
       const content = board && board.querySelector('.sv-content');
       if (content) content.replaceChildren();
