@@ -410,6 +410,8 @@ function insidePaluru(options, idToken = async () => 'a.b.c') {
   env.denied = 0;
   env.content = new Element('div');
   env.board.querySelector = selector => selector === '.sv-content' ? env.content : null;
+  env.events = {};
+  env.window.addEventListener = env.window.document.addEventListener = (name, run) => { env.events[name] = run; };
   env.window.parent = {PALURU_FINANCE_HOST: {idToken, denied: () => { env.denied++; }}};
   return env;
 }
@@ -423,52 +425,64 @@ test('inside PALURU the member session is used and nothing touches browser stora
   assert.deepEqual(env.cacheEvents, []);
 });
 
-test('losing permission clears figures already on screen; a failed connection keeps them', async () => {
-  let reply = payload;
-  const env = insidePaluru({respond: async () => {
-    if (reply === 'offline') throw new TypeError('offline');
-    return {ok: true, status: 200, json: async () => reply};
-  }});
+test('figures disappear whenever permission cannot be confirmed, and come back after recovery', async () => {
+  for (const [broken, code, denied, retries] of [
+    ['offline', 'transport', 0, true],
+    [{ok: false, error: 'access_check', category: 'access_check'}, 'access_check', 0, true],
+    [{ok: false, error: 'login', category: 'login'}, 'login', 0, false],
+    [{ok: false, error: 'forbidden', category: 'forbidden'}, 'forbidden', 1, false]
+  ]) {
+    let reply = payload;
+    let reloads = 0;
+    const env = insidePaluru({respond: async () => {
+      if (reply === 'offline') throw new TypeError('offline');
+      return {ok: true, status: 200, json: async () => reply};
+    }});
+    env.window.location.reload = () => { reloads++; };
+    await env.open();
+    env.content.appendChild(new Element('table'));
+    reply = broken;
+    await env.intervals[0].callback();
+    assert.equal(env.content.children.length, 0, code);
+    assertError(env, code);
+    assert.equal(env.denied, denied);
+    const retry = env.timers.filter(timer => timer.callback && timer.delay === 30000).at(-1);
+    reply = payload;
+    if (retries) await retry.callback();
+    else await env.intervals[0].callback();
+    assert.equal(reloads, 1, code);
+    assert.equal(env.renders.length, 1);
+  }
+});
+
+test('going offline clears at once; coming back online or to the front checks again', async () => {
+  const env = insidePaluru({});
   await env.open();
   env.content.appendChild(new Element('table'));
-  for (const transient of ['offline', {ok: false, error: 'access_check', category: 'access_check'}]) {
-    reply = transient;
-    await env.intervals[0].callback();
-    assert.equal(env.renders.at(-1).meta.source, 'cache');
-    assert.equal(env.content.children.length, 1);
-    assert.equal(env.denied, 0);
-  }
-  reply = {ok: false, error: 'forbidden', category: 'forbidden'};
-  await env.intervals[0].callback();
+  env.events.offline();
   assert.equal(env.content.children.length, 0);
-  assert.equal(env.denied, 1);
-  assertError(env, 'forbidden');
-  reply = 'offline';
-  await env.intervals[0].callback();
   assertError(env, 'transport');
   let reloads = 0;
   env.window.location.reload = () => { reloads++; };
-  reply = payload;
-  await env.intervals[0].callback();
+  await env.events.online();
   assert.equal(reloads, 1);
+  const before = env.requests.length;
+  env.window.document.visibilityState = 'visible';
+  env.events.visibilitychange();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(env.requests.length, before + 1);
 });
 
-test('figures are not kept through a long outage without a permission check', async () => {
-  let reply = payload;
-  const env = insidePaluru({respond: async () => {
-    if (!reply) throw new TypeError('offline');
-    return {ok: true, status: 200, json: async () => reply};
+test('a registered signage device keeps its cached figures through an outage', async () => {
+  let down = false;
+  const env = environment({respond: async () => {
+    if (down) throw new TypeError('offline');
+    return {ok: true, status: 200, json: async () => payload};
   }});
   await env.open();
-  env.content.appendChild(new Element('table'));
-  reply = null;
-  env.advanceTime(14 * 60000);
+  down = true;
   await env.intervals[0].callback();
-  assert.equal(env.content.children.length, 1);
-  env.advanceTime(2 * 60000);
-  await env.intervals[0].callback();
-  assert.equal(env.content.children.length, 0);
-  assertError(env, 'transport');
+  assert.equal(env.renders.at(-1).meta.source, 'cache');
 });
 
 test('inside PALURU an HTTP refusal is a connection problem, not device registration', async () => {
