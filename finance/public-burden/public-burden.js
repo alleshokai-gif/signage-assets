@@ -9,6 +9,7 @@
   const tokyoDay = new Intl.DateTimeFormat('ja-JP', {timeZone:'Asia/Tokyo', year:'numeric', month:'numeric', day:'numeric'});
   const maxCacheAgeMs = 24 * 60 * 60 * 1000;
   const staleAfterMs = 3 * 24 * 60 * 60 * 1000;
+  const sourceStaleAfterMs = 10 * 24 * 60 * 60 * 1000;
   const color = {tax:'var(--pb-tax)', social:'var(--pb-social)', back:'var(--pb-back)', net:'var(--pb-accent)', total:'var(--pb-border-strong)'};
   const stateLabel = {complete:'確定', provisional:'暫定', partial:'部分集計'};
   const markLabel = {provisional:'暫定', estimated:'推定', missing:'資料なし'};
@@ -63,7 +64,7 @@
 
   function validate(data, now) {
     return isObject(data) && data.schema === 'public-burden-v1' && now instanceof Date && Number.isFinite(now.getTime()) &&
-      isText(data.updatedAt) && Number.isFinite(Date.parse(data.updatedAt)) && isText(data.sourceGeneratedAt) && isText(data.ledgerThrough) &&
+      isText(data.updatedAt) && Number.isFinite(Date.parse(data.updatedAt)) && isText(data.sourceGeneratedAt) && Number.isFinite(Date.parse(data.sourceGeneratedAt)) && isText(data.ledgerThrough) &&
       isText(data.scope) && isObject(data.definitions) && ['burden','income','rate','credits'].every(key => isText(data.definitions[key])) &&
       Array.isArray(data.years) && data.years.length > 0 && data.years.length <= 60 && data.years.every(validYear) && ascending(data.years,'year') &&
       data.years.at(-1).year <= now.getFullYear() + 1 &&
@@ -302,6 +303,7 @@
     plots = [];
     const tab = (value, label) => button(label,() => change({tab:value, item:null}),{'aria-pressed':String(chosen.tab === value), 'data-key':'tab-' + value});
     const updated = Date.parse(data.updatedAt), stale = meta.now.getTime() - updated > staleAfterMs;
+    const imported = Date.parse(data.sourceGeneratedAt), importStopped = meta.now.getTime() - imported > sourceStaleAfterMs;
     const main = h('div',{class:'pb-main'},
       h('div',{class:'pb-left'},
         panel(`${entry.year}年 ${cash ? 'お金の出入り' : '負担から正味まで'}`, h('span',{},legendDot('tax','税'),legendDot('social','社会保険'),legendDot('back',cash ? '還付・給付' : '控除・給付')),
@@ -315,7 +317,8 @@
           h('p',{class:'pb-empty'},'この年の台帳がありません')));
     const through = /^\d{4}-(\d{2})-(\d{2})/.exec(data.ledgerThrough);
     content.replaceChildren(...[
-      stale ? h('p',{class:'pb-banner'},`未更新：集計は${tokyoDay.format(updated)}のままです`) : null,
+      stale ? h('p',{class:'pb-banner'},`未更新：集計は${tokyoDay.format(updated)}のままです`) :
+        importStopped ? h('p',{class:'pb-banner'},`未更新：給与明細・申告書の取込は${tokyoDay.format(imported)}で止まっています`) : null,
       controls(entry, years), source ? (cash ? cashKpis(source) : annualKpis(entry)) : null, main,
       h('p',{class:'pb-foot'}, `対象：${data.scope}。収入：${data.definitions.income}。集計 ${tokyoDay.format(updated)}` +
         (through ? `・台帳は${Number(through[1])}/${Number(through[2])}まで` : '') + '。割合は家計独自の計算で、税務申告には使えません。')
