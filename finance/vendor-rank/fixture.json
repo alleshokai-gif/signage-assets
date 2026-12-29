@@ -107,6 +107,433 @@
       ]
     }
   },
+  "store": {
+    "coverage": {
+      "totalRows": 100,
+      "totalSpend": 400000,
+      "nonStoreRows": 20,
+      "nonStoreAmount": 160000,
+      "storeRows": 80,
+      "storeSpend": 240000,
+      "storeClassifiedRows": 72,
+      "storeClassifiedAmount": 204000,
+      "storeUnclassifiedRows": 8,
+      "storeUnclassifiedAmount": 36000,
+      "rateByCount": 0.9,
+      "rateByAmount": 0.85
+    },
+    "nonStore": [
+      ["loan", "ローン", 12, 120000],
+      ["tax", "税", 8, 40000]
+    ],
+    "unclassified": [
+      ["no_rule", "分類ルールなし", 8, 36000]
+    ],
+    "master": {
+      "rules": 20,
+      "activeRules": 18,
+      "hitRules": 10,
+      "learnedRules": 4,
+      "newRulesThisRun": 2,
+      "updatedAt": "2026-12-14T20:05:00+09:00"
+    },
+    "rankings": {
+      "monthly": [
+        {
+          "period": "2026-10",
+          "total": 35000,
+          "unclassified": {"amount": 5000, "share": 0.14285714285714285},
+          "rows": [
+            [1, "架空十月商店", 24000, 0.6857142857142857],
+            [2, "架空十月文具", 6000, 0.17142857142857143]
+          ],
+          "scope": {"total": 60000, "nonStore": 25000, "store": 35000, "storeUnclassified": 5000}
+        },
+        {
+          "period": "2026-11",
+          "total": 60000,
+          "unclassified": {"amount": 10000, "share": 0.16666666666666666},
+          "rows": [
+            [1, "架空こもれび商店", 15000, 0.25],
+            [2, "架空あおぞら文具", 12000, 0.2],
+            [3, "架空しらかば食堂", 9000, 0.15],
+            [4, "架空つばめ電器", 6000, 0.1],
+            [5, "架空わかば薬局", 5000, 0.08333333333333333],
+            [6, "架空すずらん書店", 3000, 0.05]
+          ],
+          "scope": {"total": 100000, "nonStore": 40000, "store": 60000, "storeUnclassified": 10000}
+        }
+      ],
+      "annual": [
+        {
+          "period": "2025",
+          "through": "2025-12",
+          "total": 55000,
+          "unclassified": {"amount": 8000, "share": 0.14545454545454545},
+          "rows": [
+            [1, "架空前年商店", 40000, 0.7272727272727273]
+          ],
+          "scope": {"total": 100000, "nonStore": 45000, "store": 55000, "storeUnclassified": 8000}
+        },
+        {
+          "period": "2026",
+          "through": "2026-11",
+          "total": 125000,
+          "unclassified": {"amount": 20000, "share": 0.16},
+          "rows": [
+            [1, "架空こもれび商店", 35000, 0.28],
+            [2, "架空あおぞら文具", 30000, 0.24],
+            [3, "架空十月商店", 25000, 0.2]
+          ],
+          "scope": {"total": 200000, "nonStore": 75000, "store": 125000, "storeUnclassified": 20000}
+        }
+      ],
+      "all": {
+        "firstMonth": "2019-12",
+        "lastMonth": "2026-11",
+        "total": 240000,
+        "unclassified": {"amount": 36000, "share": 0.15},
+        "rows": [
+          [1, "架空こもれび商店", 60000, 0.25],
+          [2, "架空あおぞら文具", 48000, 0.2],
+          [3, "架空前年商店", 40000, 0.16666666666666666],
+          [4, "架空十月商店", 36000, 0.15]
+        ],
+        "scope": {"total": 400000, "nonStore": 160000, "store": 240000, "storeUnclassified": 36000}
+      }
+    },
+    "categories": {
+      "rates": {
+        "store": {
+          "rows": {
+            "ratio": 0.9,
+            "total": 80
+          },
+          "amount": {
+            "ratio": 0.85,
+            "total": 240000
+          }
+        },
+        "service": {
+          "rows": {
+            "ratio": 0.75,
+            "total": 20
+          },
+          "amount": {
+            "ratio": 0.65,
+            "total": 80000
+          }
+        },
+        "payment": {
+          "rows": {
+            "ratio": 0.95,
+            "total": 20
+          },
+          "amount": {
+            "ratio": 0.92,
+            "total": 80000
+          }
+        }
+      },
+      "definitions": {
+        "storeRate": "店舗・事業者の支払いのうち、相手先を特定できた比率",
+        "paymentRate": "税・社会保険などの支払いのうち、項目を特定できた比率",
+        "share": "割合は期間の支出合計に対する比率"
+      },
+      "monthly": [
+        {
+          "period": "2026-10",
+          "total": 60000,
+          "rows": [
+            [1, "supermarket", "スーパー", "store", 15600, 0.26, 13104, 2496],
+            [2, "tax-social", "税・社会保険", "payment", 13200, 0.22, 13200, 0],
+            [3, "housing", "住居", "money", 7200, 0.12, 7200, 0],
+            [4, "utilities", "光熱・水道", "service", 5400, 0.09, 5400, 0],
+            [5, "dining", "外食", "store", 4800, 0.08, 4800, 0],
+            [6, "transport", "交通", "service", 4200, 0.07, 4200, 0],
+            [7, "household", "日用品", "store", 3600, 0.06, 3600, 0],
+            [8, "education", "教育", "service", 3000, 0.05, 3000, 0],
+            [9, "communications", "通信", "service", 1800, 0.03, 1800, 0],
+            [10, "unknown", "業態未特定", "unknown", 1200, 0.02, 0, 1200]
+          ],
+          "vendors": {
+            "supermarket": [
+              [1, "komorebi", "架空こもれびマート", "store", 5928, 0.38],
+              [2, "tsubame", "架空つばめスーパー", "store", 4212, 0.27],
+              [3, "suzuran", "架空すずらん市場", "store", 2964, 0.19],
+              [4, "unidentified", "(未特定)", "unidentified", 2496, 0.16]
+            ],
+            "tax-social": [
+              [1, "income-tax", "所得税", "payment", 5280, 0.4],
+              [2, "resident-tax", "住民税", "payment", 3300, 0.25],
+              [3, "health", "健康保険", "payment", 2640, 0.2],
+              [4, "pension", "年金保険料", "payment", 1980, 0.15]
+            ],
+            "housing": [
+              [1, "home-loan", "住宅ローン", "money", 7200, 1]
+            ],
+            "utilities": [
+              [1, "electric", "架空ひかり電力", "service", 2700, 0.5],
+              [2, "gas", "架空あおばガス", "service", 1620, 0.3],
+              [3, "other", "その他", "other", 1080, 0.2]
+            ],
+            "dining": [
+              [1, "cafe", "架空まめカフェ", "store", 2880, 0.6],
+              [2, "diner", "架空しらかば食堂", "store", 1920, 0.4]
+            ],
+            "transport": [
+              [1, "rail", "架空わかば鉄道", "service", 4200, 1]
+            ],
+            "household": [
+              [1, "household-shop", "架空あさぎ生活店", "store", 3600, 1]
+            ],
+            "education": [
+              [1, "school", "架空つくし学習室", "service", 3000, 1]
+            ],
+            "communications": [
+              [1, "network", "架空そよかぜ通信", "service", 1800, 1]
+            ],
+            "unknown": [
+              [1, "unidentified", "(未特定)", "unidentified", 1200, 1]
+            ]
+          }
+        },
+        {
+          "period": "2026-11",
+          "total": 100000,
+          "rows": [
+            [1, "supermarket", "スーパー", "store", 26000, 0.26, 21840, 4160],
+            [2, "tax-social", "税・社会保険", "payment", 22000, 0.22, 22000, 0],
+            [3, "housing", "住居", "money", 12000, 0.12, 12000, 0],
+            [4, "utilities", "光熱・水道", "service", 9000, 0.09, 9000, 0],
+            [5, "dining", "外食", "store", 8000, 0.08, 8000, 0],
+            [6, "transport", "交通", "service", 7000, 0.07, 7000, 0],
+            [7, "household", "日用品", "store", 6000, 0.06, 6000, 0],
+            [8, "education", "教育", "service", 5000, 0.05, 5000, 0],
+            [9, "communications", "通信", "service", 3000, 0.03, 3000, 0],
+            [10, "unknown", "業態未特定", "unknown", 2000, 0.02, 0, 2000]
+          ],
+          "vendors": {
+            "supermarket": [
+              [1, "komorebi", "架空こもれびマート", "store", 9880, 0.38],
+              [2, "tsubame", "架空つばめスーパー", "store", 7020, 0.27],
+              [3, "suzuran", "架空すずらん市場", "store", 4940, 0.19],
+              [4, "unidentified", "(未特定)", "unidentified", 4160, 0.16]
+            ],
+            "tax-social": [
+              [1, "income-tax", "所得税", "payment", 8800, 0.4],
+              [2, "resident-tax", "住民税", "payment", 5500, 0.25],
+              [3, "health", "健康保険", "payment", 4400, 0.2],
+              [4, "pension", "年金保険料", "payment", 3300, 0.15]
+            ],
+            "housing": [
+              [1, "home-loan", "住宅ローン", "money", 12000, 1]
+            ],
+            "utilities": [
+              [1, "electric", "架空ひかり電力", "service", 4500, 0.5],
+              [2, "gas", "架空あおばガス", "service", 2700, 0.3],
+              [3, "other", "その他", "other", 1800, 0.2]
+            ],
+            "dining": [
+              [1, "cafe", "架空まめカフェ", "store", 4800, 0.6],
+              [2, "diner", "架空しらかば食堂", "store", 3200, 0.4]
+            ],
+            "transport": [
+              [1, "rail", "架空わかば鉄道", "service", 7000, 1]
+            ],
+            "household": [
+              [1, "household-shop", "架空あさぎ生活店", "store", 6000, 1]
+            ],
+            "education": [
+              [1, "school", "架空つくし学習室", "service", 5000, 1]
+            ],
+            "communications": [
+              [1, "network", "架空そよかぜ通信", "service", 3000, 1]
+            ],
+            "unknown": [
+              [1, "unidentified", "(未特定)", "unidentified", 2000, 1]
+            ]
+          }
+        }
+      ],
+      "annual": [
+        {
+          "period": "2025",
+          "through": "2025-12",
+          "total": 100000,
+          "rows": [
+            [1, "supermarket", "スーパー", "store", 26000, 0.26, 21840, 4160],
+            [2, "tax-social", "税・社会保険", "payment", 22000, 0.22, 22000, 0],
+            [3, "housing", "住居", "money", 12000, 0.12, 12000, 0],
+            [4, "utilities", "光熱・水道", "service", 9000, 0.09, 9000, 0],
+            [5, "dining", "外食", "store", 8000, 0.08, 8000, 0],
+            [6, "transport", "交通", "service", 7000, 0.07, 7000, 0],
+            [7, "household", "日用品", "store", 6000, 0.06, 6000, 0],
+            [8, "education", "教育", "service", 5000, 0.05, 5000, 0],
+            [9, "communications", "通信", "service", 3000, 0.03, 3000, 0],
+            [10, "unknown", "業態未特定", "unknown", 2000, 0.02, 0, 2000]
+          ],
+          "vendors": {
+            "supermarket": [
+              [1, "komorebi", "架空こもれびマート", "store", 9880, 0.38],
+              [2, "tsubame", "架空つばめスーパー", "store", 7020, 0.27],
+              [3, "suzuran", "架空すずらん市場", "store", 4940, 0.19],
+              [4, "unidentified", "(未特定)", "unidentified", 4160, 0.16]
+            ],
+            "tax-social": [
+              [1, "income-tax", "所得税", "payment", 8800, 0.4],
+              [2, "resident-tax", "住民税", "payment", 5500, 0.25],
+              [3, "health", "健康保険", "payment", 4400, 0.2],
+              [4, "pension", "年金保険料", "payment", 3300, 0.15]
+            ],
+            "housing": [
+              [1, "home-loan", "住宅ローン", "money", 12000, 1]
+            ],
+            "utilities": [
+              [1, "electric", "架空ひかり電力", "service", 4500, 0.5],
+              [2, "gas", "架空あおばガス", "service", 2700, 0.3],
+              [3, "other", "その他", "other", 1800, 0.2]
+            ],
+            "dining": [
+              [1, "cafe", "架空まめカフェ", "store", 4800, 0.6],
+              [2, "diner", "架空しらかば食堂", "store", 3200, 0.4]
+            ],
+            "transport": [
+              [1, "rail", "架空わかば鉄道", "service", 7000, 1]
+            ],
+            "household": [
+              [1, "household-shop", "架空あさぎ生活店", "store", 6000, 1]
+            ],
+            "education": [
+              [1, "school", "架空つくし学習室", "service", 5000, 1]
+            ],
+            "communications": [
+              [1, "network", "架空そよかぜ通信", "service", 3000, 1]
+            ],
+            "unknown": [
+              [1, "unidentified", "(未特定)", "unidentified", 2000, 1]
+            ]
+          }
+        },
+        {
+          "period": "2026",
+          "through": "2026-11",
+          "total": 200000,
+          "rows": [
+            [1, "supermarket", "スーパー", "store", 52000, 0.26, 43680, 8320],
+            [2, "tax-social", "税・社会保険", "payment", 44000, 0.22, 44000, 0],
+            [3, "housing", "住居", "money", 24000, 0.12, 24000, 0],
+            [4, "utilities", "光熱・水道", "service", 18000, 0.09, 18000, 0],
+            [5, "dining", "外食", "store", 16000, 0.08, 16000, 0],
+            [6, "transport", "交通", "service", 14000, 0.07, 14000, 0],
+            [7, "household", "日用品", "store", 12000, 0.06, 12000, 0],
+            [8, "education", "教育", "service", 10000, 0.05, 10000, 0],
+            [9, "communications", "通信", "service", 6000, 0.03, 6000, 0],
+            [10, "unknown", "業態未特定", "unknown", 4000, 0.02, 0, 4000]
+          ],
+          "vendors": {
+            "supermarket": [
+              [1, "komorebi", "架空こもれびマート", "store", 19760, 0.38],
+              [2, "tsubame", "架空つばめスーパー", "store", 14040, 0.27],
+              [3, "suzuran", "架空すずらん市場", "store", 9880, 0.19],
+              [4, "unidentified", "(未特定)", "unidentified", 8320, 0.16]
+            ],
+            "tax-social": [
+              [1, "income-tax", "所得税", "payment", 17600, 0.4],
+              [2, "resident-tax", "住民税", "payment", 11000, 0.25],
+              [3, "health", "健康保険", "payment", 8800, 0.2],
+              [4, "pension", "年金保険料", "payment", 6600, 0.15]
+            ],
+            "housing": [
+              [1, "home-loan", "住宅ローン", "money", 24000, 1]
+            ],
+            "utilities": [
+              [1, "electric", "架空ひかり電力", "service", 9000, 0.5],
+              [2, "gas", "架空あおばガス", "service", 5400, 0.3],
+              [3, "other", "その他", "other", 3600, 0.2]
+            ],
+            "dining": [
+              [1, "cafe", "架空まめカフェ", "store", 9600, 0.6],
+              [2, "diner", "架空しらかば食堂", "store", 6400, 0.4]
+            ],
+            "transport": [
+              [1, "rail", "架空わかば鉄道", "service", 14000, 1]
+            ],
+            "household": [
+              [1, "household-shop", "架空あさぎ生活店", "store", 12000, 1]
+            ],
+            "education": [
+              [1, "school", "架空つくし学習室", "service", 10000, 1]
+            ],
+            "communications": [
+              [1, "network", "架空そよかぜ通信", "service", 6000, 1]
+            ],
+            "unknown": [
+              [1, "unidentified", "(未特定)", "unidentified", 4000, 1]
+            ]
+          }
+        }
+      ],
+      "all": {
+        "firstMonth": "2019-12",
+        "lastMonth": "2026-11",
+        "total": 400000,
+        "rows": [
+          [1, "supermarket", "スーパー", "store", 104000, 0.26, 87360, 16640],
+          [2, "tax-social", "税・社会保険", "payment", 88000, 0.22, 88000, 0],
+          [3, "housing", "住居", "money", 48000, 0.12, 48000, 0],
+          [4, "utilities", "光熱・水道", "service", 36000, 0.09, 36000, 0],
+          [5, "dining", "外食", "store", 32000, 0.08, 32000, 0],
+          [6, "transport", "交通", "service", 28000, 0.07, 28000, 0],
+          [7, "household", "日用品", "store", 24000, 0.06, 24000, 0],
+          [8, "education", "教育", "service", 20000, 0.05, 20000, 0],
+          [9, "communications", "通信", "service", 12000, 0.03, 12000, 0],
+          [10, "unknown", "業態未特定", "unknown", 8000, 0.02, 0, 8000]
+        ],
+        "vendors": {
+          "supermarket": [
+            [1, "komorebi", "架空こもれびマート", "store", 39520, 0.38],
+            [2, "tsubame", "架空つばめスーパー", "store", 28080, 0.27],
+            [3, "suzuran", "架空すずらん市場", "store", 19760, 0.19],
+            [4, "unidentified", "(未特定)", "unidentified", 16640, 0.16]
+          ],
+          "tax-social": [
+            [1, "income-tax", "所得税", "payment", 35200, 0.4],
+            [2, "resident-tax", "住民税", "payment", 22000, 0.25],
+            [3, "health", "健康保険", "payment", 17600, 0.2],
+            [4, "pension", "年金保険料", "payment", 13200, 0.15]
+          ],
+          "housing": [
+            [1, "home-loan", "住宅ローン", "money", 48000, 1]
+          ],
+          "utilities": [
+            [1, "electric", "架空ひかり電力", "service", 18000, 0.5],
+            [2, "gas", "架空あおばガス", "service", 10800, 0.3],
+            [3, "other", "その他", "other", 7200, 0.2]
+          ],
+          "dining": [
+            [1, "cafe", "架空まめカフェ", "store", 19200, 0.6],
+            [2, "diner", "架空しらかば食堂", "store", 12800, 0.4]
+          ],
+          "transport": [
+            [1, "rail", "架空わかば鉄道", "service", 28000, 1]
+          ],
+          "household": [
+            [1, "household-shop", "架空あさぎ生活店", "store", 24000, 1]
+          ],
+          "education": [
+            [1, "school", "架空つくし学習室", "service", 20000, 1]
+          ],
+          "communications": [
+            [1, "network", "架空そよかぜ通信", "service", 12000, 1]
+          ],
+          "unknown": [
+            [1, "unidentified", "(未特定)", "unidentified", 8000, 1]
+          ]
+        }
+      }
+    }
+  },
   "month": "2026-11",
   "window": "全期間",
   "current": [
