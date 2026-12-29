@@ -116,8 +116,7 @@ for (const page of pages) {
     assert.ok(content.find('h2').length > 0 || page === 'pickup' && content.find('select').length === 1);
     assert.ok(content.find('svg').length > 0 || content.find('tbody').length > 0);
     if (page === 'vendor-rank') {
-      assert.equal(content.find('tr').length,22);
-      assert.match(content.textContent,/サンプルマーケット/);
+      assert.match(content.textContent,/スーパー.*架空こもれびマート/);
     }
     if (page === 'dashboard') {
       assert.equal(content.find('svg').length,2);
@@ -710,8 +709,28 @@ test('vendor v2 rejects an invalid timestamp, missing coverage and ranked 未分
   assert.equal(options.validate(fixture,{now}),false);
 });
 
+test('vendor v2 accepts optional store data and validates all of its sections when present', () => {
+  const {options,fixture} = harness('vendor-rank');
+  const {store,...withoutStore} = fixture;
+  assert.equal(options.validate(withoutStore,{now}),true);
+  assert.equal(options.validate(fixture,{now}),true);
+  for (const invalid of [
+    null,
+    {...store,coverage:{...store.coverage,storeRows:-1}},
+    {...store,nonStore:[['loan','ローン',1]]},
+    {...store,unclassified:[['no_rule','分類ルールなし',1,'1000']]},
+    {...store,master:{...store.master,updatedAt:'更新日時'}},
+    {...store,rankings:{...store.rankings,monthly:[{...store.rankings.monthly.at(-1),scope:undefined}]}},
+    {...store,rankings:{...store.rankings,annual:[{...store.rankings.annual[0],through:'2026-01'}]}},
+    {...store,rankings:{...store.rankings,all:{...store.rankings.all,scope:{...store.rankings.all.scope,store:null}}}}
+  ]) {
+    assert.equal(options.validate({...fixture,store:invalid},{now}),false);
+  }
+  assert.equal(options.validate({...legacyVendors(fixture),store},{now}),false);
+});
+
 test('vendor v2 defaults to the latest month, fits ranked rows and always shows the summary', () => {
-  const {options,fixture,content,scheduled,window} = harness('vendor-rank',{height:391});
+  const {options,fixture:{store,...fixture},content,scheduled,window} = harness('vendor-rank',{height:391});
   options.render(fixture,{source:'live',statusText:'更新',warning:false,now});
   const button = label => content.find('button').find(node => (node.attributes['aria-label'] || node.textContent) === label);
   const ranks = () => content.find('tbody')[0].find('tr');
@@ -719,6 +738,8 @@ test('vendor v2 defaults to the latest month, fits ranked rows and always shows 
   assert.equal(content.find('h2')[0].textContent,'2026年11月');
   assert.equal(content.find('time')[0].textContent,'更新 12/14 20:05');
   assert.equal(button('月').attributes['aria-pressed'],'true');
+  assert.equal(button('店舗'),undefined);
+  assert.equal(button('支出全体'),undefined);
   assert.equal(button('次の期間').disabled,true);
   assert.equal(ranks().length,11);
   assert.deepEqual(ranks()[0].find('td').slice(2).map(cell => cell.textContent),['¥12,345','12.3%']);
@@ -742,7 +763,7 @@ test('vendor v2 defaults to the latest month, fits ranked rows and always shows 
 });
 
 test('vendor v2 switches periods, stops at both bounds and keeps the manual choice on refresh', () => {
-  const {options,fixture,content} = harness('vendor-rank');
+  const {options,fixture:{store,...fixture},content} = harness('vendor-rank');
   const render = () => options.render(fixture,{source:'live',statusText:'更新',warning:false,now});
   const button = label => content.find('button').find(node => (node.attributes['aria-label'] || node.textContent) === label);
   const heading = () => content.find('h2')[0].textContent;
@@ -781,6 +802,158 @@ test('vendor v2 switches periods, stops at both bounds and keeps the manual choi
   render();
   assert.equal(heading(),'2026年10月');
   assert.equal(content.find('time')[0].textContent,'更新 12/15 09:06');
+});
+
+test('vendor v2 toggles store reconciliation across all periods and remembers the scope on refresh', () => {
+  const {options,fixture,content} = harness('vendor-rank');
+  delete fixture.store.categories;
+  const render = data => options.render(data,{source:'live',statusText:'更新',warning:false,now});
+  const button = label => content.find('button').find(node => (node.attributes['aria-label'] || node.textContent) === label);
+  const foot = () => content.find('tfoot')[0].find('tr');
+  const footRows = () => foot().map(row => row.textContent);
+  const coverage = () => content.find('footer')[0].textContent;
+  const title = () => content.find('h2')[0].textContent;
+  const firstShop = () => content.find('tbody')[0].find('td').slice(1,4).map(cell => cell.textContent);
+  const storeCoverage = '店舗の分類率 件数 90.0% ・ 金額 85.0% ｜ 支出 ';
+  const allCoverage = '分類率 件数 85.0% ・ 金額 80.0%';
+
+  render(fixture);
+  const groups = content.querySelector('.finance-vendor-filters').nodes;
+  assert.deepEqual(groups.map(group => [group.attributes.role,group.attributes['aria-label'],
+    group.find('button').map(node => node.textContent)]), [
+    ['group','集計区分',['月','年','全期間']],['group','集計範囲',['店舗','支出全体']]
+  ]);
+  assert.equal(button('店舗').attributes['aria-pressed'],'true');
+  assert.equal(button('支出全体').attributes['aria-pressed'],'false');
+  assert.deepEqual(firstShop(),['架空こもれび商店','¥15,000','25.0%']);
+  assert.deepEqual(footRows(),['未分類¥10,00016.7%','対象外（ローン・税など）¥40,000支出の 40.0%']);
+  assert.deepEqual(foot().map(row => row.querySelectorAll('.finance-vendor-share').length),[1,0]);
+  assert.equal(coverage(),storeCoverage + '¥100,000 = 店舗 ¥60,000 + 対象外 ¥40,000');
+
+  button('前の期間').onclick();
+  assert.equal(title(),'2026年10月');
+  assert.deepEqual(footRows(),['未分類¥5,00014.3%','対象外（ローン・税など）¥25,000支出の 41.7%']);
+  button('支出全体').onclick();
+  assert.equal(button('店舗').attributes['aria-pressed'],'false');
+  assert.equal(button('支出全体').attributes['aria-pressed'],'true');
+  assert.equal(title(),'2026年10月');
+  assert.deepEqual(firstShop(),['架空十月商店','¥24,000','40.0%']);
+  assert.deepEqual(footRows(),['未分類¥12,00020.0%']);
+  assert.equal(coverage(),allCoverage);
+
+  button('年').onclick();
+  assert.deepEqual(footRows(),['未分類¥30,00015.0%']);
+  button('店舗').onclick();
+  assert.equal(title(),'2026年（11月まで）');
+  assert.deepEqual(footRows(),['未分類¥20,00016.0%','対象外（ローン・税など）¥75,000支出の 37.5%']);
+  assert.equal(coverage(),storeCoverage + '¥200,000 = 店舗 ¥125,000 + 対象外 ¥75,000');
+  button('全期間').onclick();
+  assert.deepEqual(footRows(),['未分類¥36,00015.0%','対象外（ローン・税など）¥160,000支出の 40.0%']);
+  assert.equal(coverage(),storeCoverage + '¥400,000 = 店舗 ¥240,000 + 対象外 ¥160,000');
+  button('支出全体').onclick();
+  assert.deepEqual(footRows(),['未分類¥80,00020.0%']);
+  render({...fixture,generatedAt:'2026-12-15T00:06:00Z'});
+  assert.equal(button('支出全体').attributes['aria-pressed'],'true');
+  assert.equal(button('全期間').attributes['aria-pressed'],'true');
+  assert.equal(coverage(),allCoverage);
+
+  Object.assign(fixture.store.rankings.all,{
+    rows:[],unclassified:{amount:0,share:0},scope:{total:0,nonStore:0,store:0,storeUnclassified:0}
+  });
+  render(fixture);
+  button('店舗').onclick();
+  assert.deepEqual(footRows(),['未分類¥00.0%','対象外（ローン・税など）¥0—']);
+  assert.deepEqual(foot().map(row => row.querySelectorAll('.finance-vendor-share').length),[1,0]);
+});
+
+test('vendor categories accepts ratios with or without totals and validates all three periods', () => {
+  const {options,fixture} = harness('vendor-rank');
+  const {categories,...store} = fixture.store;
+  const valid = input => options.validate(input,{now});
+  const withCategories = categories => ({...fixture,store:{...store,categories}});
+  assert.equal(valid(fixture),true);
+  assert.equal(valid({...fixture,store}),true);
+  assert.equal(valid(withCategories(null)),false);
+  const ratios = structuredClone(categories);
+  for (const rate of Object.values(ratios.rates)) {
+    rate.rows = rate.rows.ratio;
+    rate.amount = rate.amount.ratio;
+  }
+  assert.equal(valid(withCategories(ratios)),true);
+
+  for (const invalidate of [
+    block => { block.rates.service.rows.total = -1; },
+    block => { block.rates.payment.amount = 1.5; },
+    block => { delete block.definitions.share; },
+    block => { block.monthly.reverse(); },
+    block => { block.monthly = Array.from({length:25},(_,i) => ({...block.monthly[0],
+      period:`${2024 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2,'0')}`})); },
+    block => { block.monthly[0].rows[0][3] = 'invalid'; },
+    block => { block.annual[0].through = '2026-01'; },
+    block => { block.annual[0].vendors.supermarket[0][4] = '500'; },
+    block => { block.all.vendors.unlisted = []; },
+    block => { block.all.rows[1][1] = block.all.rows[0][1]; },
+    block => { block.all.firstMonth = '2026-12'; }
+  ]) {
+    const invalid = structuredClone(categories);
+    invalidate(invalid);
+    assert.equal(valid(withCategories(invalid)),false,invalidate.toString());
+  }
+});
+
+test('vendor categories selects a breakdown in each period, independently of store months', () => {
+  const {options,fixture,content} = harness('vendor-rank');
+  fixture.store.rankings.monthly.shift();
+  const render = () => options.render(fixture,{source:'live',statusText:'更新',warning:false,now});
+  const button = label => content.find('button').find(node => (node.attributes['aria-label'] || node.textContent) === label);
+  const title = () => content.find('h2')[0].textContent;
+  const detail = () => content.find('h3')[0].textContent;
+  const coverage = () => content.find('footer')[0].textContent;
+  const panes = () => content.querySelector('.finance-vendor-categories');
+  render();
+  assert.equal(button('カテゴリー').attributes['aria-pressed'],'true');
+  assert.equal(button('スーパー').attributes['aria-pressed'],'true');
+  assert.equal(title(),'2026年11月');
+  assert.equal(detail(),'スーパー ¥26,000（支出の 26.0%）');
+  assert.match(coverage(),/件数 87.0% ・ 金額 80.0% ｜ 税・社会保険などの項目特定率 金額 92.0%/);
+  assert.deepEqual(panes().querySelectorAll('.finance-vendor-muted').map(node => node.find('td')[1].textContent),
+    ['業態未特定','(未特定)']);
+  for (const [mode,expected] of [['月','22,000'],['年','44,000'],['全期間','88,000']]) {
+    button(mode).onclick();
+    const tax = button('税・社会保険');
+    tax.onclick();
+    assert.equal(button('税・社会保険'),tax);
+    assert.equal(tax.attributes['aria-pressed'],'true');
+    assert.equal(button('スーパー').attributes['aria-pressed'],'false');
+    assert.equal(detail(),`税・社会保険 ¥${expected}（支出の 22.0%）`);
+    assert.deepEqual(panes().querySelector('.finance-vendor-stack').nodes.map(node => node.attributes.title),
+      ['所得税 40.0%','住民税 25.0%','健康保険 20.0%','年金保険料 15.0%']);
+  }
+  button('光熱・水道').onclick();
+  assert.equal(panes().querySelectorAll('.finance-vendor-muted').at(-1).find('td')[1].textContent,'その他');
+  button('月').onclick();
+  button('前の期間').onclick();
+  assert.equal(title(),'2026年10月');
+  assert.equal(button('前の期間').disabled,true);
+  button('店舗').onclick();
+  assert.equal(title(),'2026年11月');
+  assert.equal(button('前の期間').disabled,true);
+  button('カテゴリー').onclick();
+  assert.equal(title(),'2026年10月');
+
+  const {store,service} = fixture.store.categories.rates;
+  store.rows = 0.9;
+  service.rows = 0.75;
+  render();
+  assert.match(coverage(),/件数 90.0% ・ 金額 80.0%/);
+});
+
+test('vendor categories reserves room for a separate omitted-row count in each pane', () => {
+  const {options,fixture,content} = harness('vendor-rank',{height:121});
+  options.render(fixture,{source:'fixture',statusText:'更新',warning:false,now});
+  const panes = content.querySelector('.finance-vendor-categories');
+  assert.deepEqual(panes.find('tbody').map(body => body.find('tr').length),[2,2]);
+  assert.deepEqual(panes.find('tfoot').map(foot => foot.textContent),['ほか 8件','ほか 2件']);
 });
 
 test('marks skipped cashflow months with their calendar range and a gap in the plot', () => {
