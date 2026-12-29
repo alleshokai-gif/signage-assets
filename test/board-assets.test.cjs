@@ -34,7 +34,7 @@ for (const [page, expected, shared] of [
 }
 
 const migratedPages = [
-  'climate/energy', 'climate/temp', 'finance/cashflow', 'finance/dashboard', 'finance/pickup',
+  'climate/energy', 'climate/temp', 'finance/cashflow', 'finance/dashboard', 'finance/pickup', 'finance/public-burden',
   'finance/spend-rank', 'finance/tuition', 'finance/utility', 'finance/vendor-rank', 'growth'
 ];
 const root = path.join(__dirname, '..');
@@ -69,7 +69,7 @@ test('climate, finance and growth loaders emit one key and keep scripts deferred
   for (const page of migratedPages) {
     const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
     const [, loader] = html.match(/<script>([\s\S]*?)<\/script>/);
-    const expectedCount = page.startsWith('finance/') ? 6 : page === 'growth' ? 2 : 5;
+    const expectedCount = page === 'finance/public-burden' ? 4 : page.startsWith('finance/') ? 6 : page === 'growth' ? 2 : 5;
     for (const [search, global, version] of [['?v=fixture.1', 'ignored', 'fixture.1'],
       ['', 'fixture.2', 'fixture.2'], ['', undefined, '123456789']]) {
       const tags = [];

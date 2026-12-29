@@ -523,13 +523,13 @@ test('tuition updates the year picker when changing the period definition in Jan
   assert.match(content.textContent,/2027年の月別学費/);
 });
 
-test('FINANCE menu contains exactly the seven ordered targets and trend pages are gone', () => {
+test('FINANCE menu contains exactly the eight ordered targets and trend pages are gone', () => {
   const index = fs.readFileSync(path.join(root,'index.html'),'utf8');
   const menu = index.match(/\n\s*finance: \[([^]*?)\n\s*\],/)[1];
   assert.deepEqual([...menu.matchAll(/label:'([^']+)'/g)].map(match => match[1]),
-    ['家計ダッシュ','キャッシュフロー分析','収支診断','光熱費','学費まとめ','ベンダーランク','支出ランク']);
+    ['家計ダッシュ','キャッシュフロー分析','収支診断','光熱費','学費まとめ','ベンダーランク','支出ランク','公的負担・還元分析']);
   assert.deepEqual([...menu.matchAll(/withVersionParam_\('finance\/([^/]+)\/'\)/g)].map(match => match[1]),
-    ['cashflow','pickup','utility','tuition','vendor-rank','spend-rank']);
+    ['cashflow','pickup','utility','tuition','vendor-rank','spend-rank','public-burden']);
   assert.match(menu,/label:'家計ダッシュ'.*page:'finance'/);
   assert.match(index,/finance: \{ url: withVersionParam_\('finance\/dashboard\/'\), auto:true/);
   assert.match(finance('pickup/index.html'),/<h1>収支診断<\/h1>/);
