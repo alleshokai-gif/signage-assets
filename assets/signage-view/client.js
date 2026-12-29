@@ -37,6 +37,7 @@
     access_check: '閲覧権限の確認に失敗しました。ログインの問題ではありません。'
   };
   const DENIED = ['forbidden', 'login'];
+  const HOST_KEEP_MS = 15 * 60 * 1000;
 
   // PALURU embeds the same pages from the same origin and offers its signed-in session.
   // Reading a cross-origin parent throws, so only a same-origin page can act as the host.
@@ -86,7 +87,7 @@
         signal: controller.signal
       });
       if (!response.ok) {
-        throw failure(response.status === 401 || response.status === 403 ? 'auth' : 'transport');
+        throw failure(!access.idToken && (response.status === 401 || response.status === 403) ? 'auth' : 'transport');
       }
       const result = await response.json();
       if (result && result.ok === false) {
@@ -135,6 +136,8 @@
     const host = fixture ? null : accountHost();
     // PALURU data stays in this page's memory, never in browser storage.
     let hostRecord;
+    let hostRecordAt;
+    let hostCleared = false;
     let errorScreen;
     let busy = false;
     let nextRefreshAt;
@@ -188,12 +191,20 @@
         if (typeof idToken !== 'string' || !idToken) throw failure('login');
         const now = new Date();
         hostRecord = readResponse(await request(endpoint, view, {idToken}), view, validate, now);
+        hostRecordAt = now.getTime();
+        if (hostCleared) {
+          // The page was emptied after a denial; start it again rather than redraw parts of it.
+          window.location.reload();
+          return;
+        }
         show(hostRecord, 'live', now);
       } catch (error) {
         const category = error && Object.prototype.hasOwnProperty.call(ERROR_MESSAGES, error.category)
           ? error.category : 'invalid_data';
-        if (DENIED.includes(category)) {
+        // Without a fresh permission check, figures stay on screen only for a short outage.
+        if (DENIED.includes(category) || (hostRecord && new Date().getTime() - hostRecordAt > HOST_KEEP_MS)) {
           hostRecord = undefined;
+          hostCleared = true;
           const content = board && board.querySelector('.sv-content');
           if (content) content.replaceChildren();
           if (category === 'forbidden' && typeof host.denied === 'function') host.denied();

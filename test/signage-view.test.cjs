@@ -446,6 +446,35 @@ test('losing permission clears figures already on screen; a failed connection ke
   reply = 'offline';
   await env.intervals[0].callback();
   assertError(env, 'transport');
+  let reloads = 0;
+  env.window.location.reload = () => { reloads++; };
+  reply = payload;
+  await env.intervals[0].callback();
+  assert.equal(reloads, 1);
+});
+
+test('figures are not kept through a long outage without a permission check', async () => {
+  let reply = payload;
+  const env = insidePaluru({respond: async () => {
+    if (!reply) throw new TypeError('offline');
+    return {ok: true, status: 200, json: async () => reply};
+  }});
+  await env.open();
+  env.content.appendChild(new Element('table'));
+  reply = null;
+  env.advanceTime(14 * 60000);
+  await env.intervals[0].callback();
+  assert.equal(env.content.children.length, 1);
+  env.advanceTime(2 * 60000);
+  await env.intervals[0].callback();
+  assert.equal(env.content.children.length, 0);
+  assertError(env, 'transport');
+});
+
+test('inside PALURU an HTTP refusal is a connection problem, not device registration', async () => {
+  const env = insidePaluru({httpStatus: 403});
+  await env.open();
+  assert.equal(assertError(env, 'transport').link, undefined);
 });
 
 test('inside PALURU sign-in and check failures are told apart and never ask for device registration', async () => {

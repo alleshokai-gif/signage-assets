@@ -50,7 +50,7 @@
   const yens = {unit:'万円', scaleBy:moneyScale, format:amount};
 
   // Phone layout: one natural vertical scroll, so tables show every row. Same query as finance.css.
-  const scrollLayout = () => Boolean(window.matchMedia?.('(max-width: 620px), (max-height: 500px)').matches);
+  const scrollLayout = () => Boolean(window.matchMedia?.('(max-width: 620px), (max-width: 1000px) and (max-height: 500px)').matches);
 
   const isMonth = value => typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
   const index = key => Number(key.slice(0,4)) * 12 + Number(key.slice(5));
