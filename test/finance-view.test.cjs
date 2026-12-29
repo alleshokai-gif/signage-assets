@@ -1186,3 +1186,12 @@ test('opens the utility invoice without dropping posted charges or metadata', ()
   assert.ok(content.find('dd').some(node => node.textContent === 'サンプル電力'));
   assert.ok(content.find('dd').some(node => node.textContent === '2,300.25 円'));
 });
+
+test('phones show every vendor row and scroll instead of dropping rows to fit', () => {
+  const {options,fixture,content,window} = harness('vendor-rank',{height:121});
+  window.matchMedia = query => ({matches:query.includes('max-width: 620px')});
+  options.render(fixture,{source:'fixture',statusText:'更新',warning:false,now});
+  const panes = content.querySelector('.finance-vendor-categories');
+  assert.deepEqual(panes.find('tbody').map(body => body.find('tr').length),[10,4]);
+  assert(!panes.textContent.includes('ほか '));
+});

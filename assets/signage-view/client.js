@@ -162,8 +162,8 @@
       const retryTime = nextRefreshAt === undefined ? null : new Date(nextRefreshAt);
       errorScreen.textContent = '';
       errorScreen.appendChild(h('div', {class: 'sv-error-card'},
-        h('h1', {}, errorTitle),
-        h('p', {}, ERROR_MESSAGES[category]),
+        h('h1', {}, host ? '表示できません' : errorTitle),
+        h('p', {}, host ? ERROR_MESSAGES[category].replace(/サイネージの/g, '') : ERROR_MESSAGES[category]),
         needsRegistration ? h('a', {href: SETUP_URL + (category === 'auth' ? '?replace=1' : ''), target: '_top'},
           '端末の登録画面を開く') :
           host && !DENIED.includes(category) ? retryButton() :
@@ -184,7 +184,7 @@
 
     async function refreshFromHost() {
       try {
-        const idToken = await host.idToken();
+        const idToken = await Promise.resolve(host.idToken()).catch(() => { throw failure('access_check'); });
         if (typeof idToken !== 'string' || !idToken) throw failure('login');
         const now = new Date();
         hostRecord = readResponse(await request(endpoint, view, {idToken}), view, validate, now);
