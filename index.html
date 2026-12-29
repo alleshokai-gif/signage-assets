@@ -423,7 +423,6 @@
       #subModal.finance-submenu .subPanel { width: min(880px, 92vw); box-sizing: border-box; }
       #subModal.finance-submenu .subGrid { grid-template-columns: repeat(8, minmax(0,1fr)); }
       #subModal.finance-submenu .subItem { grid-column: span 2; }
-      #subModal.finance-submenu .subItem:nth-child(5) { grid-column: 2 / span 2; }
       #subModal.finance-submenu .subLabel { font-size: 18px; line-height: 1.2; }
     }
     
@@ -2217,6 +2216,7 @@ function bindLocalClock1830Test_(button,output,requestRadioItems){
         { label:'学費まとめ', iconImg:'ICON_financeTUITION.png', url:withVersionParam_('finance/tuition/') },
         { label:'ベンダーランク', iconImg:'ICON_financeVR.png', url:withVersionParam_('finance/vendor-rank/') },
         { label:'支出ランク', iconImg:'ICON_financeAmtR.png', url:withVersionParam_('finance/spend-rank/') },
+        { label:'公的負担・還元分析', iconImg:'ICON_FINANCE.png', url:withVersionParam_('finance/public-burden/') },
       ],
     };
 
